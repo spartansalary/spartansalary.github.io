@@ -1,4 +1,4 @@
-const M = require('../docs/motor.js'); const assert = require('assert');
+const M = require('../motor.js'); const assert = require('assert');
 const dia = (tramos, turno, clase = 'normal', alojamiento = 'hotel') => {
   const p = M.partirTramos('2026-12-03', tramos);
   return M.clasificarDia({ tramos: p['2026-12-03'] || [], turno, clase, alojamiento });

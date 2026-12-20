@@ -11,7 +11,7 @@
  *   1. Pegá este archivo y motor.gs en un proyecto de Apps Script vinculado a una planilla nueva.
  *   2. Desde la planilla: menú Spartan Salary > Crear o restablecer administrador.
  *   3. Implementar > Nueva implementación > Aplicación web (Ejecutar como: yo · Acceso: cualquier persona).
- *   4. Copiá la URL /exec en docs/config.js (SS_API) de la web.
+ *   4. Copiá la URL /exec en config.js (SS_API) de la web.
  *   5. (Opcional) Propiedad FCM_SERVICE_ACCOUNT con el JSON de la cuenta de servicio de Firebase.
  *   6. Ejecutá activarAvisosProgramados() una vez para los recordatorios diarios.
  */

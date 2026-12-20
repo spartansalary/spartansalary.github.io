@@ -6,6 +6,6 @@
     "test": "node tests/motor.test.js && node tests/server.test.js && node tests/recibo.test.js",
     "e2e": "node tests/e2e.js",
     "dev": "node tests/dev-server.js 8080",
-    "sync": "cp docs/motor.js apps-script/motor.gs"
+    "sync": "cp motor.js apps-script/motor.gs"
   }
 }

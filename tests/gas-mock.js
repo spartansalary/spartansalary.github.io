@@ -61,7 +61,7 @@ function crearEntorno() {
   ctx.globalThis = ctx;
   vm.createContext(ctx);
   const raiz = path.join(__dirname, '..');
-  vm.runInContext(fs.readFileSync(path.join(raiz, 'docs/motor.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(raiz, 'motor.js'), 'utf8'), ctx);
   vm.runInContext(fs.readFileSync(path.join(raiz, 'apps-script/Code.gs'), 'utf8') + '\n;globalThis.__ = { establecerUsuario_, leerUsuarios_ };', ctx);
   // llamada como la hace la app: POST {fn, args}
   ctx.llamar = (fn, ...args) => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify({ fn, args }) } }).getContent());

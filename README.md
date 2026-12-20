@@ -2,7 +2,7 @@
 
 Tus horas, tu recibo y tu sueldo bajo control (CCT Petroleros Privados · Río Negro y Neuquén).
 
-- **Web / app instalable:** https://spartansalary.github.io (carpeta `docs/`, GitHub Pages)
+- **Web / app instalable:** https://spartansalary.github.io (raíz del repositorio, GitHub Pages)
 - **Servidor:** Google Apps Script + Google Sheets (carpeta `apps-script/`)
 - **Notificaciones:** Firebase Cloud Messaging (opcional)
 
@@ -19,9 +19,9 @@ Tus horas, tu recibo y tu sueldo bajo control (CCT Petroleros Privados · Río N
    - Ejecutar como: **Yo**
    - Quién tiene acceso: **Cualquier persona**
    - Copiá la URL que termina en `/exec`.
-6. Pegá esa URL en `docs/config.js` (`API: '...'`).
+6. Pegá esa URL en `config.js` (`API: '...'`).
 7. Para los recordatorios diarios: en el editor elegí la función `activarAvisosProgramados` y tocá **Ejecutar** una vez.
-8. (Opcional, notificaciones al celular) **Configuración del proyecto → Propiedades del script → `FCM_SERVICE_ACCOUNT`** con el JSON de la cuenta de servicio de Firebase, y la configuración web de Firebase en `docs/config.js`.
+8. (Opcional, notificaciones al celular) **Configuración del proyecto → Propiedades del script → `FCM_SERVICE_ACCOUNT`** con el JSON de la cuenta de servicio de Firebase, y la configuración web de Firebase en `config.js`.
 
 Cada vez que cambies `Code.gs`: **Implementar → Administrar implementaciones → ✏️ → Versión: nueva → Implementar** (la URL no cambia).
 

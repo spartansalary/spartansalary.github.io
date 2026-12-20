@@ -1,10 +1,10 @@
-/* Servidor de desarrollo: sirve docs/ y responde la API con Code.gs corriendo en el simulador de Apps Script. */
+/* Servidor de desarrollo: sirve la web y responde la API con Code.gs corriendo en el simulador de Apps Script. */
 const http = require('http'), fs = require('fs'), path = require('path');
 const { crearEntorno } = require('./gas-mock');
 function iniciar(puerto, preparar) {
   const G = crearEntorno();
   if (preparar) preparar(G);
-  const raiz = path.join(__dirname, '..', 'docs');
+  const raiz = path.join(__dirname, '..');
   const tipos = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
   const srv = http.createServer((req, res) => {
     if (req.method === 'POST' && req.url === '/api') {

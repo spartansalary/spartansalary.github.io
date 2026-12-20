@@ -1,7 +1,7 @@
 /* Lectura de recibos: con líneas de texto como las que devuelve pdf.js (valores de ejemplo). */
 const assert = require('assert'), vm = require('vm'), fs = require('fs'), path = require('path');
 const ctx = { window: {}, console }; ctx.window.SS = { pantallas: {}, esc: s => s, numAR: v => { let t = String(v).trim(); if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.'); else if ((t.match(/\./g) || []).length > 1 || /^\d{1,3}\.\d{3}$/.test(t)) t = t.replace(/\./g, ''); const n = Number(t); return isFinite(n) ? n : null; } };
-vm.createContext(ctx); vm.runInContext(fs.readFileSync(path.join(__dirname, '../docs/js/recibo.js'), 'utf8'), ctx);
+vm.createContext(ctx); vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/recibo.js'), 'utf8'), ctx);
 const I = ctx.window.SS.reciboInterpretar;
 const r = I([
   'EMPRESA EJEMPLO S.A.   Período: 11/2026',
