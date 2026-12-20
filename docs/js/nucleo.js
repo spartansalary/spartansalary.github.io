@@ -1,0 +1,424 @@
+/* Spartan Salary · núcleo: estado, servidor, utilidades, íconos, diseño general (menú, cabecera, barra), contador y selector de mes. */
+(function () {
+  'use strict';
+  const SS = window.SS = { pantallas: {}, estado: { mes: '', datos: null, avisos: { noLeidos: 0, pendientes: 0 } } };
+  const CFG = window.SS_CFG || {};
+
+  // ---------- utilidades ----------
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const pad = n => String(n).padStart(2, '0');
+  const hoyISO = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+  const mesISO = d => (d || new Date()).getFullYear() + '-' + pad((d || new Date()).getMonth() + 1);
+  const masDias = (f, n) => { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+  const masMeses = (m, n) => { const [y, mm] = m.split('-').map(Number); const d = new Date(y, mm - 1 + n, 1); return mesISO(d); };
+  const diasDelMes = m => { const [y, mm] = m.split('-').map(Number); return new Date(y, mm, 0).getDate(); };
+  const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const MES_C = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+  const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+  const nombreMes = m => { const [y, mm] = m.split('-').map(Number); return MESES[mm - 1].replace(/^./, c => c.toUpperCase()) + ' ' + y; };
+  const fechaLarga = f => { const d = new Date(f + 'T12:00:00'); return DIAS[d.getDay()] + ' ' + d.getDate() + ' de ' + MESES[d.getMonth()]; };
+  const fechaCorta = f => f ? f.split('-').reverse().join('/') : '';
+  const fmtPesos = (n, dec) => (n < 0 ? '−' : '') + '$ ' + Math.abs(Number(n) || 0).toLocaleString('es-AR', { minimumFractionDigits: dec ? 2 : 0, maximumFractionDigits: dec ? 2 : 0 });
+  const fmtH = n => { n = Math.round((Number(n) || 0) * 100) / 100; return (Number.isInteger(n) ? n : n.toLocaleString('es-AR', { maximumFractionDigits: 2 })) + ' h'; };
+  const fmtN = (n, d) => (Number(n) || 0).toLocaleString('es-AR', { maximumFractionDigits: d == null ? 2 : d });
+  /** Número escrito como en Argentina (1.234.567,89) o con punto decimal (0.06). */
+  const numAR = v => {
+    let t = String(v == null ? '' : v).trim().replace(/\s|\$/g, ''); if (!t) return null;
+    if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+    else if ((t.match(/\./g) || []).length > 1 || /^\d{1,3}\.\d{3}$/.test(t)) t = t.replace(/\./g, '');
+    const n = Number(t); return isFinite(n) ? n : null;
+  };
+  const CAT_LBL = c => c ? 'Categoría ' + c : 'Sin categoría';
+  Object.assign(SS, { numAR, esc, $, $$, pad, hoyISO, mesISO, masDias, masMeses, diasDelMes, MESES, MES_C, DIAS, nombreMes, fechaLarga, fechaCorta, fmtPesos, fmtH, fmtN, CAT_LBL });
+
+  // ---------- preferencias del dispositivo (como Finance) ----------
+  const PREF_DEF = { tema: 'noche', acento: '', letra: '', sonidos: true, contador: { activo: true, nombre: 'Próximo cobro', modo: 'dia', dia: 5, dia2: 20, hora: '09:00' } };
+  SS.pref = (() => { try { return Object.assign({}, PREF_DEF, JSON.parse(localStorage.getItem('ss_pref') || '{}')); } catch (_) { return Object.assign({}, PREF_DEF); } })();
+  SS.guardarPref = cambios => { Object.assign(SS.pref, cambios); try { localStorage.setItem('ss_pref', JSON.stringify(SS.pref)); } catch (_) { } SS.aplicarTema(); };
+  SS.aplicarTema = () => {
+    const h = document.documentElement; let t = SS.pref.tema;
+    if (t === 'auto') t = matchMedia('(prefers-color-scheme: light)').matches ? 'dia' : 'noche';
+    h.dataset.tema = t;
+    if (SS.pref.acento) h.dataset.acento = SS.pref.acento; else delete h.dataset.acento;
+    if (SS.pref.letra) h.dataset.letra = SS.pref.letra; else delete h.dataset.letra;
+    const m = $('meta[name="theme-color"]'); if (m) m.content = t === 'dia' ? '#F3F6F4' : '#050807';
+  };
+  try { matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (SS.pref.tema === 'auto') SS.aplicarTema(); }); } catch (_) { }
+
+  // sonidos cortos (sin archivos): confirmación, error y aviso
+  let actx = null;
+  SS.sonar = tipo => {
+    if (!SS.pref.sonidos) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      const notas = { ok: [660, 880], mal: [300, 220], aviso: [880, 1175, 1568] }[tipo] || [660];
+      notas.forEach((f, i) => {
+        const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + i * 0.09;
+        o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+        o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.18);
+      });
+    } catch (_) { }
+  };
+
+  // ---------- sesión ----------
+  const SES = 'ss_ses', DISP = 'ss_disp';
+  SS.sesion = (() => { try { return JSON.parse(sessionStorage.getItem(SES) || localStorage.getItem(SES) || 'null'); } catch (_) { return null; } })();
+  SS.guardarSesion = (s, recordar) => {
+    SS.sesion = s;
+    try {
+      sessionStorage.setItem(SES, JSON.stringify(s));
+      if (recordar) localStorage.setItem(SES, JSON.stringify(s)); else localStorage.removeItem(SES);
+      if (s.dispositivo) localStorage.setItem(DISP, s.dispositivo);
+    } catch (_) { }
+  };
+  SS.olvidarSesion = todo => {
+    SS.sesion = null; SS.estado.datos = null;
+    try { sessionStorage.removeItem(SES); localStorage.removeItem(SES); if (todo) localStorage.removeItem(DISP); } catch (_) { }
+  };
+  SS.tokenDispositivo = () => { try { return localStorage.getItem(DISP) || ''; } catch (_) { return ''; } };
+
+  // ---------- servidor ----------
+  async function llamar(fn, args) {
+    if (!CFG.API) throw new Error('La app todavía no está conectada al servidor (falta la URL de Apps Script en config.js).');
+    let r;
+    try {
+      r = await fetch(CFG.API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args: args || [] }), redirect: 'follow' });
+    } catch (e) { throw new Error(navigator.onLine === false ? 'Sin conexión. Revisá tus datos o el WiFi.' : 'No se pudo conectar con el servidor. Probá de nuevo.'); }
+    let j;
+    try { j = await r.json(); } catch (e) { throw new Error('Respuesta inesperada del servidor (' + r.status + ').'); }
+    if (!j.ok) {
+      if (j.error === 'SESION') { const e = new Error('Tu sesión venció. Volvé a ingresar.'); e.sesion = true; throw e; }
+      throw new Error(j.error || 'Error del servidor');
+    }
+    return j.r;
+  }
+  SS.llamar = llamar;
+  SS.api = async (nombre, ...args) => {
+    if (!SS.sesion) { const e = new Error('Tu sesión venció. Volvé a ingresar.'); e.sesion = true; throw e; }
+    try { return await llamar('api', [SS.sesion.token, nombre, args]); }
+    catch (e) {
+      if (e.sesion) {
+        // con el dispositivo recordado se pide una sesión nueva sin escribir la contraseña
+        const dt = SS.tokenDispositivo();
+        if (dt) {
+          try { const s = await llamar('canjearDispositivo', [dt]); SS.guardarSesion(s, true); return await llamar('api', [s.token, nombre, args]); }
+          catch (_) { /* se pide ingresar de nuevo */ }
+        }
+        SS.olvidarSesion(true); SS.toast('Tu sesión venció. Volvé a ingresar.', true); SS.iniciar();
+      }
+      throw e;
+    }
+  };
+
+  // ---------- avisos en pantalla ----------
+  let toastT = 0;
+  SS.toast = (txt, mal) => {
+    const c = $('#capas'); const v = $('.toast', c); if (v) v.remove();
+    const t = document.createElement('div'); t.className = 'toast' + (mal ? ' mal' : ''); t.setAttribute('role', 'status'); t.textContent = txt; c.appendChild(t);
+    SS.sonar(mal ? 'mal' : 'ok');
+    clearTimeout(toastT); toastT = setTimeout(() => t.remove(), mal ? 4600 : 2600);
+  };
+  SS.conBoton = async (btn, fn) => {
+    if (btn && btn.disabled) return;
+    const txt = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.innerHTML = '<span class="loader"><i></i><i></i><i></i></span>'; }
+    try { return await fn(); }
+    catch (e) { SS.toast(e.message || String(e), true); }
+    finally { if (btn && btn.isConnected) { btn.disabled = false; btn.innerHTML = txt; } }
+  };
+
+  // hoja que sube desde abajo (en la compu, diálogo centrado)
+  SS.hoja = (html, alAbrir) => {
+    const v = document.createElement('div'); v.className = 'hoja-velo';
+    v.innerHTML = '<div class="hoja" role="dialog" aria-modal="true">' + html + '</div>';
+    const cerrar = () => { v.remove(); document.removeEventListener('keydown', tecla); };
+    const tecla = e => { if (e.key === 'Escape') cerrar(); };
+    v.addEventListener('click', e => { if (e.target === v || e.target.closest('[data-cerrar]')) cerrar(); });
+    document.addEventListener('keydown', tecla);
+    $('#capas').appendChild(v);
+    const h = $('.hoja', v);
+    const f = h.querySelector('input,select,textarea,button'); if (f && f.focus && matchMedia('(min-width: 700px)').matches) f.focus();
+    if (alAbrir) alAbrir(h, cerrar);
+    return { h, cerrar };
+  };
+  SS.confirmar = (titulo, texto, si, peligro) => new Promise(ok => {
+    const { h, cerrar } = SS.hoja(`<h2>${esc(titulo)}</h2><p class="sub" style="font-size:14px">${esc(texto)}</p>
+      <div class="acciones"><button class="btn sec" data-r="0">Cancelar</button><button class="btn ${peligro ? 'peligro' : ''}" data-r="1">${esc(si || 'Aceptar')}</button></div>`);
+    h.addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) { cerrar(); ok(b.dataset.r === '1'); } });
+  });
+
+  // ---------- íconos ----------
+  const I = (d, w) => `<svg width="${w || 20}" height="${w || 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  SS.ic = {
+    inicio: I('<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>', 22),
+    cal: I('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', 22),
+    mas: I('<path d="M12 5v14M5 12h14"/>', 26),
+    est: I('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', 22),
+    recibo: I('<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h7M9 17h7"/>', 22),
+    menu: I('<path d="M4 7h16M4 12h16M4 17h16"/>'),
+    campana: I('<path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/>'),
+    reloj: I('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', 16),
+    izq: I('<path d="M15 18l-6-6 6-6"/>'), der: I('<path d="M9 6l6 6-6 6"/>'),
+    deuda: I('<path d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/>'),
+    diagrama: I('<path d="M3 12a9 9 0 0115.5-6.3L21 8"/><path d="M21 3v5h-5M21 12a9 9 0 01-15.5 6.3L3 16"/><path d="M3 21v-5h5"/>'),
+    franco: I('<path d="M12 3v3M12 18v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M3 12h3M18 12h3"/><circle cx="12" cy="12" r="4"/>'),
+    aumento: I('<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>'),
+    vac: I('<path d="M2 21h20M6 21l6-15 6 15M9 14h6"/>'),
+    comp: I('<path d="M16 3h5v5M21 3l-7 7M8 21H3v-5M3 21l7-7"/>'),
+    perfil: I('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/>'),
+    ajustes: I('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 01-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 010-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 014 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 010 4h-.1a1.7 1.7 0 00-1.5 1z"/>'),
+    usuarios: I('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2a5 5 0 016 4.8"/>'),
+    config: I('<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>'),
+    mapa: I('<path d="M12 22s7-6.2 7-12a7 7 0 10-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>'),
+    salir: I('<path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/>'),
+    basura: I('<path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15"/>', 18),
+    lapiz: I('<path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/>', 18),
+    check: I('<path d="M20 6L9 17l-5-5"/>', 18),
+    x: I('<path d="M18 6L6 18M6 6l12 12"/>', 18),
+    sol: I('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+    luna: I('<path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/>'),
+    subir: I('<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>', 22),
+    viaje: I('<path d="M3 13l2-5a2 2 0 012-1.4h10A2 2 0 0119 8l2 5v5h-2a2 2 0 01-4 0H9a2 2 0 01-4 0H3z"/>', 16)
+  };
+
+  // ---------- imágenes ----------
+  SS.AVATARES = ['av1', 'av2', 'av3', 'av4', 'av6', 'av7', 'av8', 'av9', 'av10', 'av11', 'av12'];
+  SS.avatar = (img, px, anillo) => `<img class="av${anillo ? ' anillo' : ''}" src="img/${SS.AVATARES.includes(img) ? img : 'av7'}.jpg" alt="" style="width:${px || 48}px;height:${px || 48}px">`;
+  SS.primerNombre = () => { const u = SS.sesion || {}; const n = (u.nombre || u.usuario || '').trim().split(' ')[0]; return n ? n.charAt(0).toUpperCase() + n.slice(1) : ''; };
+  SS.esAdmin = () => !!(SS.sesion && SS.sesion.rol === 'admin');
+
+  // ---------- contador "Próximo cobro" (como Finance) ----------
+  function proximoCobro(cfg, desde) {
+    const ahora = desde || new Date();
+    const [hh, mm] = String(cfg.hora || '09:00').split(':').map(Number);
+    const cand = [];
+    for (let k = 0; k < 3; k++) {
+      const y = ahora.getFullYear(), m = ahora.getMonth() + k;
+      const ult = new Date(y, m + 1, 0).getDate();
+      if (cfg.modo === 'habil') {
+        let d = new Date(y, m, ult, hh, mm); while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() - 1); cand.push(d);
+      } else {
+        cand.push(new Date(y, m, Math.min(Number(cfg.dia) || 5, ult), hh, mm));
+        if (cfg.modo === 'dos') cand.push(new Date(y, m, Math.min(Number(cfg.dia2) || 20, ult), hh, mm));
+      }
+    }
+    return cand.filter(d => d > ahora).sort((a, b) => a - b)[0];
+  }
+  SS.proximoCobro = proximoCobro;
+  let cuentaT = 0, ultVals = [];
+  SS.contadorHTML = () => {
+    const c = SS.pref.contador || {};
+    if (!c.activo) return `<div class="cab-titulo">Spartan Salary</div>`;
+    const p = proximoCobro(c);
+    const dia = p ? p.getDate() + ' ' + MES_C[p.getMonth()].toLowerCase() : '';
+    return `<button class="contador" data-ir="contador" aria-label="${esc(c.nombre || 'Próximo cobro')}: tocá para configurar">
+      <span class="contador-et">${SS.ic.reloj}<span>${esc(c.nombre || 'Próximo cobro').replace(/ /, '<br>')}</span><em>${dia}</em></span>
+      <span class="flip">${['Días', 'Horas', 'Min', 'Seg'].map((u, i) => `<span><span class="tile" data-t="${i}"><b>00</b></span><small>${u}</small></span>`).join('')}</span></button>`;
+  };
+  function tic() {
+    const c = SS.pref.contador || {}; const tiles = $$('.tile[data-t]');
+    if (!c.activo || !tiles.length) return;
+    const p = proximoCobro(c); if (!p) return;
+    let s = Math.max(0, Math.floor((p - new Date()) / 1000));
+    const v = [Math.floor(s / 86400), Math.floor(s % 86400 / 3600), Math.floor(s % 3600 / 60), s % 60].map(x => pad(Math.min(x, 99)));
+    tiles.forEach(t => { const i = +t.dataset.t, b = t.firstChild; if (b.textContent !== v[i]) { b.textContent = v[i]; if (ultVals.length) { t.classList.remove('cambia'); void t.offsetWidth; t.classList.add('cambia'); } } });
+    ultVals = v;
+  }
+  SS.arrancarContador = () => { clearInterval(cuentaT); ultVals = []; tic(); cuentaT = setInterval(tic, 1000); };
+
+  // ---------- selector de mes (como Finance) ----------
+  SS.mesbarHTML = (m, conAnio) => `<div class="mesbar" style="position:relative">
+    <button class="fl" data-mes="-1" aria-label="Mes anterior">${SS.ic.izq}</button>
+    <button class="mes" data-mespick aria-haspopup="dialog">${conAnio ? m.slice(0, 4) : nombreMes(m)}</button>
+    <button class="fl" data-mes="1" aria-label="Mes siguiente">${SS.ic.der}</button></div>`;
+  SS.conectarMesbar = (raiz, valor, alCambiar, conAnio) => {
+    raiz.addEventListener('click', e => {
+      const b = e.target.closest('[data-mes]');
+      if (b && b.closest('.mesbar')) { alCambiar(conAnio ? (Number(valor().slice(0, 4)) + Number(b.dataset.mes)) + valor().slice(4) : masMeses(valor(), Number(b.dataset.mes))); return; }
+      if (e.target.closest('[data-mespick]')) abrirPicker(e.target.closest('.mesbar'), valor(), alCambiar, conAnio);
+    });
+  };
+  function abrirPicker(bar, actual, alCambiar, soloAnio) {
+    const viejo = $('.mespick', bar); if (viejo) { viejo.remove(); return; }
+    let anio = Number(actual.slice(0, 4));
+    const p = document.createElement('div'); p.className = 'mespick'; p.setAttribute('role', 'dialog');
+    const pintar = () => {
+      p.innerHTML = `<div class="anio"><button class="btn-ic" data-a="-1" aria-label="Año anterior">${SS.ic.izq}</button><span>${anio}</span><button class="btn-ic" data-a="1" aria-label="Año siguiente">${SS.ic.der}</button></div>
+        ${soloAnio ? `<button class="btn ancho" data-anio>Ver ${anio}</button>` : `<div class="meses">${MES_C.map((n, i) => `<button data-m="${anio}-${pad(i + 1)}" class="${actual === anio + '-' + pad(i + 1) ? 'on' : ''}">${n}</button>`).join('')}</div>`}`;
+    };
+    pintar();
+    p.addEventListener('click', e => {
+      e.stopPropagation();
+      const a = e.target.closest('[data-a]'); if (a) { anio += Number(a.dataset.a); pintar(); return; }
+      const m = e.target.closest('[data-m]'); if (m) { p.remove(); alCambiar(m.dataset.m); return; }
+      if (e.target.closest('[data-anio]')) { p.remove(); alCambiar(anio + actual.slice(4)); }
+    });
+    bar.appendChild(p);
+    setTimeout(() => document.addEventListener('click', function f(ev) { if (!p.contains(ev.target)) { p.remove(); document.removeEventListener('click', f); } }), 0);
+  }
+
+  // ---------- diseño general ----------
+  const MENU = [
+    ['Principal', [['inicio', 'Inicio', 'inicio'], ['calendario', 'Calendario', 'cal'], ['cargar', 'Cargar día', 'mas'], ['recibo', 'Recibo', 'recibo'], ['deuda', 'Horas adeudadas', 'deuda']]],
+    ['Trabajo', [['diagrama', 'Mi diagrama', 'diagrama'], ['francos', 'Francos trabajados', 'franco'], ['vacaciones', 'Vacaciones y aguinaldo', 'vac']]],
+    ['Análisis', [['estadisticas', 'Estadísticas', 'est'], ['comparativas', 'Comparativas', 'comp'], ['aumentos', 'Aumentos y paritarias', 'aumento']]],
+    ['Cuenta', [['perfil', 'Mi perfil', 'perfil'], ['avisos', 'Notificaciones', 'campana']]]
+  ];
+  const MENU_ADMIN = ['Administración', [['admin-usuarios', 'Usuarios', 'usuarios'], ['admin-config', 'Sueldos y paritarias', 'config'], ['admin-ubicaciones', 'Ubicaciones y uso', 'mapa'], ['admin-comparar', 'Comparar compañeros', 'comp'], ['admin-avisos', 'Enviar notificación', 'campana']]];
+  const menuItems = actual => (SS.esAdmin() ? MENU.concat([MENU_ADMIN]) : MENU).map(([t, its]) => `<h6>${t}</h6>` + its.map(([k, n, ic]) =>
+    `<a href="#${k}" class="it${actual === k ? ' on' : ''}">${SS.ic[ic].replace(/width="2\d"|height="2\d"/g, m => m.replace(/\d+/, '20'))}<span>${n}</span></a>`).join('')).join('');
+
+  SS.marco = (vista, titulo, subtitulo, html) => {
+    const u = SS.sesion || {};
+    const av = SS.estado.avisos || {};
+    const campana = `<a href="#avisos" class="btn-ic" aria-label="Notificaciones">${SS.ic.campana}${av.noLeidos ? `<span class="badge">${av.noLeidos > 9 ? '9+' : av.noLeidos}</span>` : ''}</a>`;
+    const conContador = vista === 'inicio';
+    const nav = [['inicio', 'Inicio', 'inicio'], ['calendario', 'Calendario', 'cal'], ['cargar', '', 'mas'], ['estadisticas', 'Estadísticas', 'est'], ['recibo', 'Recibo', 'recibo']];
+    return `<aside class="lado" aria-label="Menú">
+      <div class="lado-logo"><img src="img/casco.webp" alt="" style="width:34px;height:auto;filter:drop-shadow(0 0 8px var(--acc-glow))"><b>Spartan <span style="color:var(--acc)">Salary</span></b></div>
+      <nav>${menuItems(vista)}</nav>
+      <button class="salir" data-salir>${SS.ic.salir}<span>Cerrar sesión</span></button>
+      <div class="lado-yo">${SS.avatar(u.imagen, 38)}<span style="flex:1;min-width:0"><b>${esc(u.nombre || u.usuario)}</b><small>${esc(CAT_LBL(u.categoria))}</small></span><a href="#ajustes" class="btn-ic" aria-label="Ajustes">${SS.ic.ajustes}</a></div>
+    </aside>
+    <div class="cuerpo">
+      <header class="cab">
+        <button class="btn-ic solo-cel" data-cajon aria-label="Abrir menú">${SS.ic.menu}</button>
+        ${conContador ? `<div class="solo-cel" style="flex:1;display:flex;min-width:0">${SS.contadorHTML()}</div>` : `<div class="cab-t solo-cel"><b>${esc(titulo)}</b>${subtitulo ? `<small>${esc(subtitulo)}</small>` : ''}</div>`}
+        <div class="cab-t solo-web"><b>${esc(titulo)}</b>${subtitulo ? `<small>${esc(subtitulo)}</small>` : ''}</div>
+        <div class="solo-web" style="display:flex;align-items:center;gap:14px">${SS.contadorHTML()}</div>
+        <button class="btn-ic solo-web" data-cambiar-tema aria-label="Cambiar tema">${document.documentElement.dataset.tema === 'dia' ? SS.ic.luna : SS.ic.sol}</button>
+        ${campana}
+      </header>
+      <main class="contenido" id="vista">${html}</main>
+      <nav class="nav" aria-label="Secciones">${nav.map(([k, n, ic]) => k === 'cargar'
+        ? `<a href="#cargar" class="mas" aria-label="Cargar día">${SS.ic.mas}</a>`
+        : `<a href="#${k}" class="${vista === k ? 'on' : ''}">${SS.ic[ic]}${n}</a>`).join('')}</nav>
+    </div>
+    <div class="velo" data-velo></div>
+    <aside class="cajon" aria-label="Menú" data-cajon-panel>
+      <div class="cajon-yo">${SS.avatar(u.imagen, 52, true)}<span><b>Hola, ${esc(SS.primerNombre())}</b><small>${esc(CAT_LBL(u.categoria))}</small></span></div>
+      <nav>${menuItems(vista)}</nav>
+      <div class="cajon-pie"><button class="salir" data-salir>${SS.ic.salir}<span>Cerrar sesión</span></button><a href="#ajustes" class="btn-ic" aria-label="Ajustes">${SS.ic.ajustes}</a></div>
+    </aside>`;
+  };
+
+  // eventos comunes del marco
+  document.addEventListener('click', e => {
+    const t = e.target;
+    if (t.closest('[data-cajon]')) { $('[data-cajon-panel]').classList.add('on'); $('[data-velo]').classList.add('on'); return; }
+    if (t.closest('[data-velo]') || (t.closest('.cajon a'))) { const c = $('[data-cajon-panel]'); if (c) { c.classList.remove('on'); $('[data-velo]').classList.remove('on'); } }
+    if (t.closest('[data-salir]')) { SS.salir(); return; }
+    if (t.closest('[data-cambiar-tema]')) { SS.guardarPref({ tema: document.documentElement.dataset.tema === 'dia' ? 'noche' : 'dia' }); SS.ir(); return; }
+    const ir = t.closest('[data-ir]'); if (ir && ir.dataset.ir === 'contador') { SS.pantallas.contador(); }
+  });
+
+  SS.salir = async () => {
+    try { if (SS.sesion) SS.api('latidoFin').catch(() => { }); } catch (_) { }
+    SS.olvidarSesion(true);
+    location.hash = '';
+    SS.iniciar();
+  };
+
+  // ---------- rutas ----------
+  SS.ruta = () => { const h = decodeURIComponent(location.hash.slice(1)); const [v, q] = h.split('?'); const p = {}; (q || '').split('&').forEach(x => { const [a, b] = x.split('='); if (a) p[a] = b || ''; }); return { vista: v || 'inicio', p }; };
+  SS.ir = (vista) => {
+    if (vista && ('#' + vista) !== location.hash) { location.hash = vista; return; }
+    const { vista: v, p } = SS.ruta();
+    const f = SS.pantallas[v] || SS.pantallas.inicio;
+    if (v.startsWith('admin') && !SS.esAdmin()) { location.hash = 'inicio'; return; }
+    try { f(p); } catch (e) { console.error(e); SS.toast('No se pudo abrir la pantalla: ' + e.message, true); }
+    window.scrollTo(0, 0);
+    SS.arrancarContador();
+  };
+  window.addEventListener('hashchange', () => { if (SS.estado.datos) SS.ir(); });
+  SS.pintar = (vista, titulo, subtitulo, html) => {
+    $('#app').innerHTML = SS.marco(vista, titulo, subtitulo, html);
+    document.title = titulo + ' · Spartan Salary';
+    return $('#vista');
+  };
+
+  // ---------- datos del usuario ----------
+  SS.cargarDatos = async () => {
+    const d = await SS.api('inicio');
+    SS.estado.datos = d;
+    if (d.usuario) { Object.assign(SS.sesion, d.usuario); SS.guardarSesion(SS.sesion, !!localStorage.getItem('ss_ses')); }
+    SS.estado.mesesCargados = {};
+    return d;
+  };
+  SS.D = () => SS.estado.datos || {};
+  /** Días registrados de un mes (los trae del servidor si no están). */
+  SS.diasDeMeses = async meses => {
+    const D = SS.D(); const ya = SS.estado.mesesCargados || (SS.estado.mesesCargados = {});
+    const rango = (D.dias || []).map(d => d.fecha.slice(0, 7));
+    const faltan = meses.filter(m => !ya[m] && !rango.includes(m) && !estaEnVentana(m));
+    for (const m of faltan) {
+      const r = await SS.api('mes', m); ya[m] = 1;
+      const otros = (D.dias || []).filter(d => d.fecha.slice(0, 7) !== m);
+      D.dias = otros.concat(r.dias).sort((a, b) => a.fecha.localeCompare(b.fecha));
+    }
+    return D.dias || [];
+  };
+  function estaEnVentana(m) { const h = mesISO(); return m >= masMeses(h, -3) && m <= masMeses(h, 2); }
+
+  /** Liquidación estimada de un mes con el motor (días del mes + el día anterior por los turnos que cruzan la medianoche). */
+  SS.calcularMes = (mes, dias) => {
+    const D = SS.D(), u = SS.sesion || {};
+    const desde = masDias(mes + '-01', -1), hasta = mes + '-' + pad(diasDelMes(mes));
+    const regs = (dias || D.dias || []).filter(d => d.fecha >= desde && d.fecha <= hasta);
+    const sueldo = SSMotor.sueldoDe(mes, u.categoria, D.config, D.perfil);
+    const r = SSMotor.calcularMes(mes, regs, sueldo, (D.config || {}).feriados);
+    r.sueldo = sueldo;
+    return r;
+  };
+  SS.feriadoDe = f => ((SS.D().config || {}).feriados || []).find(x => x.fecha === f);
+  SS.tipoDia = f => SSMotor.tipoDelDia(f, SS.D().diagrama || []);
+  SS.vacacionesEn = f => (SS.D().vacaciones || []).find(v => f >= v.desde && f <= v.hasta);
+
+  // ---------- gráfico de barras apiladas (una escala) ----------
+  SS.barras = (filas, series, opt) => {
+    opt = opt || {};
+    const W = opt.ancho || 620, H = opt.alto || 220, iz = 40, ab = 26, ar = 10, de = 6;
+    const max = Math.max(1, ...filas.map(f => series.reduce((s, k) => s + (f[k.k] || 0), 0)));
+    const paso = Math.pow(10, Math.floor(Math.log10(max))), tope = Math.ceil(max / paso) * paso;
+    const bw = (W - iz - de) / filas.length, gw = Math.min(28, bw * 0.62);
+    const y = v => H - ab - (v / tope) * (H - ab - ar);
+    let s = `<svg class="graf" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opt.titulo || 'Gráfico')}">`;
+    for (let i = 0; i <= 4; i++) { const v = tope * i / 4, yy = y(v); s += `<line class="${i ? 'grid' : 'eje'}" x1="${iz}" x2="${W - de}" y1="${yy}" y2="${yy}"/><text x="${iz - 6}" y="${yy + 4}" text-anchor="end">${opt.fmt ? opt.fmt(v) : fmtN(v, 0)}</text>`; }
+    filas.forEach((f, i) => {
+      const x = iz + i * bw + (bw - gw) / 2; let acum = 0; const tot = series.reduce((a, k) => a + (f[k.k] || 0), 0);
+      const tip = `<b>${esc(f.etiqueta)}</b>` + series.map(k => `<div><span class="pt" style="background:${k.c}"></span> ${esc(k.n)}: ${opt.fmt ? opt.fmt(f[k.k] || 0) : fmtN(f[k.k] || 0)}</div>`).join('') + (series.length > 1 ? `<div style="margin-top:4px">Total: ${opt.fmt ? opt.fmt(tot) : fmtN(tot)}</div>` : '');
+      series.forEach((k, j) => {
+        const v = f[k.k] || 0; if (v <= 0) return;
+        const y0 = y(acum), y1 = y(acum + v); acum += v;
+        const alto = Math.max(0, y0 - y1 - (j ? 2 : 0));
+        const ult = series.slice(j + 1).every(z => !(f[z.k] > 0));
+        s += ult ? `<path d="M${x},${y1 + alto} V${y1 + 4} q0,-4 4,-4 h${gw - 8} q4,0 4,4 V${y1 + alto} Z" fill="${k.c}"/>` : `<rect x="${x}" y="${y1}" width="${gw}" height="${alto}" fill="${k.c}"/>`;
+      });
+      s += `<rect x="${iz + i * bw}" y="${ar}" width="${bw}" height="${H - ab - ar}" fill="transparent" data-tip="${esc(tip)}"/>`;
+      s += `<text x="${x + gw / 2}" y="${H - 8}" text-anchor="middle">${esc(f.corto || f.etiqueta)}</text>`;
+    });
+    return s + '</svg>';
+  };
+  // tooltip de los gráficos
+  let tipEl = null;
+  const tipMover = e => {
+    const t = e.target.closest && e.target.closest('[data-tip]');
+    if (!t) { if (tipEl) { tipEl.remove(); tipEl = null; } return; }
+    if (!tipEl) { tipEl = document.createElement('div'); tipEl.className = 'tip'; document.body.appendChild(tipEl); }
+    tipEl.innerHTML = t.getAttribute('data-tip');
+    const x = (e.touches ? e.touches[0].clientX : e.clientX), yy = (e.touches ? e.touches[0].clientY : e.clientY);
+    tipEl.style.left = Math.min(innerWidth - tipEl.offsetWidth - 8, x + 12) + 'px'; tipEl.style.top = Math.max(8, yy - tipEl.offsetHeight - 12) + 'px';
+  };
+  document.addEventListener('mousemove', tipMover); document.addEventListener('touchstart', tipMover, { passive: true });
+  document.addEventListener('scroll', () => { if (tipEl) { tipEl.remove(); tipEl = null; } }, { passive: true });
+
+  SS.dispositivo = () => {
+    const ua = navigator.userAgent;
+    const so = /Android/i.test(ua) ? 'Android' : /iPhone|iPad/i.test(ua) ? 'iPhone' : /Windows/i.test(ua) ? 'Windows' : /Mac/i.test(ua) ? 'Mac' : 'Otro';
+    const nav = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : /Firefox\//.test(ua) ? 'Firefox' : '';
+    const pwa = matchMedia('(display-mode: standalone)').matches || navigator.standalone ? ' · App' : '';
+    return so + (nav ? ' · ' + nav : '') + pwa;
+  };
+})();

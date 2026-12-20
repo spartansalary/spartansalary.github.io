@@ -1,0 +1,28 @@
+/* Lectura de recibos: con líneas de texto como las que devuelve pdf.js (valores de ejemplo). */
+const assert = require('assert'), vm = require('vm'), fs = require('fs'), path = require('path');
+const ctx = { window: {}, console }; ctx.window.SS = { pantallas: {}, esc: s => s, numAR: v => { let t = String(v).trim(); if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.'); else if ((t.match(/\./g) || []).length > 1 || /^\d{1,3}\.\d{3}$/.test(t)) t = t.replace(/\./g, ''); const n = Number(t); return isFinite(n) ? n : null; } };
+vm.createContext(ctx); vm.runInContext(fs.readFileSync(path.join(__dirname, '../docs/js/recibo.js'), 'utf8'), ctx);
+const I = ctx.window.SS.reciboInterpretar;
+const r = I([
+  'EMPRESA EJEMPLO S.A.   Período: 11/2026',
+  '0001 SUELDO BASICO 30,00 4.000.000,00',
+  '0010 HS EXTRAS 50% 61,50 1.200.500,50',
+  '0011 HS EXTRAS 50% NOCTURNAS 9,00 190.000,00',
+  '0020 HS EXTRAS 100% 22,00 700.000,00',
+  '0021 HS EXTRAS 100% NOCT 4,00 150.000,00',
+  '0030 PAZ SOCIAL 300.000,00',
+  '0040 ADICIONAL TORRE/CAMPO 250.000,00',
+  '0050 DESARRAIGO DFD 10% 180.000,00',
+  '0060 PRESENTISMO 6% 400.000,00',
+  '0100 VIANDA 8 HS 20,00 190.000,00',
+  '0101 VIANDA 22 HS 18,00 171.000,00',
+  '0102 DESAYUNO 14,00 56.000,00',
+  'TOTAL HABERES 8.000.000,00',
+  'NETO A COBRAR 6.500.000,00'
+]);
+assert.equal(r.periodo, '2026-11');
+assert.deepEqual(JSON.parse(JSON.stringify(r.horas)), { e50: 61.5, e50n: 9, e100: 22, e100n: 4 });
+assert.equal(r.montos.basico, 4000000); assert.equal(r.montos.e50, 1200500.5); assert.equal(r.montos.desarraigo, 180000); assert.equal(r.montos.presentismo, 400000);
+assert.equal(r.montos.bruto, 8000000); assert.equal(r.montos.neto, 6500000);
+assert.equal(r.cantidades.v8, 20); assert.equal(r.cantidades.v22, 18); assert.equal(r.cantidades.desayuno, 14);
+console.log('lectura de recibo OK');

@@ -1,0 +1,195 @@
+/* Spartan Salary · motor de cálculo (mismo archivo en la web y en Apps Script) */
+(function (raiz) {
+  'use strict';
+  const VENTANAS = { dia: [[8, 12], [13, 17]], noche: [[0, 4], [20, 24]], base: [[8, 12], [13, 17]] };
+  const NOCHE = [[0, 6], [21, 24]];
+  const COEF = { e50: 1.5, e50n: 1.6995, e100: 2, e100n: 2.266 };
+
+  // "HH:MM" -> horas decimales
+  const h = t => { if (typeof t === 'number') return t; const [a, b] = String(t).split(':').map(Number); return a + (b || 0) / 60; };
+  const solapa = (a, b, c, d) => Math.max(0, Math.min(b, d) - Math.max(a, c));
+  const r2 = n => Math.round(n * 100) / 100;
+
+  // Parte los tramos de un turno en días del calendario. Un tramo { desde:'20:00', hasta:'08:00', tipo:'trabajo'|'viaje' }
+  // que pasa la medianoche va la parte de después de las 24 al día siguiente.
+  function partirTramos(fecha, tramos) {
+    const out = {};
+    const add = (f, t) => (out[f] = out[f] || []).push(t);
+    const masDias = (f, n) => { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+    // los tramos van en orden: si uno empieza antes de que termine el anterior, ya es del día siguiente
+    let off = 0, fin = -1;
+    for (const t of tramos) {
+      let a = h(t.desde) + off;
+      if (a < fin - 1e-9) { off += 24; a += 24; }
+      let b = h(t.hasta) + off;
+      if (b <= a) b += 24;
+      fin = b;
+      for (let k = Math.floor(a / 24); k * 24 < b; k++) {
+        const x = Math.max(a, k * 24), y = Math.min(b, (k + 1) * 24);
+        if (y > x) add(masDias(fecha, k), { a: x - k * 24, b: y - k * 24, tipo: t.tipo });
+      }
+    }
+    return out;
+  }
+
+  // Clasifica las horas de UN día del calendario.
+  // dia = { tramos:[{a,b,tipo}], turno:'dia'|'noche'|'base', clase:'normal'|'feriado'|'franco_trabajado'|'subida', alojamiento:'hotel'|'trailer'|'casa' }
+  function clasificarDia(dia) {
+    const tr = dia.tramos.slice().sort((x, y) => x.a - y.a);
+    const res = { normales: 0, e50: 0, e50n: 0, e100: 0, e100n: 0, viaje: 0, total: 0 };
+    const noct = (a, b) => NOCHE.reduce((s, [c, d]) => s + solapa(a, b, c, d), 0);
+    const todo100 = dia.clase === 'feriado' || dia.clase === 'franco_trabajado' || dia.clase === 'subida';
+    // horas sueltas de a 1/4 para repartir con precisión
+    const piezas = [];
+    for (const t of tr) for (let x = t.a; x < t.b - 1e-9; x += 0.25) piezas.push({ a: x, b: Math.min(x + 0.25, t.b), tipo: t.tipo });
+    piezas.forEach(p => { p.n = noct(p.a, p.b) > 0; p.d = p.b - p.a; res.total += p.d; if (p.tipo === 'viaje') res.viaje += p.d; });
+    if (todo100) {
+      piezas.forEach(p => { if (p.n) res.e100n += p.d; else res.e100 += p.d; });
+    } else {
+      // hasta 8 normales: primero las de la ventana del turno, después las primeras horas de trabajo
+      const vent = VENTANAS[dia.turno] || VENTANAS.dia;
+      let quedan = 8;
+      const enVentana = p => vent.some(([c, d]) => p.a >= c - 1e-9 && p.b <= d + 1e-9);
+      for (const p of piezas) if (quedan > 1e-9 && p.tipo === 'trabajo' && enVentana(p)) { p.normal = true; quedan -= p.d; }
+      for (const p of piezas) if (quedan > 1e-9 && p.tipo === 'trabajo' && !p.normal) { p.normal = true; quedan -= p.d; }
+      piezas.forEach(p => { if (p.normal) res.normales += p.d; else if (p.n) res.e50n += p.d; else res.e50 += p.d; });
+    }
+    Object.keys(res).forEach(k => res[k] = r2(res[k]));
+    // viandas: el viaje cuenta, los bordes cuentan
+    const ini = tr.length ? tr[0].a : 0, fin = tr.length ? tr[tr.length - 1].b : 0;
+    res.viandas = tr.length ? {
+      v8: 1,
+      v10: res.total > 10 ? 1 : 0,
+      desayuno: ini <= 7 ? 1 : 0,
+      merienda: ini <= 18 && fin >= 18 ? 1 : 0,
+      v22: fin >= 22 ? 1 : 0
+    } : { v8: 0, v10: 0, desayuno: 0, merienda: 0, v22: 0 };
+    res.alojamiento = dia.alojamiento || 'casa';
+    return res;
+  }
+
+  // Valor hora con los 4 ítems fijos
+  const valorHora = s => (s.basico + (s.antiguedad || 0) + (s.pazSocial || 0) + (s.adicionalCampo || 0)) / 180;
+
+  // Liquidación estimada de un mes a partir de los días ya clasificados
+  // sueldo = { basico, antiguedad, pazSocial, adicionalCampo, viandas:{v8,v10,desayuno,merienda,v22}, bonos:[montos], presentismo:0.06 }
+  function liquidar(dias, sueldo) {
+    const vh = valorHora(sueldo);
+    const L = { valorHora: r2(vh), horas: { normales: 0, e50: 0, e50n: 0, e100: 0, e100n: 0, viaje: 0 }, montos: {}, viandas: { v8: 0, v10: 0, desayuno: 0, merienda: 0, v22: 0 }, desarraigo: { dias10: 0, dias20: 0, monto: 0 } };
+    for (const d of dias) {
+      ['normales', 'e50', 'e50n', 'e100', 'e100n', 'viaje'].forEach(k => L.horas[k] += d[k] || 0);
+      Object.keys(L.viandas).forEach(k => L.viandas[k] += (d.viandas && d.viandas[k]) || 0);
+      const pct = d.alojamiento === 'trailer' ? 0.2 : d.alojamiento === 'hotel' ? 0.1 : 0;
+      if (pct) {
+        const extras = (d.e50 * COEF.e50 + d.e50n * COEF.e50n + d.e100 * COEF.e100 + d.e100n * COEF.e100n) * vh;
+        L.desarraigo.monto += extras * pct + vh * (pct === 0.2 ? 1.2 : 0.6);
+        L.desarraigo[pct === 0.2 ? 'dias20' : 'dias10']++;
+      }
+    }
+    const H = L.horas, M = L.montos;
+    M.basico = sueldo.basico; M.antiguedad = sueldo.antiguedad || 0; M.pazSocial = sueldo.pazSocial || 0; M.adicionalCampo = sueldo.adicionalCampo || 0;
+    M.e50 = H.e50 * vh * COEF.e50; M.e50n = H.e50n * vh * COEF.e50n; M.e100 = H.e100 * vh * COEF.e100; M.e100n = H.e100n * vh * COEF.e100n;
+    M.desarraigo = L.desarraigo.monto;
+    M.bonos = (sueldo.bonos || []).reduce((s, b) => s + b, 0);
+    const remSinPres = Object.values(M).reduce((s, v) => s + v, 0);
+    M.presentismo = remSinPres * (sueldo.presentismo == null ? 0.06 : sueldo.presentismo);
+    const V = sueldo.viandas || {};
+    L.noRemunerativo = Object.keys(L.viandas).reduce((s, k) => s + L.viandas[k] * (V[k] || 0), 0);
+    Object.keys(M).forEach(k => M[k] = r2(M[k]));
+    L.remunerativo = r2(Object.values(M).reduce((s, v) => s + v, 0));
+    L.bruto = r2(L.remunerativo + L.noRemunerativo);
+    L.desarraigo.monto = r2(L.desarraigo.monto);
+    return L;
+  }
+
+  // Diagrama rotativo. Historial: [{ desde:'YYYY-MM-DD', bloques:[{tipo:'trabajo'|'franco', dias:14, turno:'dia'|'noche'|'base'}] }].
+  // Rige el más nuevo que ya empezó: un cambio nunca toca los días anteriores a su "desde". (Acepta también el formato viejo tipo:'dia'|'noche'.)
+  function tipoDelDia(fecha, historial) {
+    const vig = (historial || []).filter(v => v.desde <= fecha).sort((a, b) => a.desde < b.desde ? 1 : -1)[0];
+    if (!vig || !vig.bloques || !vig.bloques.length) return null;
+    const ciclo = vig.bloques.reduce((s, b) => s + b.dias, 0);
+    const dif = Math.round((new Date(fecha + 'T12:00:00') - new Date(vig.desde + 'T12:00:00')) / 864e5);
+    let o = ((dif % ciclo) + ciclo) % ciclo;
+    for (const b of vig.bloques) {
+      if (o < b.dias) {
+        const franco = b.tipo === 'franco';
+        const turno = franco ? null : (b.turno || (['dia', 'noche', 'base'].indexOf(b.tipo) >= 0 ? b.tipo : 'dia'));
+        return { tipo: franco ? 'franco' : 'trabajo', turno: turno, diaDelBloque: o + 1, largo: b.dias, primero: o === 0, ultimo: o === b.dias - 1 };
+      }
+      o -= b.dias;
+    }
+    return null;
+  }
+
+  // Qué clase de día le corresponde a una fecha (la app la propone; el usuario la puede cambiar).
+  function claseSugerida(fecha, historial, feriados) {
+    const t = tipoDelDia(fecha, historial);
+    const fer = (feriados || []).some(f => (f.fecha || f) === fecha);
+    if (!t) return { clase: fer ? 'feriado' : 'normal', turno: 'dia', franco: false, feriado: fer };
+    if (t.tipo === 'franco') return { clase: 'franco_trabajado', turno: 'dia', franco: true, feriado: fer };
+    return { clase: t.primero ? 'subida' : (fer ? 'feriado' : 'normal'), turno: t.turno, franco: false, feriado: fer, primero: t.primero, ultimo: t.ultimo };
+  }
+
+  // ---------- configuración por periodo ----------
+  const vigente = (filas, periodo, filtro) => filas.filter(x => x.desde <= periodo && (!filtro || filtro(x))).sort((a, b) => a.desde < b.desde ? 1 : -1)[0];
+
+  // Arma el "sueldo" de un mes: básico de la escala (o el último cargado) más las paritarias posteriores a esa escala.
+  // Las remunerativas suman al básico; las no remunerativas se pagan aparte hasta el mes en que pasan al básico.
+  // cfg = respuesta de config_() del servidor; perfil = { antiguedadAnios, bonos:[{mes,tipo,cantidad}] }
+  function sueldoDe(periodo, categoria, cfg, perfil) {
+    cfg = cfg || {}; perfil = perfil || {};
+    const esc = vigente(cfg.escala || [], periodo, x => x.cat === categoria);
+    const val = {};
+    Object.keys(cfg.claves || {}).forEach(k => { const v = vigente(cfg.valores || [], periodo, x => x.clave === k); val[k] = v ? v.valor : ((cfg.defecto || {})[k] || 0); });
+    if (val.presentismo === 0 && !(cfg.valores || []).some(x => x.clave === 'presentismo')) val.presentismo = 0.06;
+    const base = esc ? esc.basico : 0, desdeEsc = esc ? esc.desde : '0000-00';
+    let pctRem = 0, noRem = 0;
+    (cfg.paritarias || []).forEach(p => {
+      if (!(p.mes > desdeEsc && p.mes <= periodo)) return;
+      if (p.remunerativo || (p.pasaAlBasico && p.pasaAlBasico <= periodo)) pctRem += p.pct; else noRem += base * p.pct / 100;
+    });
+    const basico = r2(base * (1 + pctRem / 100));
+    const antiguedad = r2(basico * (val.antiguedadPct || 0) / 100 * (Number(perfil.antiguedadAnios) || 0));
+    const bonos = (perfil.bonos || []).filter(b => b.mes === periodo).map(b => r2(b.cantidad * (b.tipo === 'productividad' ? val.bonoProductividad : val.bonoDesmontaje) || 0));
+    return {
+      periodo, categoria, sinEscala: !esc, basico, antiguedad, pazSocial: val.pazSocial || 0, adicionalCampo: val.adicionalCampo || 0,
+      presentismo: val.presentismo == null ? 0.06 : val.presentismo,
+      viandas: { v8: val.v8 || 0, v10: val.v10 || 0, desayuno: val.desayuno || 0, merienda: val.merienda || 0, v22: val.v22 || 0 },
+      noRemFijos: r2((val.asigVdaCompFija || 0) + (val.asigVacaMuerta || 0) + noRem), paritariaNoRem: r2(noRem), bonos
+    };
+  }
+
+  // ---------- el mes completo ----------
+  // registros = días como los guarda el servidor: { fecha, turno, clase, alojamiento, tramos:[{desde,hasta,tipo}] }.
+  // Un turno que pasa la medianoche reparte sus horas en el día siguiente. Devuelve los días del mes clasificados y la liquidación.
+  function calcularMes(periodo, registros, sueldo, feriados) {
+    const fer = new Set((feriados || []).map(f => f.fecha || f));
+    const porDia = {};
+    (registros || []).forEach(r => {
+      const partes = partirTramos(r.fecha, r.tramos || []);
+      Object.keys(partes).forEach(f => {
+        const d = porDia[f] = porDia[f] || { fecha: f, tramos: [], turno: r.turno, clase: r.clase, alojamiento: r.alojamiento, origen: r.fecha };
+        partes[f].forEach(t => d.tramos.push(t));
+        if (f === r.fecha) { d.turno = r.turno; d.clase = r.clase; d.alojamiento = r.alojamiento; d.origen = r.fecha; }
+      });
+    });
+    const dias = Object.keys(porDia).filter(f => f.slice(0, 7) === periodo).sort().map(f => {
+      const d = porDia[f];
+      let clase = d.clase || 'normal';
+      if (d.origen !== f && clase === 'subida') clase = 'normal';   // la parte de después de las 24 ya no es día de subida
+      if (clase === 'normal' && fer.has(f)) clase = 'feriado';
+      const c = clasificarDia({ tramos: d.tramos, turno: d.turno, clase, alojamiento: d.alojamiento });
+      c.fecha = f; c.clase = clase; c.turno = d.turno;
+      return c;
+    });
+    const liq = liquidar(dias, sueldo);
+    liq.noRemunerativo = r2(liq.noRemunerativo + (sueldo.noRemFijos || 0));
+    liq.bruto = r2(liq.remunerativo + liq.noRemunerativo);
+    liq.nocturnas = r2(liq.horas.e50n + liq.horas.e100n);
+    liq.diasTrabajados = dias.length;
+    return { dias, liquidacion: liq };
+  }
+
+  const API = { partirTramos, clasificarDia, valorHora, liquidar, tipoDelDia, claseSugerida, sueldoDe, calcularMes, COEF };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API; else raiz.SSMotor = API;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

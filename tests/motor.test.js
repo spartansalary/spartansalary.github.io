@@ -1,0 +1,52 @@
+const M = require('../docs/motor.js'); const assert = require('assert');
+const dia = (tramos, turno, clase = 'normal', alojamiento = 'hotel') => {
+  const p = M.partirTramos('2026-12-03', tramos);
+  return M.clasificarDia({ tramos: p['2026-12-03'] || [], turno, clase, alojamiento });
+};
+let n = 0; const t = (nombre, f) => { f(); n++; console.log('ok', nombre); };
+t('turno día primer día 04-22', () => { const r = dia([{ desde: '04:00', hasta: '08:00', tipo: 'viaje' }, { desde: '08:00', hasta: '20:00', tipo: 'trabajo' }, { desde: '20:00', hasta: '22:00', tipo: 'viaje' }], 'dia');
+  assert.equal(r.total, 18); assert.equal(r.normales, 8); assert.equal(r.e50 + r.e50n, 10); assert.equal(r.e50n, 3); });
+t('turno día resto 06-22', () => { const r = dia([{ desde: '06:00', hasta: '08:00', tipo: 'viaje' }, { desde: '08:00', hasta: '20:00', tipo: 'trabajo' }, { desde: '20:00', hasta: '22:00', tipo: 'viaje' }], 'dia');
+  assert.equal(r.normales, 8); assert.equal(r.e50 + r.e50n, 8); assert.equal(r.e50n, 1); assert.deepEqual(r.viandas, { v8: 1, v10: 1, desayuno: 1, merienda: 1, v22: 1 }); });
+t('base 08-17 con almuerzo', () => { const r = dia([{ desde: '08:00', hasta: '12:00', tipo: 'trabajo' }, { desde: '13:00', hasta: '17:00', tipo: 'trabajo' }], 'base', 'normal', 'casa');
+  assert.equal(r.normales, 8); assert.equal(r.e50, 0); assert.equal(r.viandas.v10, 0); assert.equal(r.viandas.desayuno, 0); });
+t('noche corte a medianoche', () => {
+  const p = M.partirTramos('2026-12-23', [{ desde: '18:00', hasta: '20:00', tipo: 'viaje' }, { desde: '20:00', hasta: '08:00', tipo: 'trabajo' }, { desde: '08:00', hasta: '10:00', tipo: 'viaje' }]);
+  assert.deepEqual(Object.keys(p), ['2026-12-23', '2026-12-24']);
+  const d24 = M.clasificarDia({ tramos: [...p['2026-12-24'], { a: 18, b: 20, tipo: 'viaje' }, { a: 20, b: 24, tipo: 'trabajo' }], turno: 'noche' });
+  assert.equal(d24.total, 16); assert.equal(d24.normales, 8); assert.equal(d24.e50 + d24.e50n, 8); assert.equal(d24.e50n, 2); });
+t('último día de noche 00-08 + viaje', () => { const r = M.clasificarDia({ tramos: [{ a: 0, b: 8, tipo: 'trabajo' }, { a: 8, b: 10, tipo: 'viaje' }], turno: 'noche' });
+  assert.equal(r.normales, 8); assert.equal(r.e50, 2); assert.equal(r.e50n, 0); });
+t('subida 16-24 al 100%', () => { const r = dia([{ desde: '16:00', hasta: '20:00', tipo: 'viaje' }, { desde: '20:00', hasta: '24:00', tipo: 'trabajo' }], 'noche', 'subida');
+  assert.equal(r.e100 + r.e100n, 8); assert.equal(r.e100n, 3); assert.equal(r.normales, 0); });
+t('feriado de noche 16 h al 100%', () => { const r = M.clasificarDia({ tramos: [{ a: 0, b: 8, tipo: 'trabajo' }, { a: 8, b: 10, tipo: 'viaje' }, { a: 18, b: 20, tipo: 'viaje' }, { a: 20, b: 24, tipo: 'trabajo' }], turno: 'noche', clase: 'feriado' });
+  assert.equal(r.e100 + r.e100n, 16); assert.equal(r.e100n, 9); });
+t('valor hora y coeficientes (ejemplo)', () => {
+  const s = { basico: 1800000, antiguedad: 0, pazSocial: 0, adicionalCampo: 0 }; assert.equal(M.valorHora(s), 10000);
+  const L = M.liquidar([{ normales: 8, e50: 2, e50n: 0, e100: 0, e100n: 0, viaje: 0, alojamiento: 'hotel', viandas: { v8: 1 } }], { ...s, viandas: { v8: 100 } });
+  assert.equal(L.montos.e50, 30000); assert.equal(L.desarraigo.monto, 30000 * 0.1 + 6000); assert.equal(L.montos.presentismo, Math.round((1800000 + 30000 + 9000) * 0.06 * 100) / 100); assert.equal(L.noRemunerativo, 100); });
+t('diagrama rotativo con historial', () => {
+  const H = [{ desde: '2024-03-01', bloques: [{ tipo: 'dia', dias: 7 }, { tipo: 'franco', dias: 7 }] }, { desde: '2026-02-11', bloques: [{ tipo: 'dia', dias: 14 }, { tipo: 'franco', dias: 7 }, { tipo: 'noche', dias: 14 }, { tipo: 'franco', dias: 7 }] }];
+  assert.equal(M.tipoDelDia('2026-12-02', H).turno, 'dia'); assert.equal(M.tipoDelDia('2026-12-16', H).tipo, 'franco'); assert.equal(M.tipoDelDia('2026-12-23', H).turno, 'noche'); assert.equal(M.tipoDelDia('2024-03-09', H).tipo, 'franco'); });
+t('sueldo del mes con escala, paritarias y bonos', () => {
+  const cfg = { claves: { pazSocial: 1, adicionalCampo: 1, antiguedadPct: 1, presentismo: 1, v8: 1, v10: 1, desayuno: 1, merienda: 1, v22: 1, asigVdaCompFija: 1, asigVacaMuerta: 1, bonoDesmontaje: 1, bonoProductividad: 1 }, defecto: { presentismo: 0.06 },
+    escala: [{ desde: '2026-01', cat: 'VI', basico: 1000000 }, { desde: '2026-01', cat: 'IX', basico: 1200000 }],
+    valores: [{ desde: '2026-01', clave: 'pazSocial', valor: 50000 }, { desde: '2026-01', clave: 'v8', valor: 100 }, { desde: '2026-06', clave: 'v8', valor: 120 }, { desde: '2026-01', clave: 'antiguedadPct', valor: 1 }, { desde: '2026-01', clave: 'bonoDesmontaje', valor: 1000 }],
+    paritarias: [{ mes: '2026-07', pct: 6, remunerativo: true }, { mes: '2026-08', pct: 4, remunerativo: false, pasaAlBasico: '2026-10' }] };
+  const s7 = M.sueldoDe('2026-07', 'VI', cfg, { antiguedadAnios: 2, bonos: [{ mes: '2026-07', tipo: 'desmontaje', cantidad: 3 }] });
+  assert.equal(s7.basico, 1060000); assert.equal(s7.antiguedad, 21200); assert.equal(s7.viandas.v8, 120); assert.deepEqual(s7.bonos, [3000]); assert.equal(s7.presentismo, 0.06);
+  const s8 = M.sueldoDe('2026-08', 'VI', cfg, {}); assert.equal(s8.basico, 1060000); assert.equal(s8.paritariaNoRem, 40000);
+  const s10 = M.sueldoDe('2026-10', 'VI', cfg, {}); assert.equal(s10.basico, 1100000); assert.equal(s10.paritariaNoRem, 0);
+  assert.equal(M.sueldoDe('2025-12', 'VI', cfg, {}).sinEscala, true); });
+t('clase sugerida por diagrama y feriados', () => {
+  const H = [{ desde: '2026-12-01', bloques: [{ tipo: 'trabajo', dias: 14, turno: 'dia' }, { tipo: 'franco', dias: 7 }] }];
+  assert.equal(M.claseSugerida('2026-12-01', H, []).clase, 'subida'); assert.equal(M.claseSugerida('2026-12-08', H, [{ fecha: '2026-12-08' }]).clase, 'feriado');
+  assert.equal(M.claseSugerida('2026-12-16', H, []).clase, 'franco_trabajado'); assert.equal(M.claseSugerida('2026-12-14', H, []).ultimo, true); });
+t('mes completo: la noche del 31 pasa al mes siguiente', () => {
+  const regs = [{ fecha: '2026-12-30', turno: 'noche', clase: 'normal', alojamiento: 'hotel', tramos: [{ desde: '20:00', hasta: '08:00', tipo: 'trabajo' }] },
+                { fecha: '2026-12-31', turno: 'noche', clase: 'normal', alojamiento: 'hotel', tramos: [{ desde: '20:00', hasta: '08:00', tipo: 'trabajo' }] }];
+  const s = { basico: 1800000, pazSocial: 0, adicionalCampo: 0, antiguedad: 0, viandas: {}, noRemFijos: 500 };
+  const r = M.calcularMes('2026-12', regs, s, []);
+  assert.deepEqual(r.dias.map(d => d.fecha), ['2026-12-30', '2026-12-31']); assert.equal(r.dias[0].total, 4); assert.equal(r.dias[1].total, 12);
+  const e = M.calcularMes('2027-01', regs, s, [{ fecha: '2027-01-01' }]); assert.equal(e.dias[0].clase, 'feriado'); assert.equal(e.dias[0].e100n, 6); assert.equal(e.liquidacion.noRemunerativo, 500); });
+console.log(n + ' pruebas OK');
