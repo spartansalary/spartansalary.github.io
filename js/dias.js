@@ -196,7 +196,7 @@
     if (tr.length) p.push('Trabajo de ' + lista(tr) + '.');
     if (vi.length) p.push('Viaje de ' + lista(vi) + ', que cuenta como extra.');
     if (c.e100 + c.e100n > 0 && !(c.e50 + c.e50n)) p.push('Todas las horas van al 100%.');
-    else if (c.normales) p.push('Las primeras ' + SS.fmtN(c.normales) + ' h van en el básico y el resto al 50%.');
+    else if (c.normales) p.push(c.e50 + c.e50n ? 'Las primeras ' + SS.fmtN(c.normales) + ' h van en el básico y el resto al 50%.' : 'Las ' + SS.fmtN(c.normales) + ' h van en el básico, sin extras.');
     if (c.e50n + c.e100n) p.push(SS.fmtN(c.e50n + c.e100n) + ' h caen de noche (21 a 6) y se pagan como nocturnas.');
     if (st.alojamiento === 'hotel' || st.alojamiento === 'trailer') p.push((st.alojamiento === 'hotel' ? 'Hotel: +10%' : 'Tráiler: +20%') + ' sobre las extras y un adicional por día.');
     return esc(p.join(' '));
