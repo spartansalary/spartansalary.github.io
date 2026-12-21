@@ -1,5 +1,5 @@
 /* Spartan Salary · service worker: la app abre sin conexión y recibe notificaciones (Firebase, si está configurado). */
-const VERSION = 'ss-v1.0.0';
+const VERSION = 'ss-v1.0.1';
 const ARCHIVOS = ['./', 'index.html', 'config.js', 'motor.js', 'css/app.css', 'manifest.webmanifest',
   'js/tema.js', 'js/nucleo.js', 'js/entrada.js', 'js/inicio.js', 'js/dias.js', 'js/recibo.js', 'js/analisis.js', 'js/cuenta.js', 'js/admin.js', 'js/app.js',
   'img/casco.webp', 'icons/icon-192.png', 'icons/badge-96.png',
