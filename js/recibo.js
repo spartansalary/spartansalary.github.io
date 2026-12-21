@@ -250,12 +250,13 @@
     const v = SS.pintar('deuda', 'Horas faltantes y deuda', 'Lo que el recibo no te pagó', `<div class="grilla">
       <div class="g12 rc-barra"><div class="segs filtro-d" role="tablist">${[['todos', 'Todos'], ['pendiente', 'Pendientes'], ['cobrado', 'Cobrados'], ['perdido', 'Perdidos']].map(([k, n]) => `<button class="seg${filtro === k ? ' on' : ''}" data-filtro="${k}" role="tab" aria-selected="${filtro === k}">${n}</button>`).join('')}</div>
         <span class="esp"></span><button class="btn sec chico" data-nueva>Agregar a mano</button>${pend.length ? '<button class="btn chico" data-reclamo>Copiar reclamo</button>' : ''}</div>
-      <section class="c g5 col kpi deuda-hero"><span class="k">Te deben en total</span><div class="kv num">${fmtPesos(tot)}</div>
+      <div class="g6 pila"><section class="c col kpi deuda-hero"><span class="k">Te deben en total</span><div class="kv num">${fmtPesos(tot)}</div>
         <div class="ks">${fmtH(horas)} sin cobrar${meses ? ' · ' + meses + (meses === 1 ? ' mes pendiente' : ' meses pendientes') : ''} · ya recuperaste ${fmtPesos(cobrado)}</div></section>
-      <section class="c g7 col"><div class="tit"><span class="k">Horas sin cobrar</span><span class="sub">Por concepto</span></div>
+      <section class="c col hsc"><div class="tit"><span class="k">Horas sin cobrar</span><span class="sub">Por concepto</span></div>
         ${Object.keys(porC).length ? `<div class="hc-lista">${Object.keys(porC).map((c, i) => `<div class="hc"><span>${esc(c)}</span><span class="barra-h"><i style="width:${Math.round(porC[c] / maxC * 100)}%;background:${COL[i % COL.length]}"></i></span><b class="num">${fmtH(porC[c])}</b></div>`).join('')}</div>` : '<p class="vacio">No tenés horas pendientes de cobro.</p>'}
         <p class="sub al-pie" style="margin:10px 0 0">Sale de comparar tus días cargados con cada recibo, incluidas las horas nocturnas que figuran en él.</p></section>
-      <section class="c g12"><div class="tit"><span class="k">Por recibo</span><span class="sub">${vis.length} ${vis.length === 1 ? 'registro' : 'registros'}</span></div>
+      </div>
+      <section class="c g6"><div class="tit"><span class="k">Por recibo</span><span class="sub">${vis.length} ${vis.length === 1 ? 'registro' : 'registros'}</span></div>
       ${vis.length ? `<div class="deu-lista">${vis.map(x => `<div class="deu-f"><div><b>${esc(mesC(x.periodo))}</b><small>${esc(x.concepto)} · ${SS.fmtN(x.horas)} h${x.nota ? ' · ' + esc(x.nota) : ''}</small></div>
           <div class="d"><b class="h num">${fmtPesos(x.monto)}</b>${estadoTag(x)}</div>
           <button class="btn-ic" data-editar="${x.id}" aria-label="Editar">${SS.ic.lapiz}</button></div>`).join('')}</div>`

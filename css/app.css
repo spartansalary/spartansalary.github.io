@@ -541,3 +541,7 @@ html[data-tema="dia"] .deuda-hero .k { color: #A56200; }
 .p-per { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
 html[data-tema="dia"] .p-pend { color: #A56200; }
 @media (max-width: 560px) { .hc { grid-template-columns: 100px 1fr 44px; } }
+.pila { display: flex; flex-direction: column; gap: 16px; }
+.pila > .c + .c { margin-top: 0; }
+.pila > .hsc { flex: 1; }
+.hc { grid-template-columns: 130px 1fr 56px; }
