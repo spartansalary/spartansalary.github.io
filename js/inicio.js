@@ -1,6 +1,13 @@
 /* Spartan Salary · Inicio y configuración del contador. */
 (function () {
   'use strict';
+  /** Fecha en que se cobran las horas de un mes: el primer cobro después de que termina ese mes (mes vencido), según el contador. */
+  function fechaCobroDe(mes) {
+    const c = Object.assign({ modo: 'habil', hora: '09:00' }, (window.SS.pref || {}).contador || {});
+    const [y, m] = mes.split('-').map(Number), fin = new Date(y, m, 0, 23, 59);
+    const d = window.SS.proximoCobro(c, fin); if (!d) return '';
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
   const SS = window.SS, { esc, fmtPesos, fmtH, nombreMes, hoyISO, masDias, fechaLarga, MES_C } = SS;
 
   const TURNO_LBL = { dia: 'turno día', noche: 'turno noche', base: 'base' };
@@ -44,7 +51,8 @@
     const totH = H.normales + ext50 + ext100;
     return `<div class="grilla">
     <section class="c g8" aria-labelledby="tEst">
-      <div class="tit"><h3 id="tEst">Sueldo estimado · ${esc(nombreMes(mes))}</h3><span class="tag">${esc(SS.CAT_LBL(u.categoria))}</span></div>
+      <div class="tit"><h3 id="tEst">Sueldo estimado · horas de ${esc(nombreMes(mes).toLowerCase())}</h3><span class="tag">${esc(SS.CAT_LBL(u.categoria))}</span></div>
+      ${(() => { const fc = fechaCobroDe(mes); return fc ? `<p class="cobro-de">💵 Se cobra el <b>${esc(SS.fechaLarga(fc).toLowerCase())}</b>${fc.slice(0, 4) !== mes.slice(0, 4) ? ' de ' + fc.slice(0, 4) : ''} <span class="sub">· mes vencido</span></p>` : ''; })()}
       ${S.sinEscala ? `<p class="sub" style="margin:0 0 10px">⚠️ Todavía no hay básico cargado para tu categoría en este mes. ${SS.esAdmin() ? '<a href="#admin-config">Cargalo acá</a>.' : 'El administrador lo tiene que cargar.'}</p>` : ''}
       <div class="big num">${fmtPesos(L.bruto)}</div>
       <p class="sub" style="margin:4px 0 12px">${L.diasTrabajados ? 'Bruto estimado con ' + L.diasTrabajados + (L.diasTrabajados === 1 ? ' día cargado' : ' días cargados') : 'Sin días cargados: solo básico y fijos'} · valor hora ${fmtPesos(L.valorHora, true)}</p>
