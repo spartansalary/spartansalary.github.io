@@ -1229,8 +1229,10 @@ const CLAVES_VALORES = {
   pazSocial: 'Paz social', adicionalCampo: 'Adicional torre/campo', antiguedadPct: '% antigüedad por año',
   presentismo: 'Presentismo (fracción)', v8: 'Vianda 8 h', v10: 'Vianda 10 h', desayuno: 'Desayuno', merienda: 'Merienda',
   v22: 'Vianda 22 h', asigVdaCompFija: 'Asig. vda. comp. fija', asigVacaMuerta: 'Asignación Vaca Muerta',
-  bonoDesmontaje: 'Bono desmontaje (por evento)', bonoProductividad: 'Bono productividad (por unidad)'
+  bonoDesmontaje: 'Bono desmontaje (por evento)', bonoProductividad: 'Bono productividad general (por unidad)'
 };
+// bono productividad por unidad, distinto en cada categoría (si falta, se usa el general)
+['IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'].forEach(c => { CLAVES_VALORES['bonoProd_' + c] = 'Bono productividad ' + c + ' (por unidad)'; });
 const VALORES_DEFECTO = { presentismo: 0.06 };
 
 // ---------- utilidades ----------

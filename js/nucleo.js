@@ -349,6 +349,8 @@
     return d;
   };
   SS.D = () => SS.estado.datos || {};
+  /** Perfil para los cálculos: suma la fecha de ingreso (la antigüedad se cuenta sola mes a mes). */
+  SS.perfilCalc = () => Object.assign({}, SS.D().perfil || {}, { ingreso: (SS.sesion || {}).ingreso || '' });
   /** Días registrados de un mes (los trae del servidor si no están). */
   SS.diasDeMeses = async meses => {
     const D = SS.D(); const ya = SS.estado.mesesCargados || (SS.estado.mesesCargados = {});
@@ -368,7 +370,7 @@
     const D = SS.D(), u = SS.sesion || {};
     const desde = masDias(mes + '-01', -1), hasta = mes + '-' + pad(diasDelMes(mes));
     const regs = (dias || D.dias || []).filter(d => d.fecha >= desde && d.fecha <= hasta);
-    const sueldo = SSMotor.sueldoDe(mes, u.categoria, D.config, D.perfil);
+    const sueldo = SSMotor.sueldoDe(mes, u.categoria, D.config, SS.perfilCalc());
     const r = SSMotor.calcularMes(mes, regs, sueldo, (D.config || {}).feriados, D.diagrama || []);
     r.sueldo = sueldo;
     return r;

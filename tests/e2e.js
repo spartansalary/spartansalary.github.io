@@ -91,7 +91,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     }
     // un día de noche que cruza la medianoche
     await u.goto(B + '#cargar?f=2026-12-04'); await u.waitForSelector('[data-preset=noche]'); await u.click('[data-preset=noche]');
-    await u.click('[data-aloj=trailer]'); await foto(u, '10-cargar-noche'); await u.click('[data-guardar]'); await u.waitForFunction(() => location.hash === '#calendario');
+    await u.click('[data-aloj=trailer]'); await u.fill('[name=lugar]', 'Tango 001'); await foto(u, '10-cargar-noche'); await u.click('[data-guardar]'); await u.waitForFunction(() => location.hash === '#calendario');
     await u.evaluate(() => { SS.estado.mes = '2026-12'; }); await u.goto(B + '#inicio'); await u.goto(B + '#calendario'); await u.waitForSelector('.cal');
     await foto(u, '11-calendario');
     const c = SS_calc = await u.evaluate(() => { const r = SS.calcularMes('2026-12'); return { dias: r.dias.length, bruto: r.liquidacion.bruto, h: r.liquidacion.horas }; });

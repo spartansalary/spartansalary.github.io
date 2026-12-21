@@ -75,12 +75,13 @@
     const val = k => vig(cfg.valores || [], x => x.clave === k);
     const claves = cfg.claves || {};
     cont.innerHTML = `<div class="grilla">
-      <section class="c g6"><div class="tit"><h3>Escala salarial (básicos)</h3><span class="tag">Desde ${esc(nombreMes(mes))}</span></div>
+      <section class="c g6"><div class="tit"><h3>Escala salarial y bono productividad</h3><span class="tag">Desde ${esc(nombreMes(mes))}</span></div>
         <p class="sub" style="margin-top:0">Si dejás un valor igual al que rige, no cambia nada. Las paritarias cargadas después de esta escala se suman solas.</p>
-        ${CATS.map(c => { const e = esc1(c); return `<label class="campo" style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><span style="width:44px;margin:0">${c}</span><input class="in num" inputmode="decimal" data-cat="${c}" value="${e ? e.basico : ''}" placeholder="Básico ${c}"><small class="sub" style="width:70px">${e ? 'rige ' + MES_C[Number(e.desde.slice(5)) - 1].toLowerCase() + ' ' + e.desde.slice(2, 4) : ''}</small></label>`; }).join('')}
+        <div class="esc-fila esc-cab"><span>Cat.</span><span>Básico</span><span>Bono prod. / unidad</span><span></span></div>
+        ${CATS.map(c => { const e = esc1(c), bp = val('bonoProd_' + c); return `<div class="esc-fila"><b>${c}</b><input class="in num" inputmode="decimal" data-cat="${c}" value="${e ? e.basico : ''}" placeholder="Básico ${c}" aria-label="Básico ${c}"><input class="in num" inputmode="decimal" data-prod="${c}" value="${bp ? bp.valor : ''}" placeholder="—" aria-label="Bono productividad ${c} por unidad"><small class="sub">${e ? 'rige ' + MES_C[Number(e.desde.slice(5)) - 1].toLowerCase() + ' ' + e.desde.slice(2, 4) : ''}</small></div>`; }).join('')}
         <button class="btn ancho" data-escala>Guardar escala desde ${esc(nombreMes(mes))}</button></section>
       <section class="c g6"><div class="tit"><h3>Valores generales</h3><span class="tag">Desde ${esc(nombreMes(mes))}</span></div>
-        ${Object.keys(claves).map(k => { const x = val(k); return `<label class="campo" style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><span style="flex:1;margin:0">${esc(claves[k])}</span><input class="in num" style="max-width:170px" inputmode="decimal" data-val="${k}" value="${x ? x.valor : ''}" placeholder="${k === 'presentismo' ? '0,06' : '0'}"></label>`; }).join('')}
+        ${Object.keys(claves).filter(k => !/^bonoProd_/.test(k)).map(k => { const x = val(k); return `<label class="campo" style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><span style="flex:1;margin:0">${esc(claves[k])}</span><input class="in num" style="max-width:170px" inputmode="decimal" data-val="${k}" value="${x ? x.valor : ''}" placeholder="${k === 'presentismo' ? '0,06' : '0'}"></label>`; }).join('')}
         <p class="sub">Presentismo como fracción (0,06 = 6%). Antigüedad en % por año.</p><button class="btn ancho" data-valores>Guardar valores desde ${esc(nombreMes(mes))}</button></section>
       <section class="c g6"><div class="tit"><h3>Paritarias</h3><button class="btn chico" data-npar>Nueva</button></div>
         ${(cfg.paritarias || []).slice().sort((a, b) => b.mes.localeCompare(a.mes)).map(p => `<div class="fila"><span><b>${esc(p.nombre)}</b> · ${esc(nombreMes(p.mes))} · +${SS.fmtN(p.pct)}%<br><small class="sub">${p.remunerativo ? 'Remunerativo' : 'No remunerativo' + (p.pasaAlBasico ? ', pasa al básico en ' + esc(nombreMes(p.pasaAlBasico)) : '')}</small></span>
@@ -129,7 +130,10 @@
       if ('escala' in b.dataset) await SS.conBoton(b, async () => {
         const filas = []; cont.querySelectorAll('[data-cat]').forEach(i => { const n = num(i.value); if (n) filas.push({ cat: i.dataset.cat, basico: n }); });
         if (!filas.length) throw new Error('Cargá al menos un básico');
-        actualizar(await SS.api('adminGuardarEscala', mes, filas)); SS.toast('Escala guardada');
+        let c = await SS.api('adminGuardarEscala', mes, filas);
+        const prod = {}; cont.querySelectorAll('[data-prod]').forEach(i => { const n = numDec(i.value); const vg = val('bonoProd_' + i.dataset.prod); if (n != null && (!vg || vg.valor !== n)) prod['bonoProd_' + i.dataset.prod] = n; });
+        if (Object.keys(prod).length) c = await SS.api('adminGuardarValores', mes, prod);
+        actualizar(c); SS.toast('Escala guardada');
       });
       if ('valores' in b.dataset) await SS.conBoton(b, async () => {
         const o = {}; cont.querySelectorAll('[data-val]').forEach(i => { const n = numDec(i.value); if (n != null) o[i.dataset.val] = n; });

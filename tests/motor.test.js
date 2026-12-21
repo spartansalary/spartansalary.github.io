@@ -50,6 +50,17 @@ t('clase sugerida por diagrama y feriados', () => {
   const H = [{ desde: '2026-12-01', bloques: [{ tipo: 'trabajo', dias: 14, turno: 'dia' }, { tipo: 'franco', dias: 7 }] }];
   assert.equal(M.claseSugerida('2026-12-01', H, []).clase, 'subida'); assert.equal(M.claseSugerida('2026-12-08', H, [{ fecha: '2026-12-08' }]).clase, 'feriado');
   assert.equal(M.claseSugerida('2026-12-16', H, []).clase, 'franco_trabajado'); assert.equal(M.claseSugerida('2026-12-14', H, []).ultimo, true); });
+t('antigüedad por fecha de ingreso y bono productividad por categoría', () => {
+  assert.equal(M.aniosCumplidos('2022-02-17', '2025-12'), 3); assert.equal(M.aniosCumplidos('2022-02-17', '2026-01'), 3);
+  assert.equal(M.aniosCumplidos('2022-02-17', '2026-02'), 4); assert.equal(M.aniosCumplidos('2022-02-17', '2026-10'), 4);
+  const cfg = { escala: [{ desde: '2026-01', cat: 'IX', basico: 1000000 }, { desde: '2026-01', cat: 'V', basico: 800000 }],
+    valores: [{ desde: '2026-01', clave: 'antiguedadPct', valor: 0.5 }, { desde: '2026-01', clave: 'bonoProductividad', valor: 100 }, { desde: '2026-01', clave: 'bonoProd_IX', valor: 200 }],
+    claves: { antiguedadPct: 1, bonoProductividad: 1, bonoProd_IX: 1, bonoProd_V: 1 }, paritarias: [] };
+  const bonos = [{ mes: '2026-10', tipo: 'productividad', cantidad: 10 }];
+  const ix = M.sueldoDe('2026-10', 'IX', cfg, { ingreso: '2022-02-17', antiguedadAnios: 9, bonos });
+  assert.equal(ix.antiguedad, 20000); assert.equal(ix.bonos[0], 2000);
+  const v = M.sueldoDe('2026-10', 'V', cfg, { antiguedadAnios: 2, bonos }); assert.equal(v.antiguedad, 8000); assert.equal(v.bonos[0], 1000);
+});
 t('mes completo: la noche del 31 pasa al mes siguiente', () => {
   const regs = [{ fecha: '2026-12-30', turno: 'noche', clase: 'normal', alojamiento: 'hotel', tramos: [{ desde: '20:00', hasta: '08:00', tipo: 'trabajo' }] },
                 { fecha: '2026-12-31', turno: 'noche', clase: 'normal', alojamiento: 'hotel', tramos: [{ desde: '20:00', hasta: '08:00', tipo: 'trabajo' }] }];

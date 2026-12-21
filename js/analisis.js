@@ -84,7 +84,7 @@
     const D = SS.D(), cfg = D.config || {}, cat = (SS.sesion || {}).categoria;
     const par = (cfg.paritarias || []).slice().sort((a, b) => b.mes.localeCompare(a.mes));
     const hoy = SS.mesISO();
-    const evol = Array.from({ length: 12 }, (_, i) => { const m = masMeses(hoy, i - 9); const s = SSMotor.sueldoDe(m, cat, cfg, D.perfil); return { mes: m, etiqueta: nombreMes(m), corto: MES_C[Number(m.slice(5)) - 1], b: s.basico, nr: s.paritariaNoRem }; });
+    const evol = Array.from({ length: 12 }, (_, i) => { const m = masMeses(hoy, i - 9); const s = SSMotor.sueldoDe(m, cat, cfg, SS.perfilCalc()); return { mes: m, etiqueta: nombreMes(m), corto: MES_C[Number(m.slice(5)) - 1], b: s.basico, nr: s.paritariaNoRem }; });
     const a = evol[0].b, z = evol[9].b;
     SS.pintar('aumentos', 'Aumentos y paritarias', SS.CAT_LBL(cat), `<div class="grilla">
       <section class="c g5"><span class="k">Básico de ${esc(SS.CAT_LBL(cat).toLowerCase())} hoy</span><div class="big num">${fmtPesos(z)}</div>

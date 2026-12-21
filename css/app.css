@@ -218,6 +218,9 @@ textarea.in { padding: 12px 14px; min-height: 96px; resize: vertical; }
 .pestanas .seg { min-height: 38px; border: 0; background: transparent; }
 .pestanas .seg.on { background: var(--acc); }
 .dia-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.dia-lugar { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; text-align: right; min-width: 0; }
+.dia-lugar b { font-size: 18px; color: var(--acc); overflow-wrap: anywhere; }
+.dia-lugar .k { font-size: 10px; }
 .dia-total { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: 14px; margin-bottom: 10px;
   background: color-mix(in srgb, var(--acc) 9%, var(--s1)); border: 1px solid color-mix(in srgb, var(--acc) 30%, transparent); }
 .dia-total b { font-size: 28px; color: var(--tx); }
@@ -227,6 +230,10 @@ textarea.in { padding: 12px 14px; min-height: 96px; resize: vertical; }
 .aviso-val { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; font-size: 13px; color: var(--tx2); background: color-mix(in srgb, var(--fer) 12%, var(--s1)); border: 1px solid color-mix(in srgb, var(--fer) 40%, transparent); }
 
 .cobro-de { margin: -4px 0 10px; font-size: 13.5px; color: var(--tx2); }
+
+.esc-fila { display: grid; grid-template-columns: 40px minmax(0, 1.3fr) minmax(0, 1fr) 62px; gap: 8px; align-items: center; margin-bottom: 8px; }
+.esc-cab { font-size: 11px; color: var(--tx3); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
+.esc-fila small { font-size: 11px; line-height: 1.2; }
 
 /* línea de tiempo */
 .lt { position: relative; height: 44px; border-radius: 12px; background: var(--s1); border: 1px solid var(--line3); overflow: hidden; }

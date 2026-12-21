@@ -54,9 +54,9 @@
       const estado = vac ? 'De vacaciones' : t ? (t.tipo === 'franco' ? 'Franco según tu diagrama' : 'Turno ' + ({ dia: 'día', noche: 'noche', base: 'base' }[t.turno]) + ' · día ' + t.diaDelBloque + ' de ' + t.largo) : 'Sin diagrama';
       const det = c && c.total ? detalleLiquidacion(c, calc.sueldo) : null;
       return `<div class="dia-cab"><div><b class="h" style="font-size:20px">${esc(fechaLarga(f))}</b><br><span class="sub">${esc(estado)}</span></div>
-          ${fer ? `<span class="tag n">Feriado</span>` : ''}</div>
+          <div class="dia-lugar">${r && r.lugar ? `<small class="k">Lugar</small><b class="h">${esc(r.lugar)}</b>` : ''}${fer ? `<span class="tag n">Feriado</span>` : ''}</div></div>
         ${fer ? `<p class="sub" style="margin:6px 0 0">📅 ${esc(fer.nombre)}</p>` : ''}
-        ${r ? `<div class="chips" style="margin:12px 0 4px"><span class="chip">${esc(CL_NOM[r.clase] || r.clase)}</span><span class="chip">Turno ${r.turno === 'noche' ? 'noche' : 'día'}</span>${r.lugar ? `<span class="chip">${esc(r.lugar)}</span>` : ''}<span class="chip">${esc({ casa: 'Casa', hotel: 'Hotel', trailer: 'Tráiler' }[r.alojamiento] || r.alojamiento)}</span></div>
+        ${r ? `<div class="chips" style="margin:12px 0 4px"><span class="chip">${esc(CL_NOM[r.clase] || r.clase)}</span><span class="chip">Turno ${r.turno === 'noche' ? 'noche' : 'día'}</span><span class="chip">${esc({ casa: 'Casa', hotel: 'Hotel', trailer: 'Tráiler' }[r.alojamiento] || r.alojamiento)}</span></div>
           <div style="margin:10px 0">${lineaTiempo(r.tramos)}</div>
           ${r.tramos.map(x => `<div class="fila"><span>${x.tipo === 'viaje' ? '🚐 Viaje' : '🛠️ Trabajo'}</span><b class="num">${esc(x.desde)} – ${esc(x.hasta)}</b></div>`).join('')}`
           : `<p class="vacio" style="padding:18px 6px">No cargaste horas este día.</p>`}
@@ -249,7 +249,7 @@
           const clase = SSMotor.claseEfectiva(st.fecha, st.clase, D.diagrama || [], (D.config || {}).feriados || []);
           const c = SSMotor.clasificarDia({ tramos: partes[st.fecha] || [], turno: st.turno, clase, alojamiento: st.alojamiento });
           c.alojamiento = st.alojamiento;
-          const sueldo = SSMotor.sueldoDe(st.fecha.slice(0, 7), (SS.sesion || {}).categoria, D.config, D.perfil);
+          const sueldo = SSMotor.sueldoDe(st.fecha.slice(0, 7), (SS.sesion || {}).categoria, D.config, SS.perfilCalc());
           const otros = Object.keys(partes).filter(x => x !== st.fecha);
           const horasOtros = otros.reduce((s, x) => s + partes[x].reduce((a, t) => a + (t.b - t.a), 0), 0);
           cuerpo = `<div class="mini">

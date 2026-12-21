@@ -148,6 +148,13 @@
   // Arma el "sueldo" de un mes: básico de la escala (o el último cargado) más las paritarias posteriores a esa escala.
   // Las remunerativas suman al básico; las no remunerativas se pagan aparte hasta el mes en que pasan al básico.
   // cfg = respuesta de config_() del servidor; perfil = { antiguedadAnios, bonos:[{mes,tipo,cantidad}] }
+  /** Años de antigüedad cumplidos al último día del mes trabajado. ingreso = 'AAAA-MM-DD'. */
+  function aniosCumplidos(ingreso, periodo) {
+    const [iy, im, id] = String(ingreso).split('-').map(Number); if (!iy) return 0;
+    const [py, pm] = periodo.split('-').map(Number), ult = new Date(py, pm, 0).getDate();
+    let a = py - iy; if (pm < im || (pm === im && ult < id)) a--;
+    return Math.max(0, a);
+  }
   function sueldoDe(periodo, categoria, cfg, perfil) {
     cfg = cfg || {}; perfil = perfil || {};
     const esc = vigente(cfg.escala || [], periodo, x => x.cat === categoria);
@@ -161,8 +168,9 @@
       if (p.remunerativo || (p.pasaAlBasico && p.pasaAlBasico <= periodo)) pctRem += p.pct; else noRem += base * p.pct / 100;
     });
     const basico = r2(base * (1 + pctRem / 100));
-    const antiguedad = r2(basico * (val.antiguedadPct || 0) / 100 * (Number(perfil.antiguedadAnios) || 0));
-    const bonos = (perfil.bonos || []).filter(b => b.mes === periodo).map(b => r2(b.cantidad * (b.tipo === 'productividad' ? val.bonoProductividad : val.bonoDesmontaje) || 0));
+    const anios = perfil.ingreso ? aniosCumplidos(perfil.ingreso, periodo) : (Number(perfil.antiguedadAnios) || 0);
+    const antiguedad = r2(basico * (val.antiguedadPct || 0) / 100 * anios);
+    const bonos = (perfil.bonos || []).filter(b => b.mes === periodo).map(b => r2(b.cantidad * (b.tipo === 'productividad' ? (val['bonoProd_' + categoria] || val.bonoProductividad) : val.bonoDesmontaje) || 0));
     return {
       periodo, categoria, sinEscala: !esc, basico, antiguedad, pazSocial: val.pazSocial || 0, adicionalCampo: val.adicionalCampo || 0,
       presentismo: val.presentismo == null ? 0.06 : val.presentismo,
@@ -202,6 +210,6 @@
     return { dias, liquidacion: liq };
   }
 
-  const API = { partirTramos, clasificarDia, valorHora, liquidar, tipoDelDia, claseSugerida, claseEfectiva, sueldoDe, calcularMes, COEF };
+  const API = { aniosCumplidos, partirTramos, clasificarDia, valorHora, liquidar, tipoDelDia, claseSugerida, claseEfectiva, sueldoDe, calcularMes, COEF };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else raiz.SSMotor = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
