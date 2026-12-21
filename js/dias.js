@@ -159,12 +159,17 @@
     dia: [{ desde: '08:00', hasta: '20:00', tipo: 'trabajo' }],
     noche: [{ desde: '20:00', hasta: '08:00', tipo: 'trabajo' }],
     base: [{ desde: '08:00', hasta: '12:00', tipo: 'trabajo' }, { desde: '13:00', hasta: '17:00', tipo: 'trabajo' }],
-    pozo: [{ desde: '06:00', hasta: '08:00', tipo: 'viaje' }, { desde: '08:00', hasta: '20:00', tipo: 'trabajo' }, { desde: '20:00', hasta: '22:00', tipo: 'viaje' }]
+    pozo_dia: [{ desde: '06:00', hasta: '08:00', tipo: 'viaje' }, { desde: '08:00', hasta: '20:00', tipo: 'trabajo' }, { desde: '20:00', hasta: '22:00', tipo: 'viaje' }],
+    pozo_noche: [{ desde: '00:00', hasta: '08:00', tipo: 'trabajo' }, { desde: '08:00', hasta: '10:00', tipo: 'viaje' }, { desde: '18:00', hasta: '20:00', tipo: 'viaje' }, { desde: '20:00', hasta: '00:00', tipo: 'trabajo' }],
+    subida_dia: [{ desde: '05:00', hasta: '08:00', tipo: 'viaje' }, { desde: '08:00', hasta: '20:00', tipo: 'trabajo' }, { desde: '20:00', hasta: '22:00', tipo: 'viaje' }],
+    subida_noche: [{ desde: '17:00', hasta: '20:00', tipo: 'viaje' }, { desde: '20:00', hasta: '00:00', tipo: 'trabajo' }]
   };
   /** Lo que se carga solo al elegir el tipo de día. */
+  //  turno: el que se marca al elegir el tipo (null = deja el que estaba). porTurno: los horarios cambian con Día/Noche.
   const DEF_TIPO = {
     normal: { turno: 'dia', lugar: 'Base', alojamiento: 'casa', tramos: 'base' },
-    pozo: { turno: 'dia', alojamiento: 'hotel', tramos: 'pozo' }
+    pozo: { turno: 'dia', alojamiento: 'hotel', porTurno: true },
+    subida: { turno: null, alojamiento: 'casa', porTurno: true }
   };
   const TIPOS_DIA = [
     ['normal', 'Base', 'Día en la base, 08–12 y 13–17', '🏢'],
@@ -187,7 +192,7 @@
       lugar: perfil.lugar || '', alojamiento: perfil.alojamiento || 'hotel',
       tramos: JSON.parse(JSON.stringify(PRESETS[sug.turno === 'base' ? 'base' : turnoSug])), nota: ''
     };
-    if (!r && DEF_TIPO[st.clase] && !(st.clase === 'pozo' && turnoSug === 'noche')) aplicarTipo(st.clase);
+    if (!r && DEF_TIPO[st.clase]) aplicarTipo(st.clase, turnoSug);
     if (st.turno !== 'noche') st.turno = 'dia';   // "base" ya no es un turno
     st.tramos.forEach(t => { if (t.hasta === '24:00') t.hasta = '00:00'; });
     let activo = -1;
@@ -298,11 +303,11 @@
 
     /** Atajo de turno: cambia solo las horas de trabajo y deja los viajes donde estaban (antes o después). */
     /** Al elegir Base o Pozo se cargan sus valores de referencia (se pueden cambiar después). */
-    function aplicarTipo(clase) {
+    function aplicarTipo(clase, turno) {
       const d = DEF_TIPO[clase]; if (!d) return;
-      st.turno = d.turno; st.alojamiento = d.alojamiento;
+      st.turno = turno || d.turno || (st.turno === 'noche' ? 'noche' : 'dia'); st.alojamiento = d.alojamiento;
       if (d.lugar) st.lugar = d.lugar; else if ((st.lugar || '').trim().toLowerCase() === 'base') st.lugar = perfil.lugar && perfil.lugar.toLowerCase() !== 'base' ? perfil.lugar : '';
-      st.tramos = JSON.parse(JSON.stringify(PRESETS[d.tramos]));
+      st.tramos = JSON.parse(JSON.stringify(PRESETS[d.porTurno ? clase + '_' + st.turno : d.tramos]));
     }
     function aplicarPreset(turno) {
       const nuevos = JSON.parse(JSON.stringify(PRESETS[turno]));
@@ -336,7 +341,7 @@
       if (ds.dia) { location.hash = 'cargar?f=' + masDias(st.fecha, +ds.dia); return; }
       if (ds.tramo) { activo = +ds.tramo; repintar(); return; }
       if (ds.clase) { if (st.clase !== ds.clase) { st.clase = ds.clase; aplicarTipo(ds.clase); activo = -1; } repintar(); }
-      else if (ds.turno) { st.turno = ds.turno; repintar(); }
+      else if (ds.turno) { if (st.turno !== ds.turno) { st.turno = ds.turno; if ((DEF_TIPO[st.clase] || {}).porTurno) { aplicarTipo(st.clase, ds.turno); activo = -1; } } repintar(); }
       else if (ds.aloj) { st.alojamiento = ds.aloj; repintar(); }
       else if (ds.tipo) { const t = st.tramos[+ds.tipo]; t.tipo = t.tipo === 'viaje' ? 'trabajo' : 'viaje'; repintar(); }
       else if (ds.quitar) { st.tramos.splice(+ds.quitar, 1); activo = -1; repintar(); }

@@ -144,6 +144,15 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     const pz = await w.$$eval('.tramo2 .hora-btn', x => x.map(y => y.textContent.trim()).join(' '));
     if (pz !== '06:00 08:00 08:00 20:00 20:00 22:00') throw new Error('Pozo: ' + pz);
     if (await w.$('[data-turno=base]')) throw new Error('base sigue como turno');
+    const hs = () => w.$$eval('.tramo2', x => x.map(y => y.querySelector('.tipo-t').classList.contains('viaje') ? 'v' : 't').join('') + ' ' + [...document.querySelectorAll('.tramo2 .hora-btn')].map(b => b.textContent.trim().slice(0, 5)).join(' ') + ' ' + document.querySelector('.seg2.on').dataset.aloj);
+    await w.click('[data-turno=noche]'); await w.waitForTimeout(150);
+    let x = await hs(); if (x !== 'tvvt 00:00 08:00 08:00 10:00 18:00 20:00 20:00 00:00 hotel') throw new Error('Pozo noche: ' + x);
+    await foto(w, '39c-web-pozo-noche');
+    await w.click('[data-clase=subida]'); await w.waitForTimeout(150);
+    x = await hs(); if (x !== 'vt 17:00 20:00 20:00 00:00 casa') throw new Error('Subida noche: ' + x);
+    await w.click('[data-turno=dia]'); await w.waitForTimeout(150);
+    x = await hs(); if (x !== 'vtv 05:00 08:00 08:00 20:00 20:00 22:00 casa') throw new Error('Subida día: ' + x);
+    await w.click('[data-clase=pozo]'); await w.waitForTimeout(150);
     // viaje + atajo: el viaje no se borra
     await w.click('[data-agregar=viaje]'); await w.waitForTimeout(150);
     const antes = await w.$$eval('.tramo2 .tipo-t.viaje', x => x.length);
