@@ -46,6 +46,8 @@
         <div class="fila"><span>Viaje</span><b class="num">${fmtH(L.horas.viaje)}</b></div>
         <div class="fila"><span>Días con desarraigo</span><b>${L.desarraigo.dias10 + L.desarraigo.dias20}</b></div>
         <div class="fila"><span><b>Bruto estimado</b></span><b class="num">${SS.fmtPesos(L.bruto)}</b></div>
+        <div class="fila"><span>Descuentos <span class="sub">(sin ganancias)</span></span><b class="num neg">− ${SS.fmtPesos(L.descuentos.total)}</b></div>
+        <div class="fila"><span><b>Neto estimado</b></span><b class="num pos">${SS.fmtPesos(L.neto)}</b></div>
         <h3 class="h" style="font-size:15px;margin:16px 0 6px">Feriados del mes</h3>
         ${((D.config || {}).feriados || []).filter(x => x.fecha.slice(0, 7) === mes).map(x => `<div class="fila"><span>${fechaCorta(x.fecha)} · ${esc(x.nombre)}</span>${x.por === SS.sesion.usuario || SS.esAdmin() ? `<button class="btn-ic" data-borrar-fer="${x.fecha}" aria-label="Quitar feriado">${SS.ic.basura}</button>` : ''}</div>`).join('') || '<p class="sub">No hay feriados cargados este mes.</p>'}
         <button class="btn sec chico" style="margin-top:10px" data-nuevo-fer>Agregar feriado</button>`;

@@ -61,6 +61,13 @@ t('antigüedad por fecha de ingreso y bono productividad por categoría', () => 
   assert.equal(ix.antiguedad, 20000); assert.equal(ix.bonos[0], 2000);
   const v = M.sueldoDe('2026-10', 'V', cfg, { antiguedadAnios: 2, bonos }); assert.equal(v.antiguedad, 8000); assert.equal(v.bonos[0], 1000);
 });
+t('descuentos y neto (tope, sindical con Vaca Muerta)', () => {
+  const d = M.descuentos({ remunerativo: 6000000, bruto: 8000000 }, { topePrevisional: 4000000, asigVacaMuerta: 400000, pctSindical: 2, pctSolidario: 2, pctMutual: 3.8 });
+  const m = k => d.items.find(x => x.k === k).monto;
+  assert.equal(m('jubilacion'), 440000); assert.equal(m('ley19032'), 120000); assert.equal(m('obraSocial'), 102000); assert.equal(m('anssal'), 18000);
+  assert.equal(m('sindical'), 128000); assert.equal(m('solidario'), 128000); assert.equal(m('mutual'), 228000); assert.ok(d.conTope);
+  const sinTope = M.descuentos({ remunerativo: 3000000 }, { topePrevisional: 4000000 }); assert.equal(sinTope.items[0].monto, 330000); assert.ok(!sinTope.conTope);
+});
 t('mes completo: la noche del 31 pasa al mes siguiente', () => {
   const regs = [{ fecha: '2026-12-30', turno: 'noche', clase: 'normal', alojamiento: 'hotel', tramos: [{ desde: '20:00', hasta: '08:00', tipo: 'trabajo' }] },
                 { fecha: '2026-12-31', turno: 'noche', clase: 'normal', alojamiento: 'hotel', tramos: [{ desde: '20:00', hasta: '08:00', tipo: 'trabajo' }] }];

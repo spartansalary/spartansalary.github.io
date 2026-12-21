@@ -175,13 +175,30 @@
       periodo, categoria, sinEscala: !esc, basico, antiguedad, pazSocial: val.pazSocial || 0, adicionalCampo: val.adicionalCampo || 0,
       presentismo: val.presentismo == null ? 0.06 : val.presentismo,
       viandas: { v8: val.v8 || 0, v10: val.v10 || 0, desayuno: val.desayuno || 0, merienda: val.merienda || 0, v22: val.v22 || 0 },
-      noRemFijos: r2((val.asigVdaCompFija || 0) + (val.asigVacaMuerta || 0) + noRem), paritariaNoRem: r2(noRem), bonos
+      noRemFijos: r2((val.asigVdaCompFija || 0) + (val.asigVacaMuerta || 0) + noRem), paritariaNoRem: r2(noRem), bonos,
+      asigVacaMuerta: val.asigVacaMuerta || 0, topePrevisional: val.topePrevisional || 0,
+      pctSindical: val.pctSindical == null ? 2 : val.pctSindical, pctSolidario: val.pctSolidario == null ? 2 : val.pctSolidario, pctMutual: val.pctMutual == null ? 3.8 : val.pctMutual
     };
   }
 
   // ---------- el mes completo ----------
   // registros = días como los guarda el servidor: { fecha, turno, clase, alojamiento, tramos:[{desde,hasta,tipo}] }.
   // Un turno que pasa la medianoche reparte sus horas en el día siguiente. Devuelve los días del mes clasificados y la liquidación.
+  // Descuentos del recibo. Jubilación 11%, Ley 19032 3% y obra social 3% (incluye ANSSAL 0,45%) van sobre el remunerativo con tope;
+  // cuota sindical y aporte solidario sobre remunerativo + asignación Vaca Muerta; mutual sobre el remunerativo. Ganancias no se estima.
+  function descuentos(liq, s) {
+    const rem = liq.remunerativo, tope = s.topePrevisional > 0 ? Math.min(rem, s.topePrevisional) : rem, sind = rem + (s.asigVacaMuerta || 0);
+    const it = [
+      { k: 'jubilacion', nombre: 'Jubilación', base: tope, pct: 11 },
+      { k: 'ley19032', nombre: 'Ley 19032 (PAMI)', base: tope, pct: 3 },
+      { k: 'obraSocial', nombre: 'Obra social', base: tope, pct: 2.55 },
+      { k: 'anssal', nombre: 'ANSSAL', base: tope, pct: 0.45 },
+      { k: 'sindical', nombre: 'Cuota sindical', base: sind, pct: s.pctSindical == null ? 2 : s.pctSindical },
+      { k: 'solidario', nombre: 'Aporte solidario', base: sind, pct: s.pctSolidario == null ? 2 : s.pctSolidario },
+      { k: 'mutual', nombre: 'Cuota mutual', base: rem, pct: s.pctMutual == null ? 3.8 : s.pctMutual }
+    ].map(x => Object.assign(x, { base: r2(x.base), monto: r2(x.base * x.pct / 100) })).filter(x => x.pct > 0);
+    return { items: it, total: r2(it.reduce((a, x) => a + x.monto, 0)), conTope: s.topePrevisional > 0 && rem > s.topePrevisional };
+  }
   function calcularMes(periodo, registros, sueldo, feriados, historial) {
     const fer = new Set((feriados || []).map(f => f.fecha || f));
     const porDia = {};
@@ -205,11 +222,13 @@
     const liq = liquidar(dias, sueldo);
     liq.noRemunerativo = r2(liq.noRemunerativo + (sueldo.noRemFijos || 0));
     liq.bruto = r2(liq.remunerativo + liq.noRemunerativo);
+    liq.descuentos = descuentos(liq, sueldo);
+    liq.neto = r2(liq.bruto - liq.descuentos.total);
     liq.nocturnas = r2(liq.horas.e50n + liq.horas.e100n);
     liq.diasTrabajados = dias.length;
     return { dias, liquidacion: liq };
   }
 
-  const API = { aniosCumplidos, partirTramos, clasificarDia, valorHora, liquidar, tipoDelDia, claseSugerida, claseEfectiva, sueldoDe, calcularMes, COEF };
+  const API = { aniosCumplidos, descuentos, partirTramos, clasificarDia, valorHora, liquidar, tipoDelDia, claseSugerida, claseEfectiva, sueldoDe, calcularMes, COEF };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else raiz.SSMotor = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -54,7 +54,8 @@
       <div class="tit"><h3 id="tEst">Sueldo estimado · horas de ${esc(nombreMes(mes).toLowerCase())}</h3><span class="tag">${esc(SS.CAT_LBL(u.categoria))}</span></div>
       ${(() => { const fc = fechaCobroDe(mes); return fc ? `<p class="cobro-de">💵 Se cobra el <b>${esc(SS.fechaLarga(fc).toLowerCase())}</b>${fc.slice(0, 4) !== mes.slice(0, 4) ? ' de ' + fc.slice(0, 4) : ''} <span class="sub">· mes vencido</span></p>` : ''; })()}
       ${S.sinEscala ? `<p class="sub" style="margin:0 0 10px">⚠️ Todavía no hay básico cargado para tu categoría en este mes. ${SS.esAdmin() ? '<a href="#admin-config">Cargalo acá</a>.' : 'El administrador lo tiene que cargar.'}</p>` : ''}
-      <div class="big num">${fmtPesos(L.bruto)}</div>
+      <div class="montos-ini"><div><small class="k">Bruto</small><div class="big num">${fmtPesos(L.bruto)}</div></div>
+        <div class="neto"><small class="k">Neto estimado</small><div class="big num">${fmtPesos(L.neto)}</div><small class="sub">− ${fmtPesos(L.descuentos.total)} de descuentos</small></div></div>
       <p class="sub" style="margin:4px 0 12px">${L.diasTrabajados ? 'Bruto estimado con ' + L.diasTrabajados + (L.diasTrabajados === 1 ? ' día cargado' : ' días cargados') : 'Sin días cargados: solo básico y fijos'} · valor hora ${fmtPesos(L.valorHora, true)}</p>
       <div class="barra-h" aria-hidden="true"><i style="width:${pct(H.normales, totH)}%;background:var(--norm)"></i><i style="width:${pct(ext50, totH)}%;background:var(--ok)"></i><i style="width:${pct(ext100, totH)}%;background:var(--c100)"></i></div>
       <div class="mini" style="margin-top:12px">
@@ -71,7 +72,11 @@
         ${fila('<b>Remunerativo</b>', L.remunerativo)}
         ${fila('Viandas (' + Object.values(L.viandas).reduce((a, b) => a + b, 0) + ')', L.noRemunerativo - (S.noRemFijos || 0))}${S.noRemFijos ? fila('No remunerativos fijos', S.noRemFijos) : ''}
         ${fila('<b>Bruto</b>', L.bruto)}
-        <p class="sub">Es una estimación con tus días cargados. Los descuentos (jubilación, obra social, ganancias) no se calculan.</p>
+        <p class="k" style="margin:16px 0 4px">Descuentos</p>
+        ${L.descuentos.items.map(x => fila(esc(x.nombre) + ' <span class="sub">' + SS.fmtN(x.pct) + '% de ' + fmtPesos(x.base) + '</span>', -x.monto)).join('')}
+        ${fila('<b>Total descuentos</b>', -L.descuentos.total)}
+        ${fila('<b>Neto estimado</b>', L.neto)}
+        <p class="sub">Es una estimación con tus días cargados.${L.descuentos.conTope ? ' Jubilación, PAMI y obra social se calculan sobre el tope.' : ''} No incluye el impuesto a las ganancias, que cambia mucho de un mes a otro.</p>
       </details>
     </section>
     <section class="c g4" aria-labelledby="tHoy">
@@ -87,7 +92,7 @@
       <p class="sub" style="margin:4px 0 0">${deuda.length ? fmtH(horasDeuda) + ' en ' + deuda.length + (deuda.length === 1 ? ' concepto pendiente' : ' conceptos pendientes') : 'No te deben nada. 💪'}</p>
     </section>
     <section class="c g4">
-      <div class="tit"><h3>Recibo de ${esc(SS.MESES[Number(mes.slice(5)) - 1])}</h3><a href="#recibo?m=${mes}" class="sub">${rec ? 'Ver' : 'Subir'}</a></div>
+      <div class="tit"><h3>Recibo de ${esc(SS.MESES[Number(SS.masMeses(mes, 1).slice(5)) - 1])}</h3><a href="#recibo?m=${mes}" class="sub">${rec ? 'Ver' : 'Subir'}</a></div>
       ${rec ? `<div class="fila"><span>Bruto del recibo</span><b class="num">${fmtPesos(rec.resumen.bruto)}</b></div><div class="fila"><span>Estimado por la app</span><b class="num">${fmtPesos(L.bruto)}</b></div>
         <div class="fila"><span>Diferencia</span><b class="num ${rec.resumen.bruto - L.bruto < -1 ? 'neg' : 'pos'}">${fmtPesos(rec.resumen.bruto - L.bruto)}</b></div>`
         : `<p class="sub" style="margin:0">Cuando cobres, subí el PDF y la app lo compara con tus horas.</p>`}

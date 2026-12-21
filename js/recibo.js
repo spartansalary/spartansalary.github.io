@@ -181,7 +181,9 @@
         <p class="sub" style="margin:4px 0 10px">Valen aprox. ${fmtPesos(faltan.reduce((s, x) => s + x.monto, 0))} al valor hora de la app.</p>
         <button class="btn chico" data-adeudar='${esc(JSON.stringify(faltan))}'>Agregar a horas adeudadas</button></div>` : '<p class="okmsg" style="margin-top:10px">✓ Las horas del recibo coinciden con las tuyas.</p>'}
       <details style="margin-top:12px"><summary class="k" style="cursor:pointer">Comparar montos</summary><div class="scrollx"><table class="tabla"><thead><tr><th>Concepto</th><th class="d">App</th><th class="d">Recibo</th><th class="d">Dif.</th></tr></thead><tbody>${filasM}</tbody></table></div></details>
-      ${d.neto ? `<div class="fila" style="margin-top:8px"><span>Neto cobrado</span><b class="num">${fmtPesos(d.neto)}</b></div>` : ''}`;
+      <div class="fila" style="margin-top:8px"><span>Neto estimado por la app <span class="sub">(sin ganancias)</span></span><b class="num">${fmtPesos(L.neto)}</b></div>
+      ${d.neto ? `<div class="fila"><span>Neto cobrado</span><b class="num">${fmtPesos(d.neto)}</b></div>
+        <div class="fila"><span>Diferencia <span class="sub">(incluye ganancias)</span></span><b class="num ${d.neto - L.neto < -1 ? 'neg' : 'pos'}">${fmtPesos(d.neto - L.neto)}</b></div>` : ''}`;
   }
 
   // ================= HORAS ADEUDADAS =================

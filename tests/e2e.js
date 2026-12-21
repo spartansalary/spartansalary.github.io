@@ -131,7 +131,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   const w = await nuevo({ width: 1440, height: 1000 });
   await paso('web escritorio', async () => {
     await w.goto(B); await w.fill('[name=usuario]', 'juan'); await w.fill('[name=clave]', 'claveJuan123'); await w.click('button[type=submit]');
-    await w.waitForSelector('#pSi'); await w.click('#pSi'); await w.waitForSelector('#ini .grilla'); await w.waitForTimeout(1100); await foto(w, '30-web-inicio');
+    await w.waitForSelector('#pSi'); await w.click('#pSi'); await w.waitForSelector('#ini .grilla'); await w.waitForTimeout(1100); await foto(w, '30-web-inicio'); await w.evaluate(() => document.querySelector('#ini details').open = true); await foto(w, '30b-web-inicio-detalle');
     await w.evaluate(() => { SS.estado.mes = '2026-12'; SS.estado.diaSel = '2026-12-04'; }); await w.goto(B + '#calendario'); await w.waitForSelector('.dia-cab'); await w.waitForTimeout(300); await foto(w, '37-web-calendario-dia');
     await w.click('[data-feriado="2026-12-04"]'); await w.waitForTimeout(300); if (await w.$('.hoja')) { await foto(w, '37b-web-feriado'); await w.click('.hoja [data-cerrar]'); }
     await w.click('[data-vista=mes]'); await w.waitForTimeout(200); await foto(w, '38-web-calendario-mes');
