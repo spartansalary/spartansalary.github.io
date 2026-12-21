@@ -170,6 +170,11 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await w.evaluate(() => document.documentElement.setAttribute('data-tema', 'dia')); await foto(w, '42-web-cargar-dia');
     await w.goto(B + '#calendario'); await w.waitForSelector('.cal'); await w.evaluate(() => document.documentElement.setAttribute('data-tema', 'dia')); await foto(w, '43-web-calendario-dia');
     await w.goto(B + '#recibo?m=2026-12'); await w.waitForTimeout(900); await foto(w, '31-web-recibo');
+    await w.click('.rc-barra [data-manual]'); await w.waitForSelector('.hoja [data-ok]');
+    for (const [sel, v] of [['[data-h=e50]', '20'], ['[data-h=e100]', '8'], ['[data-q=desarraigo]', '3'], ['[data-q=v8]', '2'], ['[data-m=presentismo]', '100.000'], ['[data-m=bruto]', '6.000.000'], ['[data-m=neto]', '4.900.000']]) await w.fill('.hoja ' + sel, v);
+    await w.click('.hoja [data-ok]'); await w.waitForSelector('.cmp-t.tot'); await w.waitForTimeout(300); await foto(w, '31b-web-recibo-comparado');
+    if (!(await w.$$('.kpi')).length) throw new Error('faltan las tarjetas del recibo');
+    await w.goto(B + '#recibo?m=2026-10'); await w.waitForSelector('.rc-vacio'); await foto(w, '31c-web-recibo-vacio');
     await w.goto(B + '#estadisticas'); await w.waitForTimeout(900); await foto(w, '32-web-estadisticas');
   });
   await paso('admin web', async () => {
