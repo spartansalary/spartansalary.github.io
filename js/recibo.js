@@ -122,10 +122,10 @@
             ${faltan.length ? `<button class="btn chico" data-adeudar='${esc(JSON.stringify(faltan))}'>Armar reclamo</button>` : ''}`
           : `<button class="btn sec chico" data-manual>Cargar a mano</button><label class="btn chico" style="cursor:pointer"><span>Subir PDF</span><input type="file" accept="application/pdf" class="sr" data-pdf></label>`}</div>
         ${kpis}
-        <section class="c g7"><div class="cmp-t cmp-cab"><span>Concepto</span><span>La app calculó</span><span>El recibo dice</span><span></span></div>
+        <section class="c g7 col"><div class="cmp-t cmp-cab"><span>Concepto</span><span>La app calculó</span><span>El recibo dice</span><span></span></div>
           ${filas.map(f => `<div class="cmp-t${f.total ? ' tot' : ''}"><span>${esc(f.n)}${f.nota ? `<small class="${f.ok === false ? 'mal' : ''}">${esc(f.nota)}</small>` : ''}</span><span>${f.app}</span><span class="${f.ok === false ? 'mal' : ''}">${f.rec}</span><span class="${f.ok === false ? 'x' : f.ok ? 'ok' : ''}">${f.ok === false ? '✕' : f.ok ? '✓' : '·'}</span></div>`).join('')}
           ${datos && datos.neto ? `<div class="cmp-t neto"><span>Neto<small>La diferencia incluye ganancias</small></span><span>${fmtPesos(L.neto)}</span><span>${fmtPesos(datos.neto)}</span><span></span></div>` : ''}</section>
-        <section class="c g5"><div class="tit"><span class="k">${datos ? 'Lo que leyó del recibo' : 'Recibo de ' + esc(nombreMes(mesRec).toLowerCase())}</span><span class="sub">${datos ? 'Recibo de ' + esc(nombreMes(mesRec).toLowerCase()) : 'Horas de ' + esc(nombreMes(mes).toLowerCase())}</span></div>${leido}
+        <section class="c g5 col"><div class="tit"><span class="k">${datos ? 'Lo que leyó del recibo' : 'Recibo de ' + esc(nombreMes(mesRec).toLowerCase())}</span><span class="sub">${datos ? 'Recibo de ' + esc(nombreMes(mesRec).toLowerCase()) : 'Horas de ' + esc(nombreMes(mes).toLowerCase())}</span></div>${leido}
           <p class="sub" style="margin:12px 0 0">El recibo de <b>${esc(nombreMes(mesRec).toLowerCase())}</b> trae las horas de <b>${esc(nombreMes(mes).toLowerCase())}</b> (se cobra a mes vencido).</p></section></div>`;
     };
     pintar();

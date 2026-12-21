@@ -96,7 +96,7 @@
     }).join('');
 
     return `<div class="grilla ini">
-    <section class="c g4 hero" aria-labelledby="tEst">
+    <section class="c g4 hero col" aria-labelledby="tEst">
       <div class="tit"><span class="k" id="tEst">Sueldo · horas de ${esc(mesL)}</span>${fc ? `<span class="chip chico">Cobro ${esc(dm(fc))}</span>` : ''}</div>
       ${S.sinEscala ? `<p class="sub" style="margin:6px 0">⚠️ Falta el básico de tu categoría. ${SS.esAdmin() ? '<a href="#admin-config">Cargalo acá</a>.' : 'El administrador lo tiene que cargar.'}</p>` : ''}
       <div class="hero-m"><div><small class="k">Bruto</small><div class="big num">${fmtPesos(L.bruto)}</div></div><div class="neto"><small class="k">Neto estimado</small><div class="big num">${fmtPesos(L.neto)}</div></div></div>
@@ -107,7 +107,7 @@
         <a href="#recibo?m=${mes}"><small>Recibo ${esc(SS.MESES[Number(SS.masMeses(mes, 1).slice(5)) - 1].toLowerCase())}</small><b class="h" style="color:${rec ? (rec.resumen.bruto - L.bruto < -1 ? 'var(--bad)' : 'var(--acc)') : 'var(--tx3)'}">${rec ? (rec.resumen.bruto - L.bruto < -1 ? 'Revisar' : 'OK') : 'Subir'}</b></a>
       </div>
     </section>
-    <section class="c g4" aria-labelledby="tHor">
+    <section class="c g4 col" aria-labelledby="tHor">
       <div class="tit"><span class="k" id="tHor">Horas del mes</span><a href="#calendario" class="sub">Ver días</a></div>
       <div class="hbs">
         ${barra('Normales', H.normales, 'en el básico', 'var(--norm)')}
@@ -116,9 +116,9 @@
         ${barra('Nocturnas', H.e50n + H.e100n, 'incluidas arriba', 'var(--vac)')}
         ${barra('Viaje', H.viaje, 'cuenta como extra', 'var(--franco)')}
       </div>
-      <p class="sub" style="margin:10px 0 0">${L.diasTrabajados} ${L.diasTrabajados === 1 ? 'día cargado' : 'días cargados'} · valor hora ${fmtPesos(vh, true)}</p>
+      <p class="sub al-pie" style="margin:10px 0 0">${L.diasTrabajados} ${L.diasTrabajados === 1 ? 'día cargado' : 'días cargados'} · valor hora ${fmtPesos(vh, true)}</p>
     </section>
-    <section class="c g4 estado ${t && t.tipo === 'franco' ? 'es-franco' : ''}" aria-labelledby="tHoy">
+    <section class="c g4 col estado ${t && t.tipo === 'franco' ? 'es-franco' : ''}" aria-labelledby="tHoy">
       <div class="estado-cab">${anillo}<div><span class="k">${t ? (t.tipo === 'franco' ? 'De franco' : 'Trabajando') : 'Hoy'}</span><b class="h" id="tHoy">${esc(hoyTxt)}</b><div class="sub">${hoySub}</div></div></div>
       <div class="tira" aria-label="Próximos 14 días" style="margin-top:14px">${tira}</div>
       ${deuda.length ? `<div class="aviso-deuda"><b>Te deben ${fmtPesos(totDeuda)}</b><br><span>${fmtH(horasDeuda)} en ${deuda.length} ${deuda.length === 1 ? 'concepto' : 'conceptos'}.</span> <a href="#deuda">Ver deuda</a></div>` : ''}
@@ -129,7 +129,7 @@
       <div class="leyenda" style="margin:0 0 10px"><span><i class="pt" style="background:var(--acc)"></i>Día</span><span><i class="pt" style="background:var(--norm)"></i>Noche</span><span><i class="pt" style="background:var(--franco)"></i>Franco</span><span><i class="pt" style="background:var(--fer)"></i>Feriado</span><span><i class="pt" style="background:var(--c100)"></i>Franco trab.</span><span><i class="pt" style="background:var(--vac)"></i>Subida/Bajada</span></div>
       <div class="mcal"><span class="dn">L</span><span class="dn">M</span><span class="dn">M</span><span class="dn">J</span><span class="dn">V</span><span class="dn">S</span><span class="dn">D</span>${celdas}</div>
     </section>
-    <section class="c g7" aria-labelledby="tAnio">
+    <section class="c g7 col" aria-labelledby="tAnio">
       <div class="tit"><span class="k" id="tAnio">Horas por mes · últimos 12 meses</span><a href="#estadisticas" class="sub">Estadísticas</a></div>
       <div id="graf-anio"><div class="esqueleto" style="height:210px;margin:0"></div></div>
     </section>
@@ -162,7 +162,7 @@
       const M = await SS.resumenMeses(SS.masMeses(mes, -11), 12);
       if (!document.getElementById('graf-anio')) return;
       const tot = M.reduce((s, m) => s + m.normales + m.e50 + m.e100, 0), mejor = M.slice().sort((a, b) => (b.normales + b.e50 + b.e100) - (a.normales + a.e50 + a.e100))[0];
-      el.innerHTML = SS.barras(M, [{ k: 'normales', n: 'Normales', c: 'var(--norm)' }, { k: 'e50', n: 'Al 50%', c: 'var(--ok)' }, { k: 'e100', n: 'Al 100%', c: 'var(--c100)' }], { ancho: 760, alto: 210, titulo: 'Horas por mes', fmt: v => SS.fmtN(v, 0) + ' h' })
+      el.innerHTML = SS.barras(M, [{ k: 'normales', n: 'Normales', c: 'var(--norm)' }, { k: 'e50', n: 'Al 50%', c: 'var(--ok)' }, { k: 'e100', n: 'Al 100%', c: 'var(--c100)' }], { ancho: 760, alto: 300, titulo: 'Horas por mes', fmt: v => SS.fmtN(v, 0) + ' h' })
         + `<p class="sub" style="margin:6px 0 0">${SS.fmtN(tot, 0)} h en 12 meses${mejor && tot ? ' · tu mes más fuerte fue ' + esc(mejor.etiqueta.toLowerCase()) + ' con ' + SS.fmtN(mejor.normales + mejor.e50 + mejor.e100, 0) + ' h' : ''}.</p>`;
     } catch (e) { el.innerHTML = '<p class="sub">No se pudo cargar el gráfico.</p>'; }
   }

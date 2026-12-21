@@ -108,7 +108,7 @@ a { color: var(--acc); }
   .contenido { max-width: none; margin: 0; padding: 22px 28px 40px; }
   .grilla.par { grid-template-columns: 1fr 1fr; align-items: stretch; }
   .grilla.par > .g6 { grid-column: auto; }
-  .grilla { display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px; align-items: start; }
+  .grilla { display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px; align-items: stretch; }
   .g4 { grid-column: span 4; } .g5 { grid-column: span 5; } .g6 { grid-column: span 6; } .g7 { grid-column: span 7; } .g8 { grid-column: span 8; } .g12 { grid-column: span 12; }
 }
 @media (max-width: 1023px) { .solo-web { display: none !important; } .grilla > * + * { margin-top: 12px; } }
@@ -482,4 +482,17 @@ html[data-tema="dia"] .k-fer { --kc: #C76F00; } html[data-tema="dia"] .k-ft { --
   .cal-cnt b { display: block; font-size: 22px; color: var(--kc); }
   .cal-cnt span { font-size: 12px; color: var(--tx3); }
   .cal-barra { gap: 18px; margin-bottom: 18px; }
+}
+
+/* ===== Tarjetas alineadas: misma altura por fila y el pie abajo ===== */
+@media (min-width: 1024px) {
+  .grilla > .c.col { display: flex; flex-direction: column; }
+  .grilla > .c.col > .hero-g, .grilla > .c.col > .al-pie { margin-top: auto; }
+  .grilla > .c.estado > .btn:last-child { margin-top: auto !important; }
+  .grilla > .c.estado > .aviso-deuda { margin-bottom: 14px; }
+  .grilla > .c.col > .hbs { flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+  .grilla > .c.col > #graf-anio { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+  .grilla > .c.col > .pdf-lee { flex: 1; max-height: none; }
+  .kpi .ks { margin-top: auto; }
+  .grilla > .kpi { display: flex; flex-direction: column; }
 }
