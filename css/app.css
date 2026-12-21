@@ -259,6 +259,7 @@ textarea.in { padding: 12px 14px; min-height: 96px; resize: vertical; }
 @media (max-width: 560px) { .tipos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .in.centro { text-align: center; font-weight: 600; }
 .seg2 { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 6px; }
+.ic-cont { vertical-align: -3px; }
 .seg2 small { font-size: 10.5px; font-weight: 500; opacity: .8; }
 .tramos { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
 .tramo2 { display: grid; grid-template-columns: 112px minmax(0, 1fr) 18px minmax(0, 1fr) 62px 40px; gap: 8px; align-items: center; padding: 8px; border-radius: 14px; border: 1px solid var(--line3); background: var(--s1); }
