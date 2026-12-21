@@ -259,6 +259,55 @@
       if ((st.clase === 'normal' || st.clase === 'pozo') && esFranco()) return '<span class="tag">Según tu diagrama es franco. Si trabajaste, elegí "Franco trabajado".</span>';
       return '';
     };
+    /** Último día del bloque de trabajo del diagrama en el que cae la fecha (o null). */
+    const finBloque = () => { const t = SS.tipoDia(st.fecha); return t && t.tipo === 'trabajo' && !t.ultimo ? masDias(st.fecha, t.largo - t.diaDelBloque) : null; };
+    /** El día cargado, copiado a otra fecha. Si se copia una subida o bajada, los días del medio quedan como pozo. */
+    const copiaPara = (fecha, bajada) => {
+      const tu = st.turno === 'noche' ? 'noche' : 'dia', fer = !!SS.feriadoDe(fecha);
+      const base = { fecha, turno: tu, lugar: (st.lugar || '').trim(), nota: '' };
+      if (bajada) return Object.assign(base, { clase: 'bajada', alojamiento: 'casa', tramos: JSON.parse(JSON.stringify(PRESETS['bajada_' + tu])) });
+      if (st.clase === 'subida' || st.clase === 'bajada') return Object.assign(base, { clase: fer ? 'feriado' : 'pozo', alojamiento: DEF_TIPO.pozo.alojamiento, tramos: JSON.parse(JSON.stringify(PRESETS['pozo_' + tu])) });
+      const clase = fer ? 'feriado' : st.clase === 'feriado' ? 'pozo' : st.clase;
+      return Object.assign(base, { clase, alojamiento: st.alojamiento, tramos: st.tramos.map(t => ({ desde: t.desde, hasta: t.hasta, tipo: t.tipo })) });
+    };
+    const datosActual = () => ({ fecha: st.fecha, turno: st.turno, clase: st.clase, lugar: (st.lugar || '').trim(), alojamiento: st.alojamiento, tramos: st.tramos.map(t => ({ desde: t.desde, hasta: t.hasta, tipo: t.tipo })), nota: st.nota });
+    async function guardarVarios(lista, btn) {
+      const D2 = SS.D();
+      for (let i = 0; i < lista.length; i++) {
+        if (btn) btn.textContent = 'Guardando ' + (i + 1) + ' de ' + lista.length + '…';
+        await SS.api('guardarDia', lista[i]);
+        D2.dias = (D2.dias || []).filter(d => d.fecha !== lista[i].fecha).concat([lista[i]]);
+      }
+      D2.dias.sort((a, b) => a.fecha.localeCompare(b.fecha));
+    }
+    function copiar(modo) {
+      if (!st.tramos.length) return SS.toast('Agregá al menos un horario', true);
+      const fin = finBloque();
+      if (modo === 'fin' && !fin) return SS.toast('Este día no está en un bloque de trabajo de tu diagrama', true);
+      const cargados = new Set((SS.D().dias || []).map(d => d.fecha));
+      const tu = st.turno === 'noche' ? 'noche' : 'dia';
+      const { h, cerrar } = SS.hoja(`<h2>${modo === 'fin' ? 'Copiar hasta fin de diagrama' : 'Copiar a días siguientes'}</h2>
+        ${modo === 'fin' ? `<p class="sub">Se guarda este día y se copia del ${esc(fechaCorta(masDias(st.fecha, 1)))} al ${esc(fechaCorta(fin))}. El ${esc(fechaLarga(fin).toLowerCase())} queda como <b>bajada</b> (${tu === 'noche' ? 'trabajo de 00 a 08 y viaje de 08 a 10' : 'viaje de 06 a 08, trabajo de 08 a 20 y viaje de 20 a 22'}).</p>`
+          : `<label class="campo"><span>¿Cuántos días siguientes?</span><input class="in num" type="number" min="1" max="31" name="n" value="${fin ? Math.round((new Date(fin + 'T12:00:00') - new Date(st.fecha + 'T12:00:00')) / 864e5) : 1}"></label>`}
+        ${st.clase === 'subida' || st.clase === 'bajada' ? '<p class="sub">Como este día es de ' + (st.clase === 'subida' ? 'subida' : 'bajada') + ', los días copiados quedan como <b>pozo</b> con los horarios por defecto del turno ' + (tu === 'noche' ? 'noche' : 'día') + '.</p>' : ''}
+        <label class="chk"><input type="checkbox" name="reemp"> Reemplazar los días que ya tienen horas cargadas</label>
+        <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Guardar y copiar</button></div>`);
+      h.querySelector('[data-ok]').onclick = e => SS.conBoton(e.currentTarget, async () => {
+        const n = modo === 'fin' ? Math.round((new Date(fin + 'T12:00:00') - new Date(st.fecha + 'T12:00:00')) / 864e5) : Math.max(1, Math.min(31, Number(h.querySelector('[name=n]').value) || 1));
+        const reemp = h.querySelector('[name=reemp]').checked;
+        const lista = [datosActual()];
+        let salteados = 0;
+        for (let i = 1; i <= n; i++) {
+          const f2 = masDias(st.fecha, i);
+          if (cargados.has(f2) && !reemp) { salteados++; continue; }
+          lista.push(copiaPara(f2, modo === 'fin' && f2 === fin));
+        }
+        await guardarVarios(lista, e.currentTarget);
+        cerrar();
+        SS.toast((lista.length - 1) + ' días copiados' + (salteados ? ' · ' + salteados + ' ya estaban cargados y no se tocaron' : ''));
+        SS.estado.mes = st.fecha.slice(0, 7); SS.estado.diaSel = st.fecha; location.hash = 'calendario';
+      });
+    }
     const estadoFecha = () => {
       const t = SS.tipoDia(st.fecha), fer = SS.feriadoDe(st.fecha);
       const base = t ? (t.tipo === 'franco' ? 'Franco según tu diagrama' : 'Turno ' + (t.turno === 'noche' ? 'noche' : 'día') + ' · día ' + t.diaDelBloque + ' de ' + t.largo) : nombreMes(st.fecha.slice(0, 7));
@@ -319,7 +368,8 @@
         }
       } catch (e) { cuerpo = `<p class="err">${esc(e.message)}</p>`; }
       return `<section class="c g6 col cargar-der" aria-live="polite"><div class="tit"><span class="k k-acc">Así se liquida · ${esc(fechaLarga(st.fecha))}</span></div>${cuerpo}
-        <div class="acciones al-pie"><a class="btn sec" href="#calendario">Cancelar</a><button class="btn" data-guardar>${r ? 'Guardar cambios' : 'Guardar día'}</button></div>
+        <div class="copiar al-pie"><button class="btn sec" data-copiar="n">Copiar a días siguientes</button><button class="btn sec" data-copiar="fin" ${finBloque() ? '' : 'disabled title="Este día no está en un bloque de trabajo de tu diagrama"'}>Copiar hasta fin de diagrama</button></div>
+        <div class="acciones"><a class="btn sec" href="#calendario">Cancelar</a><button class="btn" data-guardar>${r ? 'Guardar cambios' : 'Guardar día'}</button></div>
         ${r ? '<button class="btn peligro ancho" style="margin-top:10px" data-borrar>Borrar este día</button>' : ''}</section>`;
     }
     const pintar = () => { cont.innerHTML = `<div class="grilla par">${izquierda()}${derecha()}</div>`; };
@@ -408,6 +458,7 @@
         st.tramos.push({ desde: ini, hasta: deMin(aMin(ini) + 120), tipo: ds.agregar }); activo = st.tramos.length - 1; repintar();
       }
       else if (ds.preset) { aplicarPreset(ds.preset); activo = -1; repintar(); }
+      else if (ds.copiar) { copiar(ds.copiar); }
       else if ('guardar' in ds) {
         if (!st.tramos.length) return SS.toast('Agregá al menos un horario', true);
         await SS.conBoton(b, async () => {

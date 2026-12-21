@@ -175,6 +175,12 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await w.click('.hoja [data-ok]'); await w.waitForSelector('.cmp-t.tot'); await w.waitForTimeout(300); await foto(w, '31b-web-recibo-comparado');
     if (!(await w.$$('.kpi')).length) throw new Error('faltan las tarjetas del recibo');
     await w.goto(B + '#recibo?m=2026-10'); await w.waitForSelector('.rc-vacio'); await foto(w, '31c-web-recibo-vacio');
+    await w.goto(B + '#cargar?f=2026-12-10'); await w.waitForSelector('[data-copiar=fin]'); await w.waitForTimeout(200); await foto(w, '45-web-cargar-copiar');
+    await w.click('[data-copiar=fin]'); await w.waitForSelector('.hoja [data-ok]'); await w.waitForTimeout(250); await foto(w, '45b-web-copiar-fin');
+    await w.click('.hoja [data-ok]'); await w.waitForFunction(() => location.hash === '#calendario', null, { timeout: 20000 }); await w.waitForSelector('.cal');
+    const cop = await w.evaluate(() => (SS.D().dias || []).filter(d => d.fecha > '2026-12-10' && d.fecha <= '2026-12-14').map(d => d.fecha + ':' + d.clase));
+    if (cop.length !== 4 || !cop.includes('2026-12-14:bajada')) throw new Error('copiar hasta fin de diagrama: ' + cop.join(','));
+    await w.waitForTimeout(300); await foto(w, '45c-web-calendario-copiado');
     await w.goto(B + '#estadisticas'); await w.waitForTimeout(900); await foto(w, '32-web-estadisticas');
   });
   await paso('admin web', async () => {

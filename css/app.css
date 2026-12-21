@@ -520,3 +520,6 @@ html[data-tema="dia"] .mini-r .m100 b { color: #C76F00; } html[data-tema="dia"] 
   .fecha-nav .btn-ic:hover { background: var(--s3); }
   .fecha-nav .fecha-btn { border: 0; background: transparent; }
 }
+.copiar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.copiar .btn { width: 100%; margin: 0; font-size: 14px; }
+@media (max-width: 560px) { .copiar { grid-template-columns: 1fr; } }
