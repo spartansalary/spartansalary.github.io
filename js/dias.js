@@ -162,6 +162,8 @@
     pozo_dia: [{ desde: '06:00', hasta: '08:00', tipo: 'viaje' }, { desde: '08:00', hasta: '20:00', tipo: 'trabajo' }, { desde: '20:00', hasta: '22:00', tipo: 'viaje' }],
     pozo_noche: [{ desde: '00:00', hasta: '08:00', tipo: 'trabajo' }, { desde: '08:00', hasta: '10:00', tipo: 'viaje' }, { desde: '18:00', hasta: '20:00', tipo: 'viaje' }, { desde: '20:00', hasta: '00:00', tipo: 'trabajo' }],
     subida_dia: [{ desde: '05:00', hasta: '08:00', tipo: 'viaje' }, { desde: '08:00', hasta: '20:00', tipo: 'trabajo' }, { desde: '20:00', hasta: '22:00', tipo: 'viaje' }],
+    bajada_dia: [{ desde: '06:00', hasta: '08:00', tipo: 'viaje' }, { desde: '08:00', hasta: '20:00', tipo: 'trabajo' }, { desde: '20:00', hasta: '22:00', tipo: 'viaje' }],
+    bajada_noche: [{ desde: '00:00', hasta: '08:00', tipo: 'trabajo' }, { desde: '08:00', hasta: '10:00', tipo: 'viaje' }],
     subida_noche: [{ desde: '17:00', hasta: '20:00', tipo: 'viaje' }, { desde: '20:00', hasta: '00:00', tipo: 'trabajo' }]
   };
   /** Lo que se carga solo al elegir el tipo de día. */
@@ -169,7 +171,8 @@
   const DEF_TIPO = {
     normal: { turno: 'dia', lugar: 'Base', alojamiento: 'casa', tramos: 'base' },
     pozo: { turno: 'dia', alojamiento: 'hotel', porTurno: true },
-    subida: { turno: null, alojamiento: 'casa', porTurno: true }
+    subida: { turno: null, alojamiento: 'casa', porTurno: true },
+    bajada: { turno: null, alojamiento: 'casa', porTurno: true }
   };
   const TIPOS_DIA = [
     ['normal', 'Base', 'Día en la base, 08–12 y 13–17', '🏢'],

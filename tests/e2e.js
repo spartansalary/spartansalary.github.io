@@ -152,6 +152,10 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     x = await hs(); if (x !== 'vt 17:00 20:00 20:00 00:00 casa') throw new Error('Subida noche: ' + x);
     await w.click('[data-turno=dia]'); await w.waitForTimeout(150);
     x = await hs(); if (x !== 'vtv 05:00 08:00 08:00 20:00 20:00 22:00 casa') throw new Error('Subida día: ' + x);
+    await w.click('[data-clase=bajada]'); await w.waitForTimeout(150);
+    x = await hs(); if (x !== 'vtv 06:00 08:00 08:00 20:00 20:00 22:00 casa') throw new Error('Bajada día: ' + x);
+    await w.click('[data-turno=noche]'); await w.waitForTimeout(150);
+    x = await hs(); if (x !== 'tv 00:00 08:00 08:00 10:00 casa') throw new Error('Bajada noche: ' + x);
     await w.click('[data-clase=pozo]'); await w.waitForTimeout(150);
     // viaje + atajo: el viaje no se borra
     await w.click('[data-agregar=viaje]'); await w.waitForTimeout(150);
