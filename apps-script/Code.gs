@@ -343,10 +343,14 @@ function establecerUsuario_(usuario, clave, rol, email, soloNuevo, estado) {
     const existente = lista.find(u => u.usuario === usuario);
     if (existente && soloNuevo) throw new Error('Ese usuario ya existe');
     if (!existente && lista.length >= AUTH.MAX_USUARIOS) throw new Error('Se alcanzó el máximo de usuarios');
+    // usuario, hash y sal siempre como texto: un hash que empieza con "+" o "=" Sheets lo tomaría como fórmula
     if (existente) {
+      sh.getRange(existente.fila, 3, 1, 2).setNumberFormat('@');
       sh.getRange(existente.fila, 2, 1, 5).setValues([[rol || existente.rol, hash, sal, 'Sí', existente.ver + 1]]);
     } else {
-      sh.appendRow([usuario, rol === 'admin' ? 'admin' : 'usuario', hash, sal, estado || 'Sí', 1, new Date(), '', '', email, 0]);
+      const f = sh.getLastRow() + 1;
+      sh.getRange(f, 1).setNumberFormat('@'); sh.getRange(f, 3, 1, 2).setNumberFormat('@');
+      sh.getRange(f, 1, 1, 11).setValues([[usuario, rol === 'admin' ? 'admin' : 'usuario', hash, sal, estado || 'Sí', 1, new Date(), '', '', email, 0]]);
     }
     invalidarUsuarios_();
   } finally { lock.releaseLock(); }
