@@ -8,7 +8,7 @@
   const VI_NOM = { v8: 'Vianda 8 h', v10: 'Vianda 10 h', desayuno: 'Desayuno', merienda: 'Merienda', v22: 'Vianda 22 h' };
   SS.pantallas.calendario = async (p) => {
     const mes = SS.estado.mes || SS.mesISO();
-    const v = SS.pintar('calendario', 'Calendario', nombreMes(mes), SS.mesbarHTML(mes) + '<div id="calc"><div class="esqueleto" style="height:340px"></div></div>');
+    const v = SS.pintar('calendario', 'Calendario', nombreMes(mes), '<div class="solo-cel">' + SS.mesbarHTML(mes) + '</div><div id="calc"><div class="esqueleto" style="height:340px"></div></div>');
     SS.conectarMesbar(v, () => SS.estado.mes || SS.mesISO(), m => { SS.estado.mes = m; SS.estado.diaSel = ''; SS.ir(); });
     try { await SS.diasDeMeses([mes, SS.masMeses(mes, -1)]); } catch (e) { SS.toast(e.message, true); }
     const cont = document.getElementById('calc'); if (!cont) return;
@@ -21,21 +21,52 @@
     const reg = {}; (D.dias || []).forEach(d => reg[d.fecha] = d);
     let sel = SS.estado.diaSel && SS.estado.diaSel.slice(0, 7) === mes ? SS.estado.diaSel : '';
     let vista = sel ? 'dia' : 'mes';
-    const primero = new Date(mes + '-01T12:00:00').getDay(), n = diasDelMes(mes);
+    const web = matchMedia('(min-width: 1024px)').matches;
+    // en la web la semana arranca el lunes (como el render); en el celular, como estaba
+    const dow = new Date(mes + '-01T12:00:00').getDay(), primero = web ? (dow + 6) % 7 : dow, n = diasDelMes(mes);
+    /** Categoría de color de cada día: la clase cargada manda; si no hay carga, el diagrama. */
+    const catDe = f => {
+      const t = SS.tipoDia(f), c = porFecha[f], r = reg[f];
+      if (SS.vacacionesEn(f)) return 'vac';
+      if (c && c.total > 0) {
+        const cl = (r && r.clase) || c.clase;
+        if (c.clase === 'franco_trabajado' || cl === 'franco_trabajado') return 'ft';
+        if (cl === 'subida') return 'sub'; if (cl === 'bajada') return 'baj';
+        if (c.clase === 'feriado') return 'fer';
+        return (r ? r.turno : c.turno) === 'noche' ? 'noche' : 'dia';
+      }
+      if (SS.feriadoDe(f)) return 'fer';
+      if (t && t.tipo === 'franco') return 'franco';
+      if (t && t.tipo === 'trabajo') return t.turno === 'noche' ? 'noche' : 'dia';
+      return '';
+    };
+    const CAT_NOM = { dia: 'Día', noche: 'Noche', franco: 'Franco', fer: 'Feriado', ft: 'Franco trab.', sub: 'Subida', baj: 'Bajada', vac: 'Vacaciones' };
+    const conteo = { dia: 0, noche: 0, franco: 0, ft: 0 };
+    for (let d = 1; d <= n; d++) { const k = catDe(mes + '-' + pad(d)); if (k in conteo) conteo[k]++; else if (k === 'sub' || k === 'baj' || k === 'fer') { const r = reg[mes + '-' + pad(d)], t = SS.tipoDia(mes + '-' + pad(d)); const tu = r ? r.turno : t && t.turno; if (tu) conteo[tu === 'noche' ? 'noche' : 'dia']++; } }
     const celdas = () => {
-      let h = ['D', 'L', 'M', 'M', 'J', 'V', 'S'].map(d => `<div class="dn" aria-hidden="true">${d}</div>`).join('');
+      let h = (web ? ['L', 'M', 'M', 'J', 'V', 'S', 'D'] : ['D', 'L', 'M', 'M', 'J', 'V', 'S']).map(d => `<div class="dn" aria-hidden="true">${d}</div>`).join('');
       for (let i = 0; i < primero; i++) h += '<button class="vacio-d" tabindex="-1" aria-hidden="true"></button>';
       for (let d = 1; d <= n; d++) {
-        const f = mes + '-' + pad(d), t = SS.tipoDia(f), c = porFecha[f], fer = SS.feriadoDe(f), vac = SS.vacacionesEn(f);
-        const cls = [];
+        const f = mes + '-' + pad(d), t = SS.tipoDia(f), c = porFecha[f], fer = SS.feriadoDe(f), vac = SS.vacacionesEn(f), r = reg[f];
+        const cat = catDe(f), cls = ['k-' + (cat || 'nada')];
         if (vac) cls.push('t-vac'); else if (c && c.total > 0) cls.push('t-trab'); else if (t && t.tipo === 'franco') cls.push('t-franco'); else if (t && t.tipo === 'trabajo' && f > hoy) cls.push('t-plan');
-        if (f === hoy) cls.push('hoy'); if (f === sel) cls.push('sel'); if (fer) cls.push('fer'); if (reg[f] && reg[f].clase === 'subida') cls.push('sub-mk'); if (reg[f] && reg[f].clase === 'bajada') cls.push('baj-mk');
+        if (f > hoy && !(c && c.total)) cls.push('fut');
+        if (f === hoy) cls.push('hoy'); if (f === sel) cls.push('sel'); if (fer) cls.push('fer'); if (r && r.clase === 'subida') cls.push('sub-mk'); if (r && r.clase === 'bajada') cls.push('baj-mk');
         const et = vac ? 'Vac' : c && c.total ? fmtH(c.total).replace(' h', 'h') : t ? (t.tipo === 'franco' ? 'Franco' : t.turno === 'noche' ? 'Noche' : t.turno === 'base' ? 'Base' : 'Día') : '';
+        // etiqueta de la web: horas si está cargado (con el tipo si es especial), si no el tipo del día
+        const esp = { fer: 'Feriado', ft: 'Franco trab.', sub: 'Subida', baj: 'Bajada' }[cat];
+        const etW = vac ? 'Vacaciones' : c && c.total ? (esp || fmtH(c.total).replace(' h', 'h')) : esp || (t ? (t.tipo === 'franco' ? 'Franco' : t.turno === 'noche' ? 'Noche' : t.turno === 'base' ? 'Base' : 'Día') : '');
+        const tu = r ? r.turno : c && c.total ? c.turno : t && t.tipo === 'trabajo' ? t.turno : null;
+        const ic = tu === 'noche' ? `<i class="ci noche">${SS.ic.luna}</i>` : tu ? `<i class="ci sol">${SS.ic.sol}</i>` : '';
         const desc = fechaLarga(f) + (fer ? ', feriado ' + fer.nombre : '') + (c && c.total ? ', ' + fmtH(c.total) + ' cargadas' : t ? ', ' + (t.tipo === 'franco' ? 'franco' : 'turno ' + t.turno) : '');
-        h += `<button class="${cls.join(' ')}" data-f="${f}" aria-label="${esc(desc)}" aria-pressed="${f === sel}">${d}<small>${esc(et)}</small></button>`;
+        h += web
+          ? `<button class="${cls.join(' ')}" data-f="${f}" aria-label="${esc(desc)}" aria-pressed="${f === sel}"><span class="cn">${d}</span>${ic}<small>${esc(etW)}</small></button>`
+          : `<button class="${cls.join(' ')}" data-f="${f}" aria-label="${esc(desc)}" aria-pressed="${f === sel}">${d}<small>${esc(et)}</small></button>`;
       }
       return h;
     };
+    const leyendaW = `<div class="ley-w">${[['dia', 'Turno día'], ['noche', 'Turno noche'], ['franco', 'Franco'], ['fer', 'Feriado'], ['ft', 'Franco trabajado'], ['sub', 'Subida'], ['baj', 'Bajada'], ['vac', 'Vacaciones']].map(([k, n]) => `<span><i class="lc k-${k}"></i>${n}</span>`).join('')}</div>`;
+    const conteoW = `<div class="cal-cnt">${[['dia', 'turno día'], ['noche', 'turno noche'], ['franco', 'de franco'], ['ft', 'franco trab.']].map(([k, n]) => `<div class="k-${k}"><b class="h">${conteo[k]}</b><span>${n}</span></div>`).join('')}</div>`;
     const panelMes = () => `
         <div class="fila"><span>Días trabajados</span><b>${L.diasTrabajados}</b></div>
         <div class="fila"><span>Horas totales</span><b class="num">${fmtH(clas.reduce((s, d) => s + d.total, 0))}</b></div>
@@ -67,9 +98,10 @@
         <div class="acciones"><button class="btn sec" data-feriado="${f}">${fer ? 'Quitar feriado' : 'Marcar como feriado'}</button><a class="btn" href="#cargar?f=${f}">${r ? 'Editar día' : 'Cargar día'}</a></div>`;
     };
     const pintarTodo = () => {
-      cont.innerHTML = `<div class="grilla par">
-        <section class="c g6" aria-label="Calendario"><div class="cal" role="grid">${celdas()}</div>
-          <div class="leyenda"><span><i class="pt" style="background:var(--ok)"></i>Trabajado</span><span><i class="pt" style="border:1px dashed var(--ok)"></i>Por trabajar</span><span><i class="pt" style="background:var(--franco)"></i>Franco</span>
+      cont.innerHTML = `${web ? `<div class="rc-barra cal-barra">${SS.mesbarHTML(mes)}${leyendaW}</div>` : ''}<div class="grilla par">
+        <section class="c g6${web ? ' cal-w' : ''}" aria-label="Calendario"><div class="cal" role="grid">${celdas()}</div>
+          ${web ? conteoW : ''}
+          <div class="leyenda solo-cel"><span><i class="pt" style="background:var(--ok)"></i>Trabajado</span><span><i class="pt" style="border:1px dashed var(--ok)"></i>Por trabajar</span><span><i class="pt" style="background:var(--franco)"></i>Franco</span>
           <span><i class="pt" style="background:var(--vac)"></i>Vacaciones</span><span><i class="pt" style="background:var(--fer);border-radius:5px"></i>Feriado</span><span style="color:var(--acc)">▲ Subida</span><span style="color:var(--c100)">▼ Bajada</span></div></section>
         <section class="c g6" aria-live="polite"><div class="segs pestanas" role="tablist">
             <button class="seg${vista === 'dia' ? ' on' : ''}" data-vista="dia" role="tab" aria-selected="${vista === 'dia'}" ${sel ? '' : 'disabled title="Elegí un día del calendario"'}>Resumen del día</button>
