@@ -520,3 +520,24 @@ html[data-tema="dia"] .mini-r .m100 b { color: #C76F00; } html[data-tema="dia"] 
   .fecha-nav .btn-ic:hover { background: var(--s3); }
   .fecha-nav .fecha-btn { border: 0; background: transparent; }
 }
+
+/* ===== Horas adeudadas (como el render) ===== */
+.filtro-d { width: auto; gap: 6px; }
+.filtro-d .seg { flex: none; padding: 0 16px; min-height: 38px; height: 38px; }
+.deuda-hero { background: linear-gradient(160deg, color-mix(in srgb, #FF9F1C 16%, var(--s2)), var(--s2) 72%); border-color: color-mix(in srgb, #FF9F1C 45%, transparent); }
+.deuda-hero .k { color: #FFB866; }
+.deuda-hero .kv { font-size: 38px; }
+html[data-tema="dia"] .deuda-hero .k { color: #A56200; }
+.hc-lista { display: flex; flex-direction: column; gap: 12px; margin-top: 6px; }
+.hc { display: grid; grid-template-columns: 170px 1fr 60px; gap: 12px; align-items: center; font-size: 13px; color: var(--tx2); }
+.hc b { text-align: right; color: var(--tx); }
+.deu-f { display: grid; grid-template-columns: 1fr auto 40px; gap: 14px; align-items: center; padding: 12px 2px; border-top: 1px solid var(--line3); }
+.deu-f small { display: block; font-size: 12.5px; color: var(--tx3); margin-top: 2px; }
+.deu-f .d { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.deu-f .d b { font-size: 16px; }
+.pill { font-size: 10.5px; font-weight: 700; padding: 2px 9px; border-radius: 9px; }
+.p-pend { background: color-mix(in srgb, #FF9F1C 16%, transparent); color: #FF9F1C; }
+.p-cob { background: var(--s1); color: var(--tx3); border: 1px solid var(--line); }
+.p-per { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
+html[data-tema="dia"] .p-pend { color: #A56200; }
+@media (max-width: 560px) { .hc { grid-template-columns: 100px 1fr 44px; } }

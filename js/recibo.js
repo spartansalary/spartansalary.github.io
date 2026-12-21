@@ -233,19 +233,33 @@
   }
   // ================= HORAS ADEUDADAS =================
   SS.pantallas.deuda = () => {
-    const D = SS.D(), lista = D.deuda || [];
+    const D = SS.D(), lista = (D.deuda || []).slice().sort((a, b) => b.periodo.localeCompare(a.periodo));
     const pend = lista.filter(x => x.estado === 'pendiente');
     const tot = pend.reduce((s, x) => s + x.monto, 0), horas = pend.reduce((s, x) => s + x.horas, 0);
     const cobrado = lista.filter(x => x.estado === 'cobrado').reduce((s, x) => s + x.monto, 0);
-    const v = SS.pintar('deuda', 'Horas adeudadas', 'Lo que falta cobrar', `<div class="grilla">
-      <section class="c g4"><span class="k">Total adeudado</span><div class="big num ${tot > 0 ? 'neg' : ''}">${fmtPesos(tot)}</div>
-        <p class="sub">${fmtH(horas)} pendientes · ya recuperaste ${fmtPesos(cobrado)}</p><button class="btn ancho" style="margin-top:10px" data-nueva>Agregar a mano</button></section>
-      <section class="c g8"><div class="tit"><h3>Por período</h3></div>
-      ${lista.length ? `<div class="scrollx"><table class="tabla"><thead><tr><th>Período</th><th>Concepto</th><th class="d">Horas</th><th class="d">Monto</th><th>Estado</th><th></th></tr></thead><tbody>
-        ${lista.map(x => `<tr><td>${esc(SS.MES_C[Number(x.periodo.slice(5)) - 1])} ${x.periodo.slice(2, 4)}</td><td>${esc(x.concepto)}</td><td class="d">${SS.fmtN(x.horas)}</td><td class="d">${fmtPesos(x.monto)}</td>
-          <td><span class="tag ${x.estado === 'pendiente' ? 'r' : x.estado === 'cobrado' ? 'v' : ''}">${x.estado === 'cobrado' && x.cobradoEn ? 'Cobrado en ' + SS.MES_C[Number(x.cobradoEn.slice(5)) - 1].toLowerCase() : x.estado}</span></td>
-          <td><button class="btn-ic" data-editar="${x.id}" aria-label="Editar">${SS.ic.lapiz}</button></td></tr>`).join('')}</tbody></table></div>`
-        : '<p class="vacio">No hay horas adeudadas. Cuando compares un recibo y falten horas, aparecen acá.</p>'}</section></div>`);
+    const meses = new Set(pend.map(x => x.periodo)).size;
+    const filtro = SS.estado.filtroDeuda || 'todos';
+    const vis = lista.filter(x => filtro === 'todos' || x.estado === filtro);
+    const mesC = per => SS.MES_C[Number(per.slice(5)) - 1] + ' ' + per.slice(0, 4);
+    // horas sin cobrar agrupadas por concepto
+    const porC = {}; pend.forEach(x => { porC[x.concepto] = (porC[x.concepto] || 0) + x.horas; });
+    const maxC = Math.max(1, ...Object.values(porC));
+    const COL = ['var(--ok)', '#B9C7FF', 'var(--c100)', 'var(--franco)', 'var(--vac)'];
+    const estadoTag = x => x.estado === 'pendiente' ? '<span class="pill p-pend">Pendiente</span>'
+      : x.estado === 'cobrado' ? `<span class="pill p-cob">${x.cobradoEn ? 'Cobrado en ' + esc(SS.MES_C[Number(x.cobradoEn.slice(5)) - 1].toLowerCase()) : 'Cobrado'}</span>` : '<span class="pill p-per">Perdido</span>';
+    const v = SS.pintar('deuda', 'Horas faltantes y deuda', 'Lo que el recibo no te pagó', `<div class="grilla">
+      <div class="g12 rc-barra"><div class="segs filtro-d" role="tablist">${[['todos', 'Todos'], ['pendiente', 'Pendientes'], ['cobrado', 'Cobrados'], ['perdido', 'Perdidos']].map(([k, n]) => `<button class="seg${filtro === k ? ' on' : ''}" data-filtro="${k}" role="tab" aria-selected="${filtro === k}">${n}</button>`).join('')}</div>
+        <span class="esp"></span><button class="btn sec chico" data-nueva>Agregar a mano</button>${pend.length ? '<button class="btn chico" data-reclamo>Copiar reclamo</button>' : ''}</div>
+      <section class="c g5 col kpi deuda-hero"><span class="k">Te deben en total</span><div class="kv num">${fmtPesos(tot)}</div>
+        <div class="ks">${fmtH(horas)} sin cobrar${meses ? ' · ' + meses + (meses === 1 ? ' mes pendiente' : ' meses pendientes') : ''} · ya recuperaste ${fmtPesos(cobrado)}</div></section>
+      <section class="c g7 col"><div class="tit"><span class="k">Horas sin cobrar</span><span class="sub">Por concepto</span></div>
+        ${Object.keys(porC).length ? `<div class="hc-lista">${Object.keys(porC).map((c, i) => `<div class="hc"><span>${esc(c)}</span><span class="barra-h"><i style="width:${Math.round(porC[c] / maxC * 100)}%;background:${COL[i % COL.length]}"></i></span><b class="num">${fmtH(porC[c])}</b></div>`).join('')}</div>` : '<p class="vacio">No tenés horas pendientes de cobro.</p>'}
+        <p class="sub al-pie" style="margin:10px 0 0">Sale de comparar tus días cargados con cada recibo, incluidas las horas nocturnas que figuran en él.</p></section>
+      <section class="c g12"><div class="tit"><span class="k">Por recibo</span><span class="sub">${vis.length} ${vis.length === 1 ? 'registro' : 'registros'}</span></div>
+      ${vis.length ? `<div class="deu-lista">${vis.map(x => `<div class="deu-f"><div><b>${esc(mesC(x.periodo))}</b><small>${esc(x.concepto)} · ${SS.fmtN(x.horas)} h${x.nota ? ' · ' + esc(x.nota) : ''}</small></div>
+          <div class="d"><b class="h num">${fmtPesos(x.monto)}</b>${estadoTag(x)}</div>
+          <button class="btn-ic" data-editar="${x.id}" aria-label="Editar">${SS.ic.lapiz}</button></div>`).join('')}</div>`
+        : '<p class="vacio">No hay registros. Cuando compares un recibo y falten horas, aparecen acá.</p>'}</section></div>`);
     const editar = x => {
       x = x || { periodo: SS.masMeses(SS.mesISO(), -1), concepto: 'Extras 50%', horas: 0, monto: 0, estado: 'pendiente', cobradoEn: '', nota: '' };
       const { h, cerrar } = SS.hoja(`<h2>${x.id ? 'Editar' : 'Nueva'} deuda</h2>
@@ -262,6 +276,13 @@
       });
       const b = h.querySelector('[data-borrar]'); if (b) b.onclick = e => SS.conBoton(e.currentTarget, async () => { SS.D().deuda = await SS.api('borrarDeuda', x.id); cerrar(); SS.ir(); });
     };
-    v.addEventListener('click', e => { if (e.target.closest('[data-nueva]')) editar(); const b = e.target.closest('[data-editar]'); if (b) editar(lista.find(x => String(x.id) === b.dataset.editar)); });
+    v.addEventListener('click', e => {
+      const fb = e.target.closest('[data-filtro]'); if (fb) { SS.estado.filtroDeuda = fb.dataset.filtro; SS.ir(); return; }
+      if (e.target.closest('[data-reclamo]')) {
+        const txt = 'Reclamo de horas y conceptos no liquidados\n\n' + pend.map(x => `- ${mesC(x.periodo)} (horas trabajadas): ${x.concepto}, ${SS.fmtN(x.horas)} h, ${fmtPesos(x.monto)}`).join('\n') + `\n\nTotal: ${fmtPesos(tot)}`;
+        (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => SS.toast('Reclamo copiado. Pegalo en un mail o mensaje.'), () => SS.toast('No se pudo copiar', true));
+        return;
+      }
+      if (e.target.closest('[data-nueva]')) editar(); const b = e.target.closest('[data-editar]'); if (b) editar(lista.find(x => String(x.id) === b.dataset.editar)); });
   };
 })();
