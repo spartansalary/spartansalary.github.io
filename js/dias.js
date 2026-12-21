@@ -187,6 +187,20 @@
       ${viSinValor.length ? `<p class="aviso-val">⚠️ Falta el valor de ${esc(viSinValor.join(', '))} para ${esc(nombreMes(sueldo.periodo || ''))}. ${SS.esAdmin() ? '<a href="#admin-config">Cargalo en Sueldos y paritarias</a>.' : 'Pedile al administrador que lo cargue.'}</p>` : ''}`;
   }
   SS.lineaTiempo = lineaTiempo; SS.detalleLiquidacion = detalleLiquidacion;
+  /** Una oración que explica cómo se liquida el día que se está cargando. */
+  function explicacion(st, c) {
+    const rango = t => t.desde + ' a ' + t.hasta;
+    const lista = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1] : a[0] || '';
+    const tr = st.tramos.filter(t => t.tipo === 'trabajo').map(rango), vi = st.tramos.filter(t => t.tipo === 'viaje').map(rango);
+    const p = [];
+    if (tr.length) p.push('Trabajo de ' + lista(tr) + '.');
+    if (vi.length) p.push('Viaje de ' + lista(vi) + ', que cuenta como extra.');
+    if (c.e100 + c.e100n > 0 && !(c.e50 + c.e50n)) p.push('Todas las horas van al 100%.');
+    else if (c.normales) p.push('Las primeras ' + SS.fmtN(c.normales) + ' h van en el básico y el resto al 50%.');
+    if (c.e50n + c.e100n) p.push(SS.fmtN(c.e50n + c.e100n) + ' h caen de noche (21 a 6) y se pagan como nocturnas.');
+    if (st.alojamiento === 'hotel' || st.alojamiento === 'trailer') p.push((st.alojamiento === 'hotel' ? 'Hotel: +10%' : 'Tráiler: +20%') + ' sobre las extras y un adicional por día.');
+    return esc(p.join(' '));
+  }
 
   // ================= CARGAR DÍA =================
   const PRESETS = {
@@ -216,6 +230,7 @@
     ['feriado', 'Feriado', 'Todas las horas al 100%', '📅'],
     ['franco_trabajado', 'Franco trabajado', 'Todas las horas al 100%', '☀️']
   ];
+  const TIPO_K = { normal: 'k-dia', pozo: 'k-dia', subida: 'k-sub', bajada: 'k-baj', feriado: 'k-fer', franco_trabajado: 'k-ft' };
   SS.pantallas.cargar = async (p) => {
     const f = /^\d{4}-\d{2}-\d{2}$/.test(p.f || '') ? p.f : hoyISO();
     try { await SS.diasDeMeses([f.slice(0, 7)]); } catch (_) { }
@@ -244,15 +259,20 @@
       if ((st.clase === 'normal' || st.clase === 'pozo') && esFranco()) return '<span class="tag">Según tu diagrama es franco. Si trabajaste, elegí "Franco trabajado".</span>';
       return '';
     };
+    const estadoFecha = () => {
+      const t = SS.tipoDia(st.fecha), fer = SS.feriadoDe(st.fecha);
+      const base = t ? (t.tipo === 'franco' ? 'Franco según tu diagrama' : 'Turno ' + (t.turno === 'noche' ? 'noche' : 'día') + ' · día ' + t.diaDelBloque + ' de ' + t.largo) : nombreMes(st.fecha.slice(0, 7));
+      return fer ? base + ' · feriado' : base;
+    };
     function izquierda() {
       const ab = absolutos(st.tramos);
-      return `<section class="c g6 cargar-izq">
+      return `<section class="c g6 col cargar-izq">
         <div class="fecha-nav"><button class="btn-ic" data-dia="-1" aria-label="Día anterior">${SS.ic.izq}</button>
-          <label class="fecha-btn"><span class="h">${esc(fechaLarga(st.fecha))}</span><small class="sub">${esc(nombreMes(st.fecha.slice(0, 7)))}</small><input type="date" name="fecha" value="${st.fecha}" aria-label="Elegir fecha"></label>
+          <label class="fecha-btn"><span class="h">${esc(fechaLarga(st.fecha))}</span><small class="sub">${esc(estadoFecha())}</small><input type="date" name="fecha" value="${st.fecha}" aria-label="Elegir fecha"></label>
           <button class="btn-ic" data-dia="1" aria-label="Día siguiente">${SS.ic.der}</button></div>
         <p class="k" style="margin:16px 0 8px">Tipo de día</p>
-        <div class="tipos">${TIPOS_DIA.map(([k, n, d, ic]) => `<button type="button" class="tipo-c${st.clase === k ? ' on' : ''}" data-clase="${k}" aria-pressed="${st.clase === k}"><i>${ic}</i><b>${n}</b><small>${d}</small></button>`).join('')}</div>
-        <div style="min-height:24px;margin-top:8px">${avisoClase()}</div>
+        <div class="tipos">${TIPOS_DIA.map(([k, n, d, ic]) => `<button type="button" class="tipo-c ${TIPO_K[k]}${st.clase === k ? ' on' : ''}" data-clase="${k}" aria-pressed="${st.clase === k}"><i>${ic}</i><b>${n}</b><small>${d}</small></button>`).join('')}</div>
+        ${avisoClase() ? `<div style="margin-top:10px">${avisoClase()}</div>` : ""}
         <p class="k" style="margin:14px 0 8px">Turno</p>
         <div class="segs">${[['dia', '☀️ Día'], ['noche', '🌙 Noche']].map(([k, n]) => `<button type="button" class="seg${st.turno === k ? ' on' : ''}" data-turno="${k}">${n}</button>`).join('')}</div>
         <label class="campo" style="margin-top:14px"><span>Lugar | Pozo | Locación</span><input class="in centro" name="lugar" maxlength="60" list="lugares" value="${esc(st.lugar)}" placeholder="Ej.: Tango 001" autocomplete="off">
@@ -286,19 +306,20 @@
           const sueldo = SSMotor.sueldoDe(st.fecha.slice(0, 7), (SS.sesion || {}).categoria, D.config, SS.perfilCalc());
           const otros = Object.keys(partes).filter(x => x !== st.fecha);
           const horasOtros = otros.reduce((s, x) => s + partes[x].reduce((a, t) => a + (t.b - t.a), 0), 0);
-          cuerpo = `<div class="mini">
-              <div><b class="num">${SS.fmtN(c.normales)}</b><small><i class="pt" style="background:var(--norm)"></i> Normales</small></div>
-              <div><b class="num">${SS.fmtN(c.e50 + c.e50n)}</b><small><i class="pt" style="background:var(--ok)"></i> 50%</small></div>
-              <div><b class="num">${SS.fmtN(c.e100 + c.e100n)}</b><small><i class="pt" style="background:var(--c100)"></i> 100%</small></div>
-              <div><b class="num">${SS.fmtN(c.e50n + c.e100n)}</b><small>Nocturnas</small></div></div>
-            <div class="chips" style="margin:12px 0">${Object.keys(VI_NOM).filter(k => c.viandas[k]).map(k => `<span class="chip">🍽️ ${VI_NOM[k]}</span>`).join('') || '<span class="sub">Sin viandas</span>'}${c.viaje ? `<span class="chip">🚐 ${fmtH(c.viaje)} de viaje</span>` : ''}</div>
+          cuerpo = `<div class="mini mini-r">
+              <div><b class="num">${SS.fmtN(c.normales)}</b><small>normales</small></div>
+              <div class="m50"><b class="num">${SS.fmtN(c.e50 + c.e50n)}</b><small>al 50%</small></div>
+              <div class="m100"><b class="num">${SS.fmtN(c.e100 + c.e100n)}</b><small>al 100%</small></div>
+              <div class="mnoc"><b class="num">${SS.fmtN(c.e50n + c.e100n)}</b><small>nocturnas</small></div></div>
+            <p class="explica">${explicacion(st, c)}</p>
+            <div class="chips chips-ok" style="margin:0 0 12px">${Object.keys(VI_NOM).filter(k => c.viandas[k]).map(k => `<span class="chip">${SS.ic.check}${VI_NOM[k]}</span>`).join('') || '<span class="sub">Sin viandas</span>'}${c.viaje ? `<span class="chip">🚐 ${fmtH(c.viaje)} de viaje</span>` : ''}</div>
             ${sueldo.sinEscala ? '<p class="sub">⚠️ Falta el básico de tu categoría para este mes: los importes salen en $0.</p>' : ''}
             ${detalleLiquidacion(c, sueldo)}
             ${otros.length ? `<p class="sub" style="margin-top:10px">ℹ️ ${SS.fmtN(horasOtros)} h pasan la medianoche y se liquidan el ${esc(fechaLarga(otros[0]).toLowerCase())}.</p>` : ''}`;
         }
       } catch (e) { cuerpo = `<p class="err">${esc(e.message)}</p>`; }
-      return `<section class="c g6 cargar-der" aria-live="polite"><div class="tit"><h3>Así se liquida · ${esc(fechaLarga(st.fecha))}</h3></div>${cuerpo}
-        <div class="acciones"><a class="btn sec" href="#calendario">Cancelar</a><button class="btn" data-guardar>${r ? 'Guardar cambios' : 'Guardar día'}</button></div>
+      return `<section class="c g6 col cargar-der" aria-live="polite"><div class="tit"><span class="k k-acc">Así se liquida · ${esc(fechaLarga(st.fecha))}</span></div>${cuerpo}
+        <div class="acciones al-pie"><a class="btn sec" href="#calendario">Cancelar</a><button class="btn" data-guardar>${r ? 'Guardar cambios' : 'Guardar día'}</button></div>
         ${r ? '<button class="btn peligro ancho" style="margin-top:10px" data-borrar>Borrar este día</button>' : ''}</section>`;
     }
     const pintar = () => { cont.innerHTML = `<div class="grilla par">${izquierda()}${derecha()}</div>`; };

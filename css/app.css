@@ -496,3 +496,16 @@ html[data-tema="dia"] .k-fer { --kc: #C76F00; } html[data-tema="dia"] .k-ft { --
   .kpi .ks { margin-top: auto; }
   .grilla > .kpi { display: flex; flex-direction: column; }
 }
+
+/* ===== Cargar día (como el render) ===== */
+.k-acc { color: var(--acc); }
+.tipo-c.on { border-color: var(--kc, var(--acc)); background: color-mix(in srgb, var(--kc, var(--acc)) 13%, var(--s1)); box-shadow: 0 0 0 1px var(--kc, var(--acc)); }
+.tipo-c.on b { color: var(--kc, var(--acc)); }
+.tipo-c:hover { border-color: var(--kc, var(--acc)); }
+.mini-r div { background: transparent; border: 0; padding: 4px 2px; }
+.mini-r b { font-size: 26px; font-weight: 700; }
+.mini-r small { font-size: 11.5px; }
+.mini-r .m50 b { color: var(--acc); } .mini-r .m100 b { color: #FF9F1C; } .mini-r .mnoc b { color: #B9C7FF; }
+html[data-tema="dia"] .mini-r .m100 b { color: #C76F00; } html[data-tema="dia"] .mini-r .mnoc b { color: #4A5BC4; }
+.explica { font-size: 12.5px; color: var(--tx3); line-height: 1.45; margin: 8px 0 10px; }
+.chips-ok .chip svg { width: 13px; height: 13px; color: var(--acc); stroke-width: 3; }
