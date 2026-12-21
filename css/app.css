@@ -509,3 +509,14 @@ html[data-tema="dia"] .k-fer { --kc: #C76F00; } html[data-tema="dia"] .k-ft { --
 html[data-tema="dia"] .mini-r .m100 b { color: #C76F00; } html[data-tema="dia"] .mini-r .mnoc b { color: #4A5BC4; }
 .explica { font-size: 12.5px; color: var(--tx3); line-height: 1.45; margin: 8px 0 10px; }
 .chips-ok .chip svg { width: 13px; height: 13px; color: var(--acc); stroke-width: 3; }
+
+/* Cargar día: tipos centrados y flechas dentro del selector de fecha */
+@media (min-width: 1024px) {
+  .tipo-c { align-items: center; text-align: center; justify-content: center; }
+  .tipo-c i { font-size: 24px; }
+  .fecha-nav { gap: 0; padding: 0 4px; border-radius: 14px; border: 1px solid var(--line2); background: var(--s1); }
+  .fecha-nav:hover { border-color: var(--acc); }
+  .fecha-nav .btn-ic { border: 0; background: transparent; box-shadow: none; }
+  .fecha-nav .btn-ic:hover { background: var(--s3); }
+  .fecha-nav .fecha-btn { border: 0; background: transparent; }
+}
