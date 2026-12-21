@@ -90,7 +90,10 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     const c = SS_calc = await u.evaluate(() => { const r = SS.calcularMes('2026-12'); return { dias: r.dias.length, bruto: r.liquidacion.bruto, h: r.liquidacion.horas }; });
     console.log('   mes calculado', JSON.stringify(c));
     if (c.dias !== 5) throw new Error('esperaba 5 días con horas (la noche cruza al 5), hay ' + c.dias);
-    await u.click('[data-f="2026-12-02"]'); await u.waitForSelector('.hoja'); await foto(u, '12-detalle-dia'); await u.click('.hoja [data-cerrar]');
+    await u.click('[data-f="2026-12-02"]'); await u.waitForSelector('.dia-cab'); await foto(u, '12-detalle-dia');
+    const sub = await u.evaluate(() => SSMotor.claseEfectiva('2026-12-01', 'subida', SS.D().diagrama, []));
+    if (sub !== 'normal') throw new Error('subida en día de trabajo debería ser normal: ' + sub);
+    await u.click('[data-vista=mes]'); await u.waitForSelector('[data-nuevo-fer]');
   });
   await paso('feriado', async () => {
     await u.click('[data-nuevo-fer]'); await u.fill('.hoja [name=f]', '2026-12-08'); await u.fill('.hoja [name=n]', 'Inmaculada Concepción'); await u.click('.hoja [data-ok]'); await u.waitForTimeout(500);
@@ -122,6 +125,22 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   await paso('web escritorio', async () => {
     await w.goto(B); await w.fill('[name=usuario]', 'juan'); await w.fill('[name=clave]', 'claveJuan123'); await w.click('button[type=submit]');
     await w.waitForSelector('#pSi'); await w.click('#pSi'); await w.waitForSelector('#ini .grilla'); await w.waitForTimeout(1100); await foto(w, '30-web-inicio');
+    await w.evaluate(() => { SS.estado.mes = '2026-12'; SS.estado.diaSel = '2026-12-04'; }); await w.goto(B + '#calendario'); await w.waitForSelector('.dia-cab'); await w.waitForTimeout(300); await foto(w, '37-web-calendario-dia');
+    await w.click('[data-feriado="2026-12-04"]'); await w.waitForTimeout(300); if (await w.$('.hoja')) { await foto(w, '37b-web-feriado'); await w.click('.hoja [data-cerrar]'); }
+    await w.click('[data-vista=mes]'); await w.waitForTimeout(200); await foto(w, '38-web-calendario-mes');
+    await w.goto(B + '#cargar?f=2026-12-04'); await w.waitForSelector('[data-guardar]'); await foto(w, '39-web-cargar');
+    // viaje + atajo: el viaje no se borra
+    await w.click('[data-agregar=viaje]'); await w.waitForTimeout(150);
+    const antes = await w.$$eval('.tramo2 .tipo-t.viaje', x => x.length);
+    await w.click('[data-preset=dia]'); await w.waitForTimeout(150);
+    const desp = await w.$$eval('.tramo2 .tipo-t.viaje', x => x.length);
+    if (!antes || desp !== antes) throw new Error('el atajo borró viajes: ' + antes + ' → ' + desp);
+    await w.click('.tramo2 .hora-btn'); await w.waitForSelector('.reloj-pop'); await w.waitForTimeout(300); await foto(w, '40-web-reloj');
+    await w.click('.reloj-h [data-h="7"]'); await w.click('.reloj-m [data-m="30"]'); await w.waitForTimeout(150);
+    const t0 = await w.$eval('.tramo2 .hora-btn', b => b.textContent.trim()); if (t0 !== '07:30') throw new Error('reloj no aplicó: ' + t0);
+    await foto(w, '41-web-cargar-editado');
+    await w.evaluate(() => document.documentElement.setAttribute('data-tema', 'dia')); await foto(w, '42-web-cargar-dia');
+    await w.goto(B + '#calendario'); await w.waitForSelector('.cal'); await w.evaluate(() => document.documentElement.setAttribute('data-tema', 'dia')); await foto(w, '43-web-calendario-dia');
     await w.goto(B + '#recibo?m=2026-12'); await w.waitForTimeout(900); await foto(w, '31-web-recibo');
     await w.goto(B + '#estadisticas'); await w.waitForTimeout(900); await foto(w, '32-web-estadisticas');
   });

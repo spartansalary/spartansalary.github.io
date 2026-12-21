@@ -38,7 +38,8 @@
     const tr = dia.tramos.slice().sort((x, y) => x.a - y.a);
     const res = { normales: 0, e50: 0, e50n: 0, e100: 0, e100n: 0, viaje: 0, total: 0 };
     const noct = (a, b) => NOCHE.reduce((s, [c, d]) => s + solapa(a, b, c, d), 0);
-    const todo100 = dia.clase === 'feriado' || dia.clase === 'franco_trabajado' || dia.clase === 'subida';
+    // la subida se liquida como un día normal; solo es al 100% si subís en tu franco (eso llega como 'franco_trabajado')
+    const todo100 = dia.clase === 'feriado' || dia.clase === 'franco_trabajado';
     // horas sueltas de a 1/4 para repartir con precisión
     const piezas = [];
     for (const t of tr) for (let x = t.a; x < t.b - 1e-9; x += 0.25) piezas.push({ a: x, b: Math.min(x + 0.25, t.b), tipo: t.tipo });
@@ -130,6 +131,16 @@
     return { clase: t.primero ? 'subida' : (fer ? 'feriado' : 'normal'), turno: t.turno, franco: false, feriado: fer, primero: t.primero, ultimo: t.ultimo };
   }
 
+  // Clase con la que se liquida un día cargado: una subida en día de franco va al 100% (franco trabajado);
+  // una subida en día de trabajo es un día normal (o feriado, si lo es).
+  function claseEfectiva(fecha, clase, historial, feriados) {
+    const fer = (feriados || []).some(f => (f.fecha || f) === fecha);
+    if (clase !== 'subida') return clase === 'normal' && fer ? 'feriado' : clase;
+    const t = tipoDelDia(fecha, historial || []);
+    if (t && t.tipo === 'franco') return 'franco_trabajado';
+    return fer ? 'feriado' : 'normal';
+  }
+
   // ---------- configuración por periodo ----------
   const vigente = (filas, periodo, filtro) => filas.filter(x => x.desde <= periodo && (!filtro || filtro(x))).sort((a, b) => a.desde < b.desde ? 1 : -1)[0];
 
@@ -162,7 +173,7 @@
   // ---------- el mes completo ----------
   // registros = días como los guarda el servidor: { fecha, turno, clase, alojamiento, tramos:[{desde,hasta,tipo}] }.
   // Un turno que pasa la medianoche reparte sus horas en el día siguiente. Devuelve los días del mes clasificados y la liquidación.
-  function calcularMes(periodo, registros, sueldo, feriados) {
+  function calcularMes(periodo, registros, sueldo, feriados, historial) {
     const fer = new Set((feriados || []).map(f => f.fecha || f));
     const porDia = {};
     (registros || []).forEach(r => {
@@ -177,7 +188,7 @@
       const d = porDia[f];
       let clase = d.clase || 'normal';
       if (d.origen !== f && clase === 'subida') clase = 'normal';   // la parte de después de las 24 ya no es día de subida
-      if (clase === 'normal' && fer.has(f)) clase = 'feriado';
+      clase = claseEfectiva(f, clase, historial, feriados);
       const c = clasificarDia({ tramos: d.tramos, turno: d.turno, clase, alojamiento: d.alojamiento });
       c.fecha = f; c.clase = clase; c.turno = d.turno;
       return c;
@@ -190,6 +201,6 @@
     return { dias, liquidacion: liq };
   }
 
-  const API = { partirTramos, clasificarDia, valorHora, liquidar, tipoDelDia, claseSugerida, sueldoDe, calcularMes, COEF };
+  const API = { partirTramos, clasificarDia, valorHora, liquidar, tipoDelDia, claseSugerida, claseEfectiva, sueldoDe, calcularMes, COEF };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else raiz.SSMotor = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

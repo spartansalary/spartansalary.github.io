@@ -4,78 +4,154 @@
   const SS = window.SS, { esc, fmtH, nombreMes, hoyISO, masDias, fechaLarga, fechaCorta, pad, diasDelMes } = SS;
 
   // ================= CALENDARIO =================
-  SS.pantallas.calendario = async () => {
+  const CL_NOM = { normal: 'Normal', feriado: 'Feriado', franco_trabajado: 'Franco trabajado', subida: 'Subida' };
+  const VI_NOM = { v8: 'Vianda 8 h', v10: 'Vianda 10 h', desayuno: 'Desayuno', merienda: 'Merienda', v22: 'Vianda 22 h' };
+  SS.pantallas.calendario = async (p) => {
     const mes = SS.estado.mes || SS.mesISO();
     const v = SS.pintar('calendario', 'Calendario', nombreMes(mes), SS.mesbarHTML(mes) + '<div id="calc"><div class="esqueleto" style="height:340px"></div></div>');
-    SS.conectarMesbar(v, () => SS.estado.mes || SS.mesISO(), m => { SS.estado.mes = m; SS.ir(); });
+    SS.conectarMesbar(v, () => SS.estado.mes || SS.mesISO(), m => { SS.estado.mes = m; SS.estado.diaSel = ''; SS.ir(); });
     try { await SS.diasDeMeses([mes, SS.masMeses(mes, -1)]); } catch (e) { SS.toast(e.message, true); }
     const cont = document.getElementById('calc'); if (!cont) return;
     pintarCal(cont, mes);
   };
   function pintarCal(cont, mes) {
     const D = SS.D(), hoy = hoyISO();
-    const { dias: clas, liquidacion: L } = SS.calcularMes(mes);
+    const calc = SS.calcularMes(mes), clas = calc.dias, L = calc.liquidacion;
     const porFecha = {}; clas.forEach(d => porFecha[d.fecha] = d);
     const reg = {}; (D.dias || []).forEach(d => reg[d.fecha] = d);
+    let sel = SS.estado.diaSel && SS.estado.diaSel.slice(0, 7) === mes ? SS.estado.diaSel : '';
+    let vista = sel ? 'dia' : 'mes';
     const primero = new Date(mes + '-01T12:00:00').getDay(), n = diasDelMes(mes);
-    let celdas = ['D', 'L', 'M', 'M', 'J', 'V', 'S'].map(d => `<div class="dn" aria-hidden="true">${d}</div>`).join('');
-    for (let i = 0; i < primero; i++) celdas += '<button class="vacio-d" tabindex="-1" aria-hidden="true"></button>';
-    for (let d = 1; d <= n; d++) {
-      const f = mes + '-' + pad(d), t = SS.tipoDia(f), c = porFecha[f], fer = SS.feriadoDe(f), vac = SS.vacacionesEn(f);
-      const cls = [];
-      if (vac) cls.push('t-vac'); else if (c && c.total > 0) cls.push('t-trab'); else if (t && t.tipo === 'franco') cls.push('t-franco'); else if (t && t.tipo === 'trabajo' && f > hoy) cls.push('t-plan');
-      if (f === hoy) cls.push('hoy'); if (fer) cls.push('fer'); if (t && t.primero && t.tipo === 'trabajo') cls.push('sub-mk');
-      const et = vac ? 'Vac' : c && c.total ? fmtH(c.total).replace(' h', 'h') : t ? (t.tipo === 'franco' ? 'Franco' : t.turno === 'noche' ? 'Noche' : t.turno === 'base' ? 'Base' : 'Día') : '';
-      const desc = fechaLarga(f) + (fer ? ', feriado ' + fer.nombre : '') + (c && c.total ? ', ' + fmtH(c.total) + ' cargadas' : t ? ', ' + (t.tipo === 'franco' ? 'franco' : 'turno ' + t.turno) : '');
-      celdas += `<button class="${cls.join(' ')}" data-f="${f}" aria-label="${esc(desc)}">${d}<small>${esc(et)}</small></button>`;
-    }
-    cont.innerHTML = `<div class="grilla"><section class="c g7"><div class="cal" role="grid">${celdas}</div>
-      <div class="leyenda"><span><i class="pt" style="background:var(--ok)"></i>Trabajado</span><span><i class="pt" style="border:1px dashed var(--ok)"></i>Por trabajar</span><span><i class="pt" style="background:var(--franco)"></i>Franco</span>
-      <span><i class="pt" style="background:var(--vac)"></i>Vacaciones</span><span><i class="pt" style="background:var(--fer);border-radius:5px"></i>Feriado</span><span style="color:var(--acc)">▲ Subida</span></div></section>
-      <section class="c g5"><div class="tit"><h3>Resumen del mes</h3></div>
+    const celdas = () => {
+      let h = ['D', 'L', 'M', 'M', 'J', 'V', 'S'].map(d => `<div class="dn" aria-hidden="true">${d}</div>`).join('');
+      for (let i = 0; i < primero; i++) h += '<button class="vacio-d" tabindex="-1" aria-hidden="true"></button>';
+      for (let d = 1; d <= n; d++) {
+        const f = mes + '-' + pad(d), t = SS.tipoDia(f), c = porFecha[f], fer = SS.feriadoDe(f), vac = SS.vacacionesEn(f);
+        const cls = [];
+        if (vac) cls.push('t-vac'); else if (c && c.total > 0) cls.push('t-trab'); else if (t && t.tipo === 'franco') cls.push('t-franco'); else if (t && t.tipo === 'trabajo' && f > hoy) cls.push('t-plan');
+        if (f === hoy) cls.push('hoy'); if (f === sel) cls.push('sel'); if (fer) cls.push('fer'); if (reg[f] && reg[f].clase === 'subida') cls.push('sub-mk');
+        const et = vac ? 'Vac' : c && c.total ? fmtH(c.total).replace(' h', 'h') : t ? (t.tipo === 'franco' ? 'Franco' : t.turno === 'noche' ? 'Noche' : t.turno === 'base' ? 'Base' : 'Día') : '';
+        const desc = fechaLarga(f) + (fer ? ', feriado ' + fer.nombre : '') + (c && c.total ? ', ' + fmtH(c.total) + ' cargadas' : t ? ', ' + (t.tipo === 'franco' ? 'franco' : 'turno ' + t.turno) : '');
+        h += `<button class="${cls.join(' ')}" data-f="${f}" aria-label="${esc(desc)}" aria-pressed="${f === sel}">${d}<small>${esc(et)}</small></button>`;
+      }
+      return h;
+    };
+    const panelMes = () => `
         <div class="fila"><span>Días trabajados</span><b>${L.diasTrabajados}</b></div>
         <div class="fila"><span>Horas totales</span><b class="num">${fmtH(clas.reduce((s, d) => s + d.total, 0))}</b></div>
-        <div class="fila"><span>Normales</span><b class="num">${fmtH(L.horas.normales)}</b></div>
-        <div class="fila"><span>Extras 50%</span><b class="num">${fmtH(L.horas.e50 + L.horas.e50n)}</b></div>
-        <div class="fila"><span>Extras 100%</span><b class="num">${fmtH(L.horas.e100 + L.horas.e100n)}</b></div>
+        <div class="fila"><span><i class="pt" style="background:var(--norm)"></i> Normales</span><b class="num">${fmtH(L.horas.normales)}</b></div>
+        <div class="fila"><span><i class="pt" style="background:var(--ok)"></i> Extras 50%</span><b class="num">${fmtH(L.horas.e50 + L.horas.e50n)}</b></div>
+        <div class="fila"><span><i class="pt" style="background:var(--c100)"></i> Extras 100%</span><b class="num">${fmtH(L.horas.e100 + L.horas.e100n)}</b></div>
         <div class="fila"><span>Nocturnas</span><b class="num">${fmtH(L.nocturnas)}</b></div>
         <div class="fila"><span>Viaje</span><b class="num">${fmtH(L.horas.viaje)}</b></div>
         <div class="fila"><span>Días con desarraigo</span><b>${L.desarraigo.dias10 + L.desarraigo.dias20}</b></div>
-        <h3 class="h" style="font-size:15px;margin:16px 0 6px">Feriados</h3>
-        ${((D.config || {}).feriados || []).filter(x => x.fecha.slice(0, 7) === mes).map(x => `<div class="fila"><span>${fechaCorta(x.fecha)} · ${esc(x.nombre)}</span>${x.por === SS.sesion.usuario || SS.esAdmin() ? `<button class="btn-ic" data-borrar-fer="${x.fecha}" aria-label="Borrar feriado">${SS.ic.basura}</button>` : ''}</div>`).join('') || '<p class="sub">No hay feriados cargados este mes.</p>'}
-        <button class="btn sec chico" style="margin-top:10px" data-nuevo-fer>Agregar feriado</button>
-      </section></div>`;
+        <div class="fila"><span><b>Bruto estimado</b></span><b class="num">${SS.fmtPesos(L.bruto)}</b></div>
+        <h3 class="h" style="font-size:15px;margin:16px 0 6px">Feriados del mes</h3>
+        ${((D.config || {}).feriados || []).filter(x => x.fecha.slice(0, 7) === mes).map(x => `<div class="fila"><span>${fechaCorta(x.fecha)} · ${esc(x.nombre)}</span>${x.por === SS.sesion.usuario || SS.esAdmin() ? `<button class="btn-ic" data-borrar-fer="${x.fecha}" aria-label="Quitar feriado">${SS.ic.basura}</button>` : ''}</div>`).join('') || '<p class="sub">No hay feriados cargados este mes.</p>'}
+        <button class="btn sec chico" style="margin-top:10px" data-nuevo-fer>Agregar feriado</button>`;
+    const panelDia = () => {
+      const f = sel, r = reg[f], c = porFecha[f], t = SS.tipoDia(f), fer = SS.feriadoDe(f), vac = SS.vacacionesEn(f);
+      const estado = vac ? 'De vacaciones' : t ? (t.tipo === 'franco' ? 'Franco según tu diagrama' : 'Turno ' + ({ dia: 'día', noche: 'noche', base: 'base' }[t.turno]) + ' · día ' + t.diaDelBloque + ' de ' + t.largo) : 'Sin diagrama';
+      const det = c && c.total ? detalleLiquidacion(c, calc.sueldo) : null;
+      return `<div class="dia-cab"><div><b class="h" style="font-size:20px">${esc(fechaLarga(f))}</b><br><span class="sub">${esc(estado)}</span></div>
+          ${fer ? `<span class="tag n">Feriado</span>` : ''}</div>
+        ${fer ? `<p class="sub" style="margin:6px 0 0">📅 ${esc(fer.nombre)}</p>` : ''}
+        ${r ? `<div class="chips" style="margin:12px 0 4px"><span class="chip">${esc(CL_NOM[r.clase] || r.clase)}</span><span class="chip">Turno ${esc({ dia: 'día', noche: 'noche', base: 'base' }[r.turno] || r.turno)}</span>${r.lugar ? `<span class="chip">${esc(r.lugar)}</span>` : ''}<span class="chip">${esc({ casa: 'Casa', hotel: 'Hotel', trailer: 'Tráiler' }[r.alojamiento] || r.alojamiento)}</span></div>
+          <div style="margin:10px 0">${lineaTiempo(r.tramos)}</div>
+          ${r.tramos.map(x => `<div class="fila"><span>${x.tipo === 'viaje' ? '🚐 Viaje' : '🛠️ Trabajo'}</span><b class="num">${esc(x.desde)} – ${esc(x.hasta)}</b></div>`).join('')}`
+          : `<p class="vacio" style="padding:18px 6px">No cargaste horas este día.</p>`}
+        ${det ? `<div style="margin-top:12px">${det}</div>` : ''}
+        ${r && r.nota ? `<p class="sub">📝 ${esc(r.nota)}</p>` : ''}
+        <div class="acciones"><button class="btn sec" data-feriado="${f}">${fer ? 'Quitar feriado' : 'Marcar como feriado'}</button><a class="btn" href="#cargar?f=${f}">${r ? 'Editar día' : 'Cargar día'}</a></div>`;
+    };
+    const pintarTodo = () => {
+      cont.innerHTML = `<div class="grilla par">
+        <section class="c g6" aria-label="Calendario"><div class="cal" role="grid">${celdas()}</div>
+          <div class="leyenda"><span><i class="pt" style="background:var(--ok)"></i>Trabajado</span><span><i class="pt" style="border:1px dashed var(--ok)"></i>Por trabajar</span><span><i class="pt" style="background:var(--franco)"></i>Franco</span>
+          <span><i class="pt" style="background:var(--vac)"></i>Vacaciones</span><span><i class="pt" style="background:var(--fer);border-radius:5px"></i>Feriado</span><span style="color:var(--acc)">▲ Subida</span></div></section>
+        <section class="c g6" aria-live="polite"><div class="segs pestanas" role="tablist">
+            <button class="seg${vista === 'dia' ? ' on' : ''}" data-vista="dia" role="tab" aria-selected="${vista === 'dia'}" ${sel ? '' : 'disabled title="Elegí un día del calendario"'}>Resumen del día</button>
+            <button class="seg${vista === 'mes' ? ' on' : ''}" data-vista="mes" role="tab" aria-selected="${vista === 'mes'}">Resumen del mes</button></div>
+          <div style="margin-top:14px">${vista === 'dia' && sel ? panelDia() : panelMes()}</div></section></div>`;
+    };
+    pintarTodo();
     cont.onclick = async e => {
-      const b = e.target.closest('[data-f]'); if (b) return detalleDia(b.dataset.f, reg[b.dataset.f], porFecha[b.dataset.f]);
+      const b = e.target.closest('[data-f]');
+      if (b) {
+        sel = b.dataset.f; SS.estado.diaSel = sel; vista = 'dia'; pintarTodo();
+        if (!matchMedia('(min-width: 1024px)').matches) { const s = cont.querySelector('[aria-live]'); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+        return;
+      }
+      const vb = e.target.closest('[data-vista]'); if (vb) { vista = vb.dataset.vista; pintarTodo(); return; }
       if (e.target.closest('[data-nuevo-fer]')) return nuevoFeriado(mes);
+      const mf = e.target.closest('[data-feriado]');
+      if (mf) {
+        const f = mf.dataset.feriado, fer = SS.feriadoDe(f);
+        if (fer) {
+          if (!(fer.por === SS.sesion.usuario || SS.esAdmin())) return SS.toast('Solo quien lo cargó o el administrador puede quitarlo', true);
+          if (!await SS.confirmar('Quitar feriado', 'Se quita para todos los usuarios.', 'Quitar', true)) return;
+          return SS.conBoton(mf, async () => { SS.D().config.feriados = await SS.api('borrarFeriado', f); SS.toast('Feriado quitado'); pintarCal(cont, mes); });
+        }
+        return nuevoFeriado(mes, f);
+      }
       const bf = e.target.closest('[data-borrar-fer]');
-      if (bf && await SS.confirmar('Borrar feriado', 'Se borra para todos los usuarios.', 'Borrar', true)) {
-        await SS.conBoton(bf, async () => { SS.D().config.feriados = await SS.api('borrarFeriado', bf.dataset.borrarFer); SS.toast('Feriado borrado'); pintarCal(cont, mes); });
+      if (bf && await SS.confirmar('Quitar feriado', 'Se quita para todos los usuarios.', 'Quitar', true)) {
+        await SS.conBoton(bf, async () => { SS.D().config.feriados = await SS.api('borrarFeriado', bf.dataset.borrarFer); SS.toast('Feriado quitado'); pintarCal(cont, mes); });
       }
     };
   }
-  function detalleDia(f, r, c) {
-    const t = SS.tipoDia(f), fer = SS.feriadoDe(f);
-    const CL = { normal: 'Normal', feriado: 'Feriado', franco_trabajado: 'Franco trabajado', subida: 'Día de subida' };
-    const { h, cerrar } = SS.hoja(`<h2>${esc(fechaLarga(f))}</h2>
-      <p class="sub" style="margin-top:-6px">${t ? (t.tipo === 'franco' ? 'Franco según tu diagrama' : 'Turno ' + t.turno + ' · día ' + t.diaDelBloque + ' de ' + t.largo) : 'Sin diagrama'}${fer ? ' · Feriado: ' + esc(fer.nombre) : ''}</p>
-      ${r ? `<div class="chips" style="margin-bottom:10px"><span class="chip">${esc(CL[r.clase] || r.clase)}</span><span class="chip">${esc(r.turno)}</span>${r.lugar ? `<span class="chip">${esc(r.lugar)}</span>` : ''}<span class="chip">${esc(r.alojamiento)}</span></div>
-        ${r.tramos.map(x => `<div class="fila"><span>${x.tipo === 'viaje' ? '🚐 Viaje' : '🛠️ Trabajo'}</span><b class="num">${esc(x.desde)} – ${esc(x.hasta)}</b></div>`).join('')}` : '<p class="sub">No cargaste este día.</p>'}
-      ${c && c.total ? `<div class="mini" style="margin-top:12px"><div><b>${SS.fmtN(c.normales)}</b><small>Normales</small></div><div><b>${SS.fmtN(c.e50 + c.e50n)}</b><small>50%</small></div><div><b>${SS.fmtN(c.e100 + c.e100n)}</b><small>100%</small></div><div><b>${SS.fmtN(c.e50n + c.e100n)}</b><small>Nocturnas</small></div></div>
-        <p class="sub">Viandas: ${Object.entries(c.viandas).filter(([, v]) => v).map(([k]) => ({ v8: '8 h', v10: '10 h', desayuno: 'desayuno', merienda: 'merienda', v22: '22 h' }[k])).join(', ') || 'ninguna'}${r && r.fecha !== f ? '' : ''}</p>` : ''}
-      <div class="acciones"><button class="btn sec" data-cerrar>Cerrar</button><a class="btn" href="#cargar?f=${f}">${r ? 'Editar' : 'Cargar'}</a></div>`);
-    h.querySelector('a.btn').addEventListener('click', cerrar);
-  }
-  function nuevoFeriado(mes) {
-    const { h, cerrar } = SS.hoja(`<h2>Agregar feriado</h2><p class="sub">Lo ven todos los usuarios. Si trabajás ese día, las horas van al 100%.</p>
-      <label class="campo"><span>Fecha</span><input class="in" type="date" name="f" value="${mes}-01"></label>
+  function nuevoFeriado(mes, fecha) {
+    const { h, cerrar } = SS.hoja(`<h2>${fecha ? 'Marcar como feriado' : 'Agregar feriado'}</h2><p class="sub">Lo ven todos los usuarios. Si trabajás ese día, las horas van al 100%.</p>
+      <label class="campo"><span>Fecha</span><input class="in" type="date" name="f" value="${fecha || mes + '-01'}"></label>
       <label class="campo"><span>Nombre</span><input class="in" name="n" maxlength="60" placeholder="Ej.: Día de la Soberanía"></label>
-      <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Agregar</button></div>`);
+      <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Guardar</button></div>`);
+    if (fecha) setTimeout(() => h.querySelector('[name=n]').focus(), 50);
     h.querySelector('[data-ok]').onclick = e => SS.conBoton(e.currentTarget, async () => {
       SS.D().config.feriados = await SS.api('agregarFeriado', h.querySelector('[name=f]').value, h.querySelector('[name=n]').value);
-      cerrar(); SS.toast('Feriado agregado'); SS.ir();
+      cerrar(); SS.toast('Feriado guardado'); SS.ir();
     });
   }
+
+  // ---------- piezas compartidas: línea de tiempo y detalle de liquidación ----------
+  const aMin = t => { const [a, b] = String(t).split(':').map(Number); return a * 60 + (b || 0); };
+  const deMin = m => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
+  /** Posición de cada tramo en minutos desde las 00 del día cargado (los que pasan la medianoche siguen de largo). */
+  function absolutos(tramos) {
+    let off = 0, fin = -1;
+    return tramos.map((t, i) => {
+      let a = aMin(t.desde) + off; if (a < fin) { off += 1440; a += 1440; }
+      let b = aMin(t.hasta === '24:00' ? '00:00' : t.hasta) + off; if (b <= a) b += 1440;
+      fin = b; return { a, b, tipo: t.tipo, i };
+    });
+  }
+  function lineaTiempo(tramos, activo) {
+    const ab = absolutos(tramos);
+    const fin = Math.max(1440, ...ab.map(x => x.b)), ini = 0, total = Math.ceil(fin / 120) * 120;
+    const pos = m => ((m - ini) / total * 100).toFixed(3) + '%';
+    let marcas = '';
+    for (let m = 0; m <= total; m += total > 1440 ? 240 : 180) marcas += `<span class="lt-m" style="left:${pos(m)}">${pad((m / 60) % 24)}</span>`;
+    const noche = [[0, 360], [1260, 1800], [2700, 3240]].filter(([a]) => a < total).map(([a, b]) => `<i class="lt-n" style="left:${pos(a)};width:calc(${pos(Math.min(b, total))} - ${pos(a)})"></i>`).join('');
+    const bloques = ab.map(x => `<button type="button" class="lt-b ${x.tipo}${activo === x.i ? ' on' : ''}" data-tramo="${x.i}" style="left:${pos(x.a)};width:calc(${pos(x.b)} - ${pos(x.a)})" title="${x.tipo === 'viaje' ? 'Viaje' : 'Trabajo'} ${deMin(x.a)}–${deMin(x.b)}"><span>${((x.b - x.a) / 60).toLocaleString('es-AR', { maximumFractionDigits: 2 })} h</span></button>`).join('');
+    return `<div class="lt" aria-hidden="true">${noche}${fin > 1440 ? `<i class="lt-24" style="left:${pos(1440)}"><em>00 h</em></i>` : ''}${bloques}</div><div class="lt-esc">${marcas}</div>`;
+  }
+  /** Tabla de lo que se cobra por un día clasificado, al valor hora del mes. */
+  function detalleLiquidacion(c, sueldo) {
+    const vh = SSMotor.valorHora(sueldo), C = SSMotor.COEF;
+    const filas = [];
+    const f = (n, h, coef, m, cls) => filas.push(`<tr${cls ? ` class="${cls}"` : ''}><td>${n}</td><td class="d">${h == null ? '' : SS.fmtN(h)}</td><td class="d">${coef || ''}</td><td class="d">${m == null ? '<span class="sub">en el básico</span>' : SS.fmtPesos(m)}</td></tr>`);
+    if (c.normales) f('Normales', c.normales, '', null);
+    let ext = 0;
+    [['e50', 'Extras 50%'], ['e50n', '50% nocturnas'], ['e100', 'Extras 100%'], ['e100n', '100% nocturnas']].forEach(([k, n]) => { if (c[k]) { const m = c[k] * vh * C[k]; ext += m; f(n, c[k], '×' + String(C[k]).replace('.', ','), m); } });
+    let des = 0;
+    if (c.alojamiento === 'hotel' || c.alojamiento === 'trailer') { const p = c.alojamiento === 'trailer' ? 0.2 : 0.1; des = ext * p + vh * (p === 0.2 ? 1.2 : 0.6); f('Desarraigo ' + (p * 100) + '%', null, '', des); filas[filas.length - 1] = filas[filas.length - 1].replace('<span class="sub">en el básico</span>', ''); }
+    let vi = 0;
+    Object.keys(VI_NOM).forEach(k => { if (c.viandas[k]) { const m = (sueldo.viandas || {})[k] || 0; vi += m; f(VI_NOM[k], null, '', m); } });
+    const tot = ext + des + vi;
+    return `<div class="dia-total"><span class="k">Este día suma</span><b class="h num">${SS.fmtPesos(tot)}</b><small class="sub">además del básico · valor hora ${SS.fmtPesos(vh, true)}</small></div>
+      <div class="scrollx"><table class="tabla"><thead><tr><th>Concepto</th><th class="d">Horas</th><th class="d">Coef.</th><th class="d">Importe</th></tr></thead><tbody>${filas.join('')}
+      <tr class="tot"><td><b>Total del día</b></td><td class="d"><b>${SS.fmtN(c.total)}</b></td><td></td><td class="d"><b>${SS.fmtPesos(tot)}</b></td></tr></tbody></table></div>`;
+  }
+  SS.lineaTiempo = lineaTiempo; SS.detalleLiquidacion = detalleLiquidacion;
 
   // ================= CARGAR DÍA =================
   const PRESETS = {
@@ -83,6 +159,12 @@
     noche: [{ desde: '20:00', hasta: '08:00', tipo: 'trabajo' }],
     base: [{ desde: '08:00', hasta: '12:00', tipo: 'trabajo' }, { desde: '13:00', hasta: '17:00', tipo: 'trabajo' }]
   };
+  const TIPOS_DIA = [
+    ['normal', 'Normal', 'Liquidación habitual', '🛠️'],
+    ['subida', 'Subida', 'Día que subís al campo', '🚐'],
+    ['feriado', 'Feriado', 'Todas las horas al 100%', '📅'],
+    ['franco_trabajado', 'Franco trabajado', 'Todas las horas al 100%', '☀️']
+  ];
   SS.pantallas.cargar = async (p) => {
     const f = /^\d{4}-\d{2}-\d{2}$/.test(p.f || '') ? p.f : hoyISO();
     try { await SS.diasDeMeses([f.slice(0, 7)]); } catch (_) { }
@@ -91,84 +173,165 @@
     const perfil = D.perfil || {};
     const lugares = ((D.config || {}).lugares || []).filter(l => l.activo);
     const st = r ? JSON.parse(JSON.stringify(r)) : {
-      fecha: f, turno: sug.turno || 'dia', clase: sug.clase === 'franco_trabajado' ? 'franco_trabajado' : sug.clase,
-      lugar: perfil.lugar || (lugares[0] || {}).nombre || '', alojamiento: perfil.alojamiento || 'hotel',
+      fecha: f, turno: sug.turno || 'dia', clase: sug.clase,
+      lugar: perfil.lugar || '', alojamiento: perfil.alojamiento || 'hotel',
       tramos: JSON.parse(JSON.stringify(PRESETS[sug.turno || 'dia'])), nota: ''
     };
-    if (!r && sug.primero) st.tramos.unshift({ desde: sug.turno === 'noche' ? '16:00' : '04:00', hasta: sug.turno === 'noche' ? '20:00' : '08:00', tipo: 'viaje' });
-    if (!r && sug.ultimo) st.tramos.push({ desde: sug.turno === 'noche' ? '08:00' : '20:00', hasta: sug.turno === 'noche' ? '12:00' : '00:00', tipo: 'viaje' });
+    st.tramos.forEach(t => { if (t.hasta === '24:00') t.hasta = '00:00'; });
+    let activo = -1;
     const v = SS.pintar('cargar', r ? 'Editar día' : 'Cargar día', fechaLarga(f), '<div id="form"></div>');
     const cont = v.querySelector('#form');
-    const CL = [['normal', 'Normal'], ['subida', 'Subida'], ['feriado', 'Feriado'], ['franco_trabajado', 'Franco trab.']];
-    function pintar() {
-      const prev = vista();
-      cont.innerHTML = `<div class="grilla"><section class="c g7">
-        <label class="campo"><span>Fecha</span><input class="in" type="date" name="fecha" value="${st.fecha}"></label>
-        ${sug.franco && st.clase !== 'franco_trabajado' ? '<p class="sub">Según tu diagrama este día es franco.</p>' : ''}${sug.feriado ? `<p class="sub">📅 Es feriado: ${esc((SS.feriadoDe(st.fecha) || {}).nombre || '')}</p>` : ''}
-        <div class="campo"><span class="k" style="display:block;margin-bottom:6px">Tipo de día</span><div class="chips">${CL.map(([k, n]) => `<button type="button" class="chip${st.clase === k ? ' on' : ''}" data-clase="${k}">${n}</button>`).join('')}</div></div>
-        <div class="campo"><span class="k" style="display:block;margin-bottom:6px">Turno</span><div class="segs">${[['dia', 'Día'], ['noche', 'Noche'], ['base', 'Base']].map(([k, n]) => `<button type="button" class="seg${st.turno === k ? ' on' : ''}" data-turno="${k}">${n}</button>`).join('')}</div></div>
-        <div class="segs"><label class="campo" style="flex:1.3"><span>Lugar</span>${lugares.length ? `<select class="in" name="lugar"><option value="">Sin lugar</option>${lugares.map(l => `<option ${l.nombre === st.lugar ? 'selected' : ''}>${esc(l.nombre)}</option>`).join('')}${st.lugar && !lugares.some(l => l.nombre === st.lugar) ? `<option selected>${esc(st.lugar)}</option>` : ''}</select>` : `<input class="in" name="lugar" maxlength="60" value="${esc(st.lugar)}" placeholder="Ej.: Añelo">`}</label></div>
-        <div class="campo"><span class="k" style="display:block;margin-bottom:6px">Dormiste en</span><div class="segs">${[['casa', 'Casa'], ['hotel', 'Hotel (10%)'], ['trailer', 'Tráiler (20%)']].map(([k, n]) => `<button type="button" class="seg${st.alojamiento === k ? ' on' : ''}" data-aloj="${k}">${n}</button>`).join('')}</div></div>
-        <div class="campo"><span class="k" style="display:block;margin-bottom:8px">Horarios</span>
-          ${st.tramos.map((t, i) => `<div class="tramo"><input class="in" type="time" data-i="${i}" data-c="desde" value="${t.desde}" aria-label="Desde"><input class="in" type="time" data-i="${i}" data-c="hasta" value="${t.hasta === '24:00' ? '00:00' : t.hasta}" aria-label="Hasta">
-            <button type="button" class="tipo ${t.tipo}" data-tipo="${i}">${t.tipo === 'viaje' ? 'Viaje' : 'Trabajo'}</button><button type="button" class="btn-ic" data-quitar="${i}" aria-label="Quitar horario">${SS.ic.x}</button></div>`).join('')}
-          <div class="chips"><button type="button" class="chip" data-agregar="trabajo">+ Trabajo</button><button type="button" class="chip" data-agregar="viaje">+ Viaje</button>
-          <button type="button" class="chip" data-preset="dia">Día 08–20</button><button type="button" class="chip" data-preset="noche">Noche 20–08</button><button type="button" class="chip" data-preset="base">Base 08–17</button></div>
-          <p class="sub" style="margin-top:8px">Cargá los horarios en orden. Si uno termina después de medianoche, la app lo reparte en el día siguiente.</p></div>
-        <label class="campo"><span>Nota (opcional)</span><input class="in" name="nota" maxlength="300" value="${esc(st.nota || '')}"></label>
-      </section>
-      <section class="c g5" aria-live="polite"><div class="tit"><h3>Así se liquida</h3></div>${prev}
-        <div class="acciones"><a class="btn sec" href="#calendario">Cancelar</a><button class="btn" data-guardar>Guardar</button></div>
-        ${r ? '<button class="btn peligro ancho" style="margin-top:10px" data-borrar>Borrar este día</button>' : ''}</section></div>`;
+    const esFranco = () => (SS.tipoDia(st.fecha) || {}).tipo === 'franco';
+    const avisoClase = () => {
+      const ef = SSMotor.claseEfectiva(st.fecha, st.clase, D.diagrama || [], (D.config || {}).feriados || []);
+      if (st.clase === 'subida') return ef === 'franco_trabajado' ? '<span class="tag n">Subís en tu franco: se paga al 100%</span>' : ef === 'feriado' ? '<span class="tag n">Es feriado: al 100%</span>' : '<span class="tag">Subida en día de trabajo: se liquida normal</span>';
+      if (st.clase === 'normal' && ef === 'feriado') return '<span class="tag n">Es feriado: al 100%</span>';
+      if (st.clase === 'normal' && esFranco()) return '<span class="tag">Según tu diagrama es franco. Si trabajaste, elegí "Franco trabajado".</span>';
+      return '';
+    };
+    function izquierda() {
+      const ab = absolutos(st.tramos);
+      return `<section class="c g6 cargar-izq">
+        <div class="fecha-nav"><button class="btn-ic" data-dia="-1" aria-label="Día anterior">${SS.ic.izq}</button>
+          <label class="fecha-btn"><span class="h">${esc(fechaLarga(st.fecha))}</span><small class="sub">${esc(nombreMes(st.fecha.slice(0, 7)))}</small><input type="date" name="fecha" value="${st.fecha}" aria-label="Elegir fecha"></label>
+          <button class="btn-ic" data-dia="1" aria-label="Día siguiente">${SS.ic.der}</button></div>
+        <p class="k" style="margin:16px 0 8px">Tipo de día</p>
+        <div class="tipos">${TIPOS_DIA.map(([k, n, d, ic]) => `<button type="button" class="tipo-c${st.clase === k ? ' on' : ''}" data-clase="${k}" aria-pressed="${st.clase === k}"><i>${ic}</i><b>${n}</b><small>${d}</small></button>`).join('')}</div>
+        <div style="min-height:24px;margin-top:8px">${avisoClase()}</div>
+        <p class="k" style="margin:14px 0 8px">Turno</p>
+        <div class="segs">${[['dia', '☀️ Día'], ['noche', '🌙 Noche'], ['base', '🏢 Base']].map(([k, n]) => `<button type="button" class="seg${st.turno === k ? ' on' : ''}" data-turno="${k}">${n}</button>`).join('')}</div>
+        <label class="campo" style="margin-top:14px"><span>Lugar | Pozo | Locación</span><input class="in centro" name="lugar" maxlength="60" list="lugares" value="${esc(st.lugar)}" placeholder="Ej.: Tango 001" autocomplete="off">
+          <datalist id="lugares">${lugares.map(l => `<option value="${esc(l.nombre)}">`).join('')}</datalist></label>
+        <p class="k" style="margin:4px 0 8px">Dormiste en</p>
+        <div class="segs">${[['casa', '🏠 Casa', 'Sin desarraigo'], ['hotel', '🏨 Hotel', 'Desarraigo 10%'], ['trailer', '🚚 Tráiler', 'Desarraigo 20%']].map(([k, n, d]) => `<button type="button" class="seg seg2${st.alojamiento === k ? ' on' : ''}" data-aloj="${k}">${n}<small>${d}</small></button>`).join('')}</div>
+        <div class="tit" style="margin:18px 0 8px"><p class="k" style="margin:0">Horarios</p><span class="sub">${SS.fmtN(ab.reduce((s, x) => s + (x.b - x.a), 0) / 60)} h en total</span></div>
+        ${st.tramos.length ? lineaTiempo(st.tramos, activo) : ''}
+        <div class="tramos">${st.tramos.map((t, i) => { const x = ab[i]; return `<div class="tramo2${activo === i ? ' on' : ''}" data-fila="${i}">
+          <button type="button" class="tipo-t ${t.tipo}" data-tipo="${i}" aria-label="Cambiar a ${t.tipo === 'viaje' ? 'trabajo' : 'viaje'}">${t.tipo === 'viaje' ? '🚐 Viaje' : '🛠️ Trabajo'}</button>
+          <button type="button" class="hora-btn" data-hora="${i}" data-c="desde" aria-label="Desde ${t.desde}">${esc(t.desde)}</button>
+          <span class="flecha" aria-hidden="true">→</span>
+          <button type="button" class="hora-btn" data-hora="${i}" data-c="hasta" aria-label="Hasta ${t.hasta}">${esc(t.hasta)}${x && x.b > 1440 && aMin(t.hasta) !== 0 ? '<sup>+1</sup>' : ''}</button>
+          <span class="dur num">${x ? SS.fmtN((x.b - x.a) / 60) + ' h' : ''}</span>
+          <button type="button" class="btn-ic" data-quitar="${i}" aria-label="Quitar horario">${SS.ic.x}</button></div>`; }).join('') || '<p class="vacio" style="padding:14px">Sin horarios. Usá un atajo o agregá uno.</p>'}</div>
+        <div class="chips" style="margin-top:10px"><button type="button" class="chip" data-agregar="trabajo">+ Trabajo</button><button type="button" class="chip" data-agregar="viaje">+ Viaje</button>
+          <span style="flex:1"></span><span class="sub" style="align-self:center">Atajos:</span><button type="button" class="chip" data-preset="dia">Día 08–20</button><button type="button" class="chip" data-preset="noche">Noche 20–08</button><button type="button" class="chip" data-preset="base">Base 08–17</button></div>
+        <p class="sub" style="margin-top:8px">Los atajos cambian solo las horas de trabajo: los viajes quedan como están.</p>
+        <label class="campo" style="margin-top:10px"><span>Nota (opcional)</span><input class="in" name="nota" maxlength="300" value="${esc(st.nota || '')}"></label>
+      </section>`;
     }
-    function vista() {
+    function derecha() {
+      let cuerpo = '';
       try {
-        if (!st.tramos.length) return '<p class="sub">Agregá al menos un horario.</p>';
-        const partes = SSMotor.partirTramos(st.fecha, st.tramos);
-        return Object.keys(partes).sort().map(fd => {
-          let clase = st.clase; if (fd !== st.fecha) { if (clase === 'subida') clase = 'normal'; if (clase === 'normal' && SS.feriadoDe(fd)) clase = 'feriado'; }
-          const c = SSMotor.clasificarDia({ tramos: partes[fd], turno: st.turno, clase, alojamiento: st.alojamiento });
-          return `<p class="k" style="margin:8px 0 6px">${esc(fechaLarga(fd))} · ${fmtH(c.total)}</p>
-            <div class="mini"><div><b>${SS.fmtN(c.normales)}</b><small>Normales</small></div><div><b>${SS.fmtN(c.e50)}</b><small>50%</small></div><div><b>${SS.fmtN(c.e100)}</b><small>100%</small></div><div><b>${SS.fmtN(c.e50n + c.e100n)}</b><small>Noct.</small></div></div>
-            <p class="sub" style="margin:8px 0 0">Viandas: ${Object.entries(c.viandas).filter(([, x]) => x).map(([k]) => ({ v8: '8 h', v10: '10 h', desayuno: 'desayuno', merienda: 'merienda', v22: '22 h' }[k])).join(' · ') || 'ninguna'}${st.alojamiento !== 'casa' ? ' · Desarraigo ' + (st.alojamiento === 'trailer' ? '20%' : '10%') : ''}${c.viaje ? ' · ' + fmtH(c.viaje) + ' de viaje' : ''}</p>`;
-        }).join('');
-      } catch (e) { return `<p class="err">${esc(e.message)}</p>`; }
+        if (!st.tramos.length) cuerpo = '<p class="vacio">Agregá al menos un horario para ver cómo se liquida.</p>';
+        else {
+          const partes = SSMotor.partirTramos(st.fecha, st.tramos);
+          const clase = SSMotor.claseEfectiva(st.fecha, st.clase, D.diagrama || [], (D.config || {}).feriados || []);
+          const c = SSMotor.clasificarDia({ tramos: partes[st.fecha] || [], turno: st.turno, clase, alojamiento: st.alojamiento });
+          c.alojamiento = st.alojamiento;
+          const sueldo = SSMotor.sueldoDe(st.fecha.slice(0, 7), (SS.sesion || {}).categoria, D.config, D.perfil);
+          const otros = Object.keys(partes).filter(x => x !== st.fecha);
+          const horasOtros = otros.reduce((s, x) => s + partes[x].reduce((a, t) => a + (t.b - t.a), 0), 0);
+          cuerpo = `<div class="mini">
+              <div><b class="num">${SS.fmtN(c.normales)}</b><small><i class="pt" style="background:var(--norm)"></i> Normales</small></div>
+              <div><b class="num">${SS.fmtN(c.e50 + c.e50n)}</b><small><i class="pt" style="background:var(--ok)"></i> 50%</small></div>
+              <div><b class="num">${SS.fmtN(c.e100 + c.e100n)}</b><small><i class="pt" style="background:var(--c100)"></i> 100%</small></div>
+              <div><b class="num">${SS.fmtN(c.e50n + c.e100n)}</b><small>Nocturnas</small></div></div>
+            <div class="chips" style="margin:12px 0">${Object.keys(VI_NOM).filter(k => c.viandas[k]).map(k => `<span class="chip">🍽️ ${VI_NOM[k]}</span>`).join('') || '<span class="sub">Sin viandas</span>'}${c.viaje ? `<span class="chip">🚐 ${fmtH(c.viaje)} de viaje</span>` : ''}</div>
+            ${sueldo.sinEscala ? '<p class="sub">⚠️ Falta el básico de tu categoría para este mes: los importes salen en $0.</p>' : ''}
+            ${detalleLiquidacion(c, sueldo)}
+            ${otros.length ? `<p class="sub" style="margin-top:10px">ℹ️ ${SS.fmtN(horasOtros)} h pasan la medianoche y se liquidan el ${esc(fechaLarga(otros[0]).toLowerCase())}.</p>` : ''}`;
+        }
+      } catch (e) { cuerpo = `<p class="err">${esc(e.message)}</p>`; }
+      return `<section class="c g6 cargar-der" aria-live="polite"><div class="tit"><h3>Así se liquida · ${esc(fechaLarga(st.fecha))}</h3></div>${cuerpo}
+        <div class="acciones"><a class="btn sec" href="#calendario">Cancelar</a><button class="btn" data-guardar>${r ? 'Guardar cambios' : 'Guardar día'}</button></div>
+        ${r ? '<button class="btn peligro ancho" style="margin-top:10px" data-borrar>Borrar este día</button>' : ''}</section>`;
     }
-    const actualizarVista = () => { const s = cont.querySelector('[aria-live]'); if (s) { const t = s.querySelector('.tit'); s.innerHTML = ''; s.appendChild(t); s.insertAdjacentHTML('beforeend', vista() + `<div class="acciones"><a class="btn sec" href="#calendario">Cancelar</a><button class="btn" data-guardar>Guardar</button></div>${r ? '<button class="btn peligro ancho" style="margin-top:10px" data-borrar>Borrar este día</button>' : ''}`); } };
+    const pintar = () => { cont.innerHTML = `<div class="grilla par">${izquierda()}${derecha()}</div>`; };
+    const repintar = () => { const y = window.scrollY; pintar(); window.scrollTo(0, y); };
     pintar();
+
+    // selector de hora propio: horas y cuartos de hora
+    function abrirReloj(btn) {
+      cerrarReloj();
+      const i = +btn.dataset.hora, c = btn.dataset.c, [hh, mm] = st.tramos[i][c].split(':').map(Number);
+      const pop = document.createElement('div'); pop.className = 'reloj-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Elegir hora');
+      let h = hh, m = mm;
+      const pintarPop = () => {
+        pop.innerHTML = `<div class="reloj-cab"><b class="h">${pad(h)}:${pad(m)}</b><span class="sub">${c === 'desde' ? 'Desde' : 'Hasta'}</span></div>
+          <p class="k">Hora</p><div class="reloj-h">${Array.from({ length: 24 }, (_, k) => `<button type="button" data-h="${k}" class="${k === h ? 'on' : ''}${k < 6 || k >= 21 ? ' noct' : ''}">${pad(k)}</button>`).join('')}</div>
+          <p class="k">Minutos</p><div class="reloj-m">${[0, 15, 30, 45].map(k => `<button type="button" data-m="${k}" class="${k === m ? 'on' : ''}">:${pad(k)}</button>`).join('')}</div>
+          <div class="acciones" style="margin-top:12px"><button type="button" class="btn sec chico" data-rc="0">Cancelar</button><button type="button" class="btn chico" data-rc="1">Listo</button></div>`;
+      };
+      pintarPop();
+      const aplicar = () => { st.tramos[i][c] = pad(h) + ':' + pad(m); activo = i; cerrarReloj(); repintar(); };
+      pop.addEventListener('click', e => {
+        e.stopPropagation();
+        const bh = e.target.closest('[data-h]'); if (bh) { h = +bh.dataset.h; pintarPop(); return; }
+        const bm = e.target.closest('[data-m]'); if (bm) { m = +bm.dataset.m; aplicar(); return; }
+        const rc = e.target.closest('[data-rc]'); if (rc) { if (rc.dataset.rc === '1') aplicar(); else cerrarReloj(); }
+      });
+      document.body.appendChild(pop);
+      const rb = btn.getBoundingClientRect(), w = pop.offsetWidth, hgt = pop.offsetHeight;
+      let top = rb.bottom + 6; if (top + hgt > innerHeight - 8) top = Math.max(8, rb.top - hgt - 6);
+      pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, rb.left)) + 'px'; pop.style.top = top + 'px';
+      setTimeout(() => document.addEventListener('click', cerrarFuera), 0);
+      document.addEventListener('keydown', escReloj);
+      const on = pop.querySelector('.reloj-h .on'); if (on) on.focus();
+    }
+    function cerrarFuera(e) { const p = document.querySelector('.reloj-pop'); if (p && !p.contains(e.target)) cerrarReloj(); }
+    function escReloj(e) { if (e.key === 'Escape') cerrarReloj(); }
+    function cerrarReloj() { const p = document.querySelector('.reloj-pop'); if (p) p.remove(); document.removeEventListener('click', cerrarFuera); document.removeEventListener('keydown', escReloj); }
+    window.addEventListener('hashchange', cerrarReloj, { once: true });
+
+    /** Atajo de turno: cambia solo las horas de trabajo y deja los viajes donde estaban (antes o después). */
+    function aplicarPreset(turno) {
+      const nuevos = JSON.parse(JSON.stringify(PRESETS[turno]));
+      const idxT = st.tramos.map((t, i) => t.tipo === 'trabajo' ? i : -1).filter(i => i >= 0);
+      let antes, despues;
+      if (idxT.length) { antes = st.tramos.slice(0, idxT[0]).filter(t => t.tipo === 'viaje'); despues = st.tramos.slice(idxT[idxT.length - 1] + 1).filter(t => t.tipo === 'viaje'); }
+      else { const ini = aMin(nuevos[0].desde); antes = st.tramos.filter(t => aMin(t.desde) < ini); despues = st.tramos.filter(t => aMin(t.desde) >= ini); }
+      st.turno = turno; st.tramos = antes.concat(nuevos, despues);
+    }
+
     cont.addEventListener('input', e => {
       const x = e.target;
-      if (x.dataset.c) { st.tramos[+x.dataset.i][x.dataset.c] = x.value || '00:00'; actualizarVista(); }
-      else if (x.name === 'nota') st.nota = x.value;
-      else if (x.name === 'lugar') {
-        st.lugar = x.value; const l = lugares.find(z => z.nombre === x.value);
-        if (l && l.alojamiento) { st.alojamiento = l.alojamiento; pintar(); }
-      } else if (x.name === 'fecha' && /^\d{4}-\d{2}-\d{2}$/.test(x.value)) { location.hash = 'cargar?f=' + x.value; }
+      if (x.name === 'nota') st.nota = x.value;
+      else if (x.name === 'lugar') st.lugar = x.value;
+    });
+    cont.addEventListener('change', e => {
+      const x = e.target;
+      if (x.name === 'lugar') { const l = lugares.find(z => z.nombre.toLowerCase() === x.value.trim().toLowerCase()); if (l && l.alojamiento && l.alojamiento !== st.alojamiento) { st.alojamiento = l.alojamiento; repintar(); } }
+      if (x.name === 'fecha' && /^\d{4}-\d{2}-\d{2}$/.test(x.value)) location.hash = 'cargar?f=' + x.value;
     });
     cont.addEventListener('click', async e => {
-      const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.clase) { st.clase = b.dataset.clase; pintar(); }
-      else if (b.dataset.turno) { st.turno = b.dataset.turno; pintar(); }
-      else if (b.dataset.aloj) { st.alojamiento = b.dataset.aloj; pintar(); }
-      else if (b.dataset.tipo) { const t = st.tramos[+b.dataset.tipo]; t.tipo = t.tipo === 'viaje' ? 'trabajo' : 'viaje'; pintar(); }
-      else if (b.dataset.quitar) { st.tramos.splice(+b.dataset.quitar, 1); pintar(); }
-      else if (b.dataset.agregar) { const u = st.tramos[st.tramos.length - 1]; const ini = u ? u.hasta : '08:00'; const [hh, mm] = ini.split(':').map(Number); st.tramos.push({ desde: ini, hasta: pad((hh + 2) % 24) + ':' + pad(mm), tipo: b.dataset.agregar }); pintar(); }
-      else if (b.dataset.preset) { st.turno = b.dataset.preset; st.tramos = JSON.parse(JSON.stringify(PRESETS[b.dataset.preset])); pintar(); }
-      else if ('guardar' in b.dataset) {
+      const b = e.target.closest('button, [data-tramo]'); if (!b) return;
+      const ds = b.dataset;
+      if (ds.hora) return abrirReloj(b);
+      if (ds.dia) { location.hash = 'cargar?f=' + masDias(st.fecha, +ds.dia); return; }
+      if (ds.tramo) { activo = +ds.tramo; repintar(); return; }
+      if (ds.clase) { st.clase = ds.clase; repintar(); }
+      else if (ds.turno) { st.turno = ds.turno; repintar(); }
+      else if (ds.aloj) { st.alojamiento = ds.aloj; repintar(); }
+      else if (ds.tipo) { const t = st.tramos[+ds.tipo]; t.tipo = t.tipo === 'viaje' ? 'trabajo' : 'viaje'; repintar(); }
+      else if (ds.quitar) { st.tramos.splice(+ds.quitar, 1); activo = -1; repintar(); }
+      else if (ds.agregar) {
+        const u = st.tramos[st.tramos.length - 1], ini = u ? u.hasta : '08:00';
+        st.tramos.push({ desde: ini, hasta: deMin(aMin(ini) + 120), tipo: ds.agregar }); activo = st.tramos.length - 1; repintar();
+      }
+      else if (ds.preset) { aplicarPreset(ds.preset); activo = -1; repintar(); }
+      else if ('guardar' in ds) {
         if (!st.tramos.length) return SS.toast('Agregá al menos un horario', true);
         await SS.conBoton(b, async () => {
-          const datos = { fecha: st.fecha, turno: st.turno, clase: st.clase, lugar: st.lugar, alojamiento: st.alojamiento, tramos: st.tramos.map(t => ({ desde: t.desde, hasta: t.hasta === '00:00' && t !== st.tramos[0] ? '24:00' : t.hasta, tipo: t.tipo })), nota: st.nota };
-          // "24:00" solo si cierra justo a medianoche; para el servidor 00:00 y 24:00 valen lo mismo al final del tramo
-          datos.tramos = datos.tramos.map(t => (t.hasta === '24:00' ? Object.assign(t, { hasta: '00:00' }) : t));
+          const datos = { fecha: st.fecha, turno: st.turno, clase: st.clase, lugar: (st.lugar || '').trim(), alojamiento: st.alojamiento, tramos: st.tramos.map(t => ({ desde: t.desde, hasta: t.hasta, tipo: t.tipo })), nota: st.nota };
           await SS.api('guardarDia', datos);
           const D2 = SS.D(); D2.dias = (D2.dias || []).filter(d => d.fecha !== st.fecha).concat([datos]).sort((a, b) => a.fecha.localeCompare(b.fecha));
-          if (st.clase === 'franco_trabajado' && !(D2.francos || []).some(x => x.fecha === st.fecha)) {
+          if (SSMotor.claseEfectiva(st.fecha, st.clase, D.diagrama || [], []) === 'franco_trabajado' && !(D2.francos || []).some(x => x.fecha === st.fecha)) {
             SS.toast('Día guardado. Ahora contanos cómo te lo compensan.');
             location.hash = 'francos?nuevo=1&f=' + st.fecha; return;
           }
-          SS.toast('Día guardado'); SS.estado.mes = st.fecha.slice(0, 7); location.hash = 'calendario';
+          SS.toast('Día guardado'); SS.estado.mes = st.fecha.slice(0, 7); SS.estado.diaSel = st.fecha; location.hash = 'calendario';
         });
-      } else if ('borrar' in b.dataset) {
+      } else if ('borrar' in ds) {
         if (!await SS.confirmar('Borrar día', 'Se borran los horarios cargados del ' + fechaCorta(f) + '.', 'Borrar', true)) return;
         await SS.conBoton(b, async () => { await SS.api('borrarDia', f); const D2 = SS.D(); D2.dias = (D2.dias || []).filter(d => d.fecha !== f); SS.toast('Día borrado'); location.hash = 'calendario'; });
       }

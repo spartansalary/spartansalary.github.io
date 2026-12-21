@@ -336,6 +336,7 @@
   SS.pintar = (vista, titulo, subtitulo, html) => {
     $('#app').innerHTML = SS.marco(vista, titulo, subtitulo, html);
     document.title = titulo + ' · Spartan Salary';
+    ultVals = []; tic();
     return $('#vista');
   };
 
@@ -368,7 +369,7 @@
     const desde = masDias(mes + '-01', -1), hasta = mes + '-' + pad(diasDelMes(mes));
     const regs = (dias || D.dias || []).filter(d => d.fecha >= desde && d.fecha <= hasta);
     const sueldo = SSMotor.sueldoDe(mes, u.categoria, D.config, D.perfil);
-    const r = SSMotor.calcularMes(mes, regs, sueldo, (D.config || {}).feriados);
+    const r = SSMotor.calcularMes(mes, regs, sueldo, (D.config || {}).feriados, D.diagrama || []);
     r.sueldo = sueldo;
     return r;
   };
