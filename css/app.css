@@ -189,6 +189,7 @@ textarea.in { padding: 12px 14px; min-height: 96px; resize: vertical; }
 .cal .fer::after { content: ""; position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 3px; background: var(--fer); }
 .cal .sub-mk::before { content: "▲"; position: absolute; top: 3px; left: 5px; font-size: 8px; color: var(--acc); }
 .cal .vacio-d { visibility: hidden; }
+.cal .baj-mk::before { content: "▼"; position: absolute; top: 3px; left: 5px; font-size: 8px; color: var(--c100); }
 .cal button { cursor: pointer; transition: transform .12s, box-shadow .12s; }
 .cal button:hover { transform: translateY(-1px); border-color: var(--line2); }
 .cal .sel { box-shadow: 0 0 0 2px var(--s2), 0 0 0 4px var(--tx); z-index: 1; }
@@ -223,6 +224,8 @@ textarea.in { padding: 12px 14px; min-height: 96px; resize: vertical; }
 .tabla td:not(:first-child), .tabla th:not(:first-child) { text-align: right; white-space: nowrap; }
 .tabla .tot td { border-bottom: 0; border-top: 2px solid var(--line2); font-weight: 800; padding-top: 11px; }
 
+.aviso-val { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; font-size: 13px; color: var(--tx2); background: color-mix(in srgb, var(--fer) 12%, var(--s1)); border: 1px solid color-mix(in srgb, var(--fer) 40%, transparent); }
+
 /* línea de tiempo */
 .lt { position: relative; height: 44px; border-radius: 12px; background: var(--s1); border: 1px solid var(--line3); overflow: hidden; }
 .lt-n { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--norm) 14%, transparent) 0 6px, transparent 6px 12px); }
@@ -244,7 +247,7 @@ textarea.in { padding: 12px 14px; min-height: 96px; resize: vertical; }
 .fecha-btn:hover { border-color: var(--acc); }
 .fecha-btn input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; border: 0; }
 .fecha-btn input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
-.tipos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.tipos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .tipo-c { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 12px; border-radius: 14px; border: 1px solid var(--line2); background: var(--s1); color: var(--tx); text-align: left; cursor: pointer; transition: border-color .12s, transform .12s; }
 .tipo-c i { font-style: normal; font-size: 20px; }
 .tipo-c b { font-size: 14px; }

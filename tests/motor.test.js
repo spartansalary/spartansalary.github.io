@@ -23,6 +23,9 @@ t('subida en día de trabajo: normal; en franco: 100%', () => {
   const H = [{ desde: '2026-12-01', bloques: [{ tipo: 'trabajo', dias: 14, turno: 'dia' }, { tipo: 'franco', dias: 7 }] }];
   assert.equal(M.claseEfectiva('2026-12-03', 'subida', H, []), 'normal'); assert.equal(M.claseEfectiva('2026-12-16', 'subida', H, []), 'franco_trabajado');
   assert.equal(M.claseEfectiva('2026-12-03', 'subida', H, ['2026-12-03']), 'feriado');
+  assert.equal(M.claseEfectiva('2026-12-03', 'pozo', H, []), 'normal'); assert.equal(M.claseEfectiva('2026-12-03', 'pozo', H, ['2026-12-03']), 'feriado');
+  assert.equal(M.claseEfectiva('2026-12-14', 'bajada', H, []), 'normal'); assert.equal(M.claseEfectiva('2026-12-17', 'bajada', H, []), 'franco_trabajado');
+  assert.equal(M.claseSugerida('2026-12-05', H, []).clase, 'pozo'); assert.equal(M.claseSugerida('2026-12-14', H, []).clase, 'bajada'); assert.equal(M.claseSugerida('2026-12-01', H, []).clase, 'subida');
   const f = dia(tr, 'noche', 'franco_trabajado'); assert.equal(f.e100 + f.e100n, 8); });
 t('feriado de noche 16 h al 100%', () => { const r = M.clasificarDia({ tramos: [{ a: 0, b: 8, tipo: 'trabajo' }, { a: 8, b: 10, tipo: 'viaje' }, { a: 18, b: 20, tipo: 'viaje' }, { a: 20, b: 24, tipo: 'trabajo' }], turno: 'noche', clase: 'feriado' });
   assert.equal(r.e100 + r.e100n, 16); assert.equal(r.e100n, 9); });

@@ -64,7 +64,7 @@
   };
 
   // ================= SUELDOS Y PARITARIAS =================
-  SS.pantallas['admin-config'] = () => {
+  SS.pantallas['admin-config'] = (prm = {}) => {
     const cfg = SS.D().config || {};
     let mes = SS.estado.mesCfg || SS.mesISO();
     const v = SS.pintar('admin-config', 'Sueldos y paritarias', 'Valores por mes', SS.mesbarHTML(mes) + '<div id="ac"></div>');
@@ -89,6 +89,26 @@
         ${(cfg.lugares || []).map(l => `<div class="fila"><span><b>${esc(l.nombre)}</b><br><small class="sub">${esc({ hotel: 'Hotel (10%)', trailer: 'Tráiler (20%)', casa: 'Sin desarraigo' }[l.alojamiento] || l.alojamiento)}${l.activo ? '' : ' · inactivo'}</small></span><button class="btn-ic" data-blug="${esc(l.nombre)}" aria-label="Borrar">${SS.ic.basura}</button></div>`).join('') || '<p class="sub">Sin lugares cargados.</p>'}</section></div>`;
     const num = SS.numAR, numDec = SS.numAR;
     const actualizar = c => { SS.D().config = c; SS.ir(); };
+    if (prm.importar) setTimeout(() => importarValores(prm.importar), 0);
+    /** Enlace privado con valores de referencia: #admin-config?importar=<base64url de {"AAAA-MM":{clave:valor}}>.
+        Los valores viajan solo en el enlace (la parte después de # no llega a ningún servidor) y quedan editables. */
+    function importarValores(cod) {
+      let datos;
+      try { datos = JSON.parse(decodeURIComponent(escape(atob(cod.replace(/-/g, '+').replace(/_/g, '/'))))); } catch (_) { SS.toast('El enlace de valores no es válido', true); return; }
+      const meses = Object.keys(datos).filter(m => /^\d{4}-\d{2}$/.test(m)).sort();
+      const ks = [...new Set(meses.flatMap(m => Object.keys(datos[m]).filter(k => claves[k])))];
+      if (!meses.length || !ks.length) { SS.toast('El enlace no trae valores', true); return; }
+      const { h, cerrar } = SS.hoja(`<h2>Cargar valores de referencia</h2><p class="sub" style="margin-top:-6px">Se guardan desde cada mes y los podés cambiar cuando quieras en esta pantalla.</p>
+        <div class="scrollx"><table class="tabla"><thead><tr><th>Desde</th>${ks.map(k => `<th class="d">${esc(claves[k])}</th>`).join('')}</tr></thead>
+        <tbody>${meses.map(m => `<tr><td>${esc(nombreMes(m))}</td>${ks.map(k => `<td class="d">${datos[m][k] == null ? '' : SS.fmtPesos(datos[m][k], true)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+        <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Cargar valores</button></div>`);
+      h.querySelector('[data-cerrar]').addEventListener('click', () => { history.replaceState(null, '', '#admin-config'); });
+      h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => {
+        let c;
+        for (const m of meses) { const o = {}; ks.forEach(k => { if (datos[m][k] != null) o[k] = Number(datos[m][k]); }); if (Object.keys(o).length) c = await SS.api('adminGuardarValores', m, o); }
+        cerrar(); SS.toast('Valores cargados'); SS.D().config = c; history.replaceState(null, '', '#admin-config'); SS.ir();
+      });
+    }
     const editarPar = p => {
       p = p || { nombre: '', mes, pct: '', remunerativo: true, pasaAlBasico: '', nota: '' };
       const { h, cerrar } = SS.hoja(`<h2>${p.id ? 'Editar' : 'Nueva'} paritaria</h2><label class="campo"><span>Nombre</span><input class="in" name="n" value="${esc(p.nombre)}" placeholder="Ej.: Tramo octubre"></label>

@@ -4,7 +4,7 @@
   const SS = window.SS, { esc, fmtH, nombreMes, hoyISO, masDias, fechaLarga, fechaCorta, pad, diasDelMes } = SS;
 
   // ================= CALENDARIO =================
-  const CL_NOM = { normal: 'Normal', feriado: 'Feriado', franco_trabajado: 'Franco trabajado', subida: 'Subida' };
+  const CL_NOM = { normal: 'Base', pozo: 'Pozo', subida: 'Subida', bajada: 'Bajada', feriado: 'Feriado', franco_trabajado: 'Franco trabajado' };
   const VI_NOM = { v8: 'Vianda 8 h', v10: 'Vianda 10 h', desayuno: 'Desayuno', merienda: 'Merienda', v22: 'Vianda 22 h' };
   SS.pantallas.calendario = async (p) => {
     const mes = SS.estado.mes || SS.mesISO();
@@ -29,7 +29,7 @@
         const f = mes + '-' + pad(d), t = SS.tipoDia(f), c = porFecha[f], fer = SS.feriadoDe(f), vac = SS.vacacionesEn(f);
         const cls = [];
         if (vac) cls.push('t-vac'); else if (c && c.total > 0) cls.push('t-trab'); else if (t && t.tipo === 'franco') cls.push('t-franco'); else if (t && t.tipo === 'trabajo' && f > hoy) cls.push('t-plan');
-        if (f === hoy) cls.push('hoy'); if (f === sel) cls.push('sel'); if (fer) cls.push('fer'); if (reg[f] && reg[f].clase === 'subida') cls.push('sub-mk');
+        if (f === hoy) cls.push('hoy'); if (f === sel) cls.push('sel'); if (fer) cls.push('fer'); if (reg[f] && reg[f].clase === 'subida') cls.push('sub-mk'); if (reg[f] && reg[f].clase === 'bajada') cls.push('baj-mk');
         const et = vac ? 'Vac' : c && c.total ? fmtH(c.total).replace(' h', 'h') : t ? (t.tipo === 'franco' ? 'Franco' : t.turno === 'noche' ? 'Noche' : t.turno === 'base' ? 'Base' : 'Día') : '';
         const desc = fechaLarga(f) + (fer ? ', feriado ' + fer.nombre : '') + (c && c.total ? ', ' + fmtH(c.total) + ' cargadas' : t ? ', ' + (t.tipo === 'franco' ? 'franco' : 'turno ' + t.turno) : '');
         h += `<button class="${cls.join(' ')}" data-f="${f}" aria-label="${esc(desc)}" aria-pressed="${f === sel}">${d}<small>${esc(et)}</small></button>`;
@@ -56,7 +56,7 @@
       return `<div class="dia-cab"><div><b class="h" style="font-size:20px">${esc(fechaLarga(f))}</b><br><span class="sub">${esc(estado)}</span></div>
           ${fer ? `<span class="tag n">Feriado</span>` : ''}</div>
         ${fer ? `<p class="sub" style="margin:6px 0 0">📅 ${esc(fer.nombre)}</p>` : ''}
-        ${r ? `<div class="chips" style="margin:12px 0 4px"><span class="chip">${esc(CL_NOM[r.clase] || r.clase)}</span><span class="chip">Turno ${esc({ dia: 'día', noche: 'noche', base: 'base' }[r.turno] || r.turno)}</span>${r.lugar ? `<span class="chip">${esc(r.lugar)}</span>` : ''}<span class="chip">${esc({ casa: 'Casa', hotel: 'Hotel', trailer: 'Tráiler' }[r.alojamiento] || r.alojamiento)}</span></div>
+        ${r ? `<div class="chips" style="margin:12px 0 4px"><span class="chip">${esc(CL_NOM[r.clase] || r.clase)}</span><span class="chip">Turno ${r.turno === 'noche' ? 'noche' : 'día'}</span>${r.lugar ? `<span class="chip">${esc(r.lugar)}</span>` : ''}<span class="chip">${esc({ casa: 'Casa', hotel: 'Hotel', trailer: 'Tráiler' }[r.alojamiento] || r.alojamiento)}</span></div>
           <div style="margin:10px 0">${lineaTiempo(r.tramos)}</div>
           ${r.tramos.map(x => `<div class="fila"><span>${x.tipo === 'viaje' ? '🚐 Viaje' : '🛠️ Trabajo'}</span><b class="num">${esc(x.desde)} – ${esc(x.hasta)}</b></div>`).join('')}`
           : `<p class="vacio" style="padding:18px 6px">No cargaste horas este día.</p>`}
@@ -68,7 +68,7 @@
       cont.innerHTML = `<div class="grilla par">
         <section class="c g6" aria-label="Calendario"><div class="cal" role="grid">${celdas()}</div>
           <div class="leyenda"><span><i class="pt" style="background:var(--ok)"></i>Trabajado</span><span><i class="pt" style="border:1px dashed var(--ok)"></i>Por trabajar</span><span><i class="pt" style="background:var(--franco)"></i>Franco</span>
-          <span><i class="pt" style="background:var(--vac)"></i>Vacaciones</span><span><i class="pt" style="background:var(--fer);border-radius:5px"></i>Feriado</span><span style="color:var(--acc)">▲ Subida</span></div></section>
+          <span><i class="pt" style="background:var(--vac)"></i>Vacaciones</span><span><i class="pt" style="background:var(--fer);border-radius:5px"></i>Feriado</span><span style="color:var(--acc)">▲ Subida</span><span style="color:var(--c100)">▼ Bajada</span></div></section>
         <section class="c g6" aria-live="polite"><div class="segs pestanas" role="tablist">
             <button class="seg${vista === 'dia' ? ' on' : ''}" data-vista="dia" role="tab" aria-selected="${vista === 'dia'}" ${sel ? '' : 'disabled title="Elegí un día del calendario"'}>Resumen del día</button>
             <button class="seg${vista === 'mes' ? ' on' : ''}" data-vista="mes" role="tab" aria-selected="${vista === 'mes'}">Resumen del mes</button></div>
@@ -144,12 +144,13 @@
     [['e50', 'Extras 50%'], ['e50n', '50% nocturnas'], ['e100', 'Extras 100%'], ['e100n', '100% nocturnas']].forEach(([k, n]) => { if (c[k]) { const m = c[k] * vh * C[k]; ext += m; f(n, c[k], '×' + String(C[k]).replace('.', ','), m); } });
     let des = 0;
     if (c.alojamiento === 'hotel' || c.alojamiento === 'trailer') { const p = c.alojamiento === 'trailer' ? 0.2 : 0.1; des = ext * p + vh * (p === 0.2 ? 1.2 : 0.6); f('Desarraigo ' + (p * 100) + '%', null, '', des); filas[filas.length - 1] = filas[filas.length - 1].replace('<span class="sub">en el básico</span>', ''); }
-    let vi = 0;
-    Object.keys(VI_NOM).forEach(k => { if (c.viandas[k]) { const m = (sueldo.viandas || {})[k] || 0; vi += m; f(VI_NOM[k], null, '', m); } });
+    let vi = 0; const viSinValor = [];
+    Object.keys(VI_NOM).forEach(k => { if (c.viandas[k]) { const m = (sueldo.viandas || {})[k] || 0; vi += m; if (!m) viSinValor.push(VI_NOM[k]); f(VI_NOM[k], null, '', m || null); if (!m) filas[filas.length - 1] = filas[filas.length - 1].replace('<span class="sub">en el básico</span>', '<span class="tag r">sin valor</span>'); } });
     const tot = ext + des + vi;
     return `<div class="dia-total"><span class="k">Este día suma</span><b class="h num">${SS.fmtPesos(tot)}</b><small class="sub">además del básico · valor hora ${SS.fmtPesos(vh, true)}</small></div>
       <div class="scrollx"><table class="tabla"><thead><tr><th>Concepto</th><th class="d">Horas</th><th class="d">Coef.</th><th class="d">Importe</th></tr></thead><tbody>${filas.join('')}
-      <tr class="tot"><td><b>Total del día</b></td><td class="d"><b>${SS.fmtN(c.total)}</b></td><td></td><td class="d"><b>${SS.fmtPesos(tot)}</b></td></tr></tbody></table></div>`;
+      <tr class="tot"><td><b>Total del día</b></td><td class="d"><b>${SS.fmtN(c.total)}</b></td><td></td><td class="d"><b>${SS.fmtPesos(tot)}</b></td></tr></tbody></table></div>
+      ${viSinValor.length ? `<p class="aviso-val">⚠️ Falta el valor de ${esc(viSinValor.join(', '))} para ${esc(nombreMes(sueldo.periodo || ''))}. ${SS.esAdmin() ? '<a href="#admin-config">Cargalo en Sueldos y paritarias</a>.' : 'Pedile al administrador que lo cargue.'}</p>` : ''}`;
   }
   SS.lineaTiempo = lineaTiempo; SS.detalleLiquidacion = detalleLiquidacion;
 
@@ -157,11 +158,19 @@
   const PRESETS = {
     dia: [{ desde: '08:00', hasta: '20:00', tipo: 'trabajo' }],
     noche: [{ desde: '20:00', hasta: '08:00', tipo: 'trabajo' }],
-    base: [{ desde: '08:00', hasta: '12:00', tipo: 'trabajo' }, { desde: '13:00', hasta: '17:00', tipo: 'trabajo' }]
+    base: [{ desde: '08:00', hasta: '12:00', tipo: 'trabajo' }, { desde: '13:00', hasta: '17:00', tipo: 'trabajo' }],
+    pozo: [{ desde: '06:00', hasta: '08:00', tipo: 'viaje' }, { desde: '08:00', hasta: '20:00', tipo: 'trabajo' }, { desde: '20:00', hasta: '22:00', tipo: 'viaje' }]
+  };
+  /** Lo que se carga solo al elegir el tipo de día. */
+  const DEF_TIPO = {
+    normal: { turno: 'dia', lugar: 'Base', alojamiento: 'casa', tramos: 'base' },
+    pozo: { turno: 'dia', alojamiento: 'hotel', tramos: 'pozo' }
   };
   const TIPOS_DIA = [
-    ['normal', 'Normal', 'Liquidación habitual', '🛠️'],
-    ['subida', 'Subida', 'Día que subís al campo', '🚐'],
+    ['normal', 'Base', 'Día en la base, 08–12 y 13–17', '🏢'],
+    ['pozo', 'Pozo', 'Día normal en el pozo', '🛢️'],
+    ['subida', 'Subida', 'Día que subís al campo', '🔼'],
+    ['bajada', 'Bajada', 'Día que bajás del campo', '🔽'],
     ['feriado', 'Feriado', 'Todas las horas al 100%', '📅'],
     ['franco_trabajado', 'Franco trabajado', 'Todas las horas al 100%', '☀️']
   ];
@@ -172,11 +181,14 @@
     const sug = SSMotor.claseSugerida(f, D.diagrama || [], (D.config || {}).feriados || []);
     const perfil = D.perfil || {};
     const lugares = ((D.config || {}).lugares || []).filter(l => l.activo);
+    const turnoSug = sug.turno === 'noche' ? 'noche' : 'dia';
     const st = r ? JSON.parse(JSON.stringify(r)) : {
-      fecha: f, turno: sug.turno || 'dia', clase: sug.clase,
+      fecha: f, turno: turnoSug, clase: sug.clase,
       lugar: perfil.lugar || '', alojamiento: perfil.alojamiento || 'hotel',
-      tramos: JSON.parse(JSON.stringify(PRESETS[sug.turno || 'dia'])), nota: ''
+      tramos: JSON.parse(JSON.stringify(PRESETS[sug.turno === 'base' ? 'base' : turnoSug])), nota: ''
     };
+    if (!r && DEF_TIPO[st.clase] && !(st.clase === 'pozo' && turnoSug === 'noche')) aplicarTipo(st.clase);
+    if (st.turno !== 'noche') st.turno = 'dia';   // "base" ya no es un turno
     st.tramos.forEach(t => { if (t.hasta === '24:00') t.hasta = '00:00'; });
     let activo = -1;
     const v = SS.pintar('cargar', r ? 'Editar día' : 'Cargar día', fechaLarga(f), '<div id="form"></div>');
@@ -185,8 +197,9 @@
     const avisoClase = () => {
       const ef = SSMotor.claseEfectiva(st.fecha, st.clase, D.diagrama || [], (D.config || {}).feriados || []);
       if (st.clase === 'subida') return ef === 'franco_trabajado' ? '<span class="tag n">Subís en tu franco: se paga al 100%</span>' : ef === 'feriado' ? '<span class="tag n">Es feriado: al 100%</span>' : '<span class="tag">Subida en día de trabajo: se liquida normal</span>';
-      if (st.clase === 'normal' && ef === 'feriado') return '<span class="tag n">Es feriado: al 100%</span>';
-      if (st.clase === 'normal' && esFranco()) return '<span class="tag">Según tu diagrama es franco. Si trabajaste, elegí "Franco trabajado".</span>';
+      if (st.clase === 'bajada') return ef === 'franco_trabajado' ? '<span class="tag n">Bajás en tu franco: se paga al 100%</span>' : ef === 'feriado' ? '<span class="tag n">Es feriado: al 100%</span>' : '<span class="tag">Bajada en día de trabajo: se liquida normal</span>';
+      if ((st.clase === 'normal' || st.clase === 'pozo') && ef === 'feriado') return '<span class="tag n">Es feriado: al 100%</span>';
+      if ((st.clase === 'normal' || st.clase === 'pozo') && esFranco()) return '<span class="tag">Según tu diagrama es franco. Si trabajaste, elegí "Franco trabajado".</span>';
       return '';
     };
     function izquierda() {
@@ -199,7 +212,7 @@
         <div class="tipos">${TIPOS_DIA.map(([k, n, d, ic]) => `<button type="button" class="tipo-c${st.clase === k ? ' on' : ''}" data-clase="${k}" aria-pressed="${st.clase === k}"><i>${ic}</i><b>${n}</b><small>${d}</small></button>`).join('')}</div>
         <div style="min-height:24px;margin-top:8px">${avisoClase()}</div>
         <p class="k" style="margin:14px 0 8px">Turno</p>
-        <div class="segs">${[['dia', '☀️ Día'], ['noche', '🌙 Noche'], ['base', '🏢 Base']].map(([k, n]) => `<button type="button" class="seg${st.turno === k ? ' on' : ''}" data-turno="${k}">${n}</button>`).join('')}</div>
+        <div class="segs">${[['dia', '☀️ Día'], ['noche', '🌙 Noche']].map(([k, n]) => `<button type="button" class="seg${st.turno === k ? ' on' : ''}" data-turno="${k}">${n}</button>`).join('')}</div>
         <label class="campo" style="margin-top:14px"><span>Lugar | Pozo | Locación</span><input class="in centro" name="lugar" maxlength="60" list="lugares" value="${esc(st.lugar)}" placeholder="Ej.: Tango 001" autocomplete="off">
           <datalist id="lugares">${lugares.map(l => `<option value="${esc(l.nombre)}">`).join('')}</datalist></label>
         <p class="k" style="margin:4px 0 8px">Dormiste en</p>
@@ -214,7 +227,7 @@
           <span class="dur num">${x ? SS.fmtN((x.b - x.a) / 60) + ' h' : ''}</span>
           <button type="button" class="btn-ic" data-quitar="${i}" aria-label="Quitar horario">${SS.ic.x}</button></div>`; }).join('') || '<p class="vacio" style="padding:14px">Sin horarios. Usá un atajo o agregá uno.</p>'}</div>
         <div class="chips" style="margin-top:10px"><button type="button" class="chip" data-agregar="trabajo">+ Trabajo</button><button type="button" class="chip" data-agregar="viaje">+ Viaje</button>
-          <span style="flex:1"></span><span class="sub" style="align-self:center">Atajos:</span><button type="button" class="chip" data-preset="dia">Día 08–20</button><button type="button" class="chip" data-preset="noche">Noche 20–08</button><button type="button" class="chip" data-preset="base">Base 08–17</button></div>
+          <span style="flex:1"></span><span class="sub" style="align-self:center">Atajos:</span><button type="button" class="chip" data-preset="dia">Día 08–20</button><button type="button" class="chip" data-preset="noche">Noche 20–08</button></div>
         <p class="sub" style="margin-top:8px">Los atajos cambian solo las horas de trabajo: los viajes quedan como están.</p>
         <label class="campo" style="margin-top:10px"><span>Nota (opcional)</span><input class="in" name="nota" maxlength="300" value="${esc(st.nota || '')}"></label>
       </section>`;
@@ -284,12 +297,25 @@
     window.addEventListener('hashchange', cerrarReloj, { once: true });
 
     /** Atajo de turno: cambia solo las horas de trabajo y deja los viajes donde estaban (antes o después). */
+    /** Al elegir Base o Pozo se cargan sus valores de referencia (se pueden cambiar después). */
+    function aplicarTipo(clase) {
+      const d = DEF_TIPO[clase]; if (!d) return;
+      st.turno = d.turno; st.alojamiento = d.alojamiento;
+      if (d.lugar) st.lugar = d.lugar; else if ((st.lugar || '').trim().toLowerCase() === 'base') st.lugar = perfil.lugar && perfil.lugar.toLowerCase() !== 'base' ? perfil.lugar : '';
+      st.tramos = JSON.parse(JSON.stringify(PRESETS[d.tramos]));
+    }
     function aplicarPreset(turno) {
       const nuevos = JSON.parse(JSON.stringify(PRESETS[turno]));
       const idxT = st.tramos.map((t, i) => t.tipo === 'trabajo' ? i : -1).filter(i => i >= 0);
       let antes, despues;
       if (idxT.length) { antes = st.tramos.slice(0, idxT[0]).filter(t => t.tipo === 'viaje'); despues = st.tramos.slice(idxT[idxT.length - 1] + 1).filter(t => t.tipo === 'viaje'); }
       else { const ini = aMin(nuevos[0].desde); antes = st.tramos.filter(t => aMin(t.desde) < ini); despues = st.tramos.filter(t => aMin(t.desde) >= ini); }
+      // los viajes se corren para quedar pegados al nuevo horario de trabajo (mismo largo)
+      const dur = t => { const d = aMin(t.hasta) - aMin(t.desde); return d > 0 ? d : d + 1440; };
+      let fin = aMin(nuevos[0].desde);
+      antes = antes.reverse().map(t => { const d = dur(t), x = { desde: deMin(fin - d), hasta: deMin(fin), tipo: t.tipo }; fin -= d; return x; }).reverse();
+      let ini = aMin(nuevos[nuevos.length - 1].hasta);
+      despues = despues.map(t => { const d = dur(t), x = { desde: deMin(ini), hasta: deMin(ini + d), tipo: t.tipo }; ini += d; return x; });
       st.turno = turno; st.tramos = antes.concat(nuevos, despues);
     }
 
@@ -309,7 +335,7 @@
       if (ds.hora) return abrirReloj(b);
       if (ds.dia) { location.hash = 'cargar?f=' + masDias(st.fecha, +ds.dia); return; }
       if (ds.tramo) { activo = +ds.tramo; repintar(); return; }
-      if (ds.clase) { st.clase = ds.clase; repintar(); }
+      if (ds.clase) { if (st.clase !== ds.clase) { st.clase = ds.clase; aplicarTipo(ds.clase); activo = -1; } repintar(); }
       else if (ds.turno) { st.turno = ds.turno; repintar(); }
       else if (ds.aloj) { st.alojamiento = ds.aloj; repintar(); }
       else if (ds.tipo) { const t = st.tramos[+ds.tipo]; t.tipo = t.tipo === 'viaje' ? 'trabajo' : 'viaje'; repintar(); }

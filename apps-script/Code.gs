@@ -1397,7 +1397,7 @@ function historial_(u, desdeMes, hastaMes) {
 }
 
 // ---------- días ----------
-const TURNOS = ['dia', 'noche', 'base'], CLASES = ['normal', 'feriado', 'franco_trabajado', 'subida'], ALOJ = ['casa', 'hotel', 'trailer'];
+const TURNOS = ['dia', 'noche', 'base'], CLASES = ['normal', 'pozo', 'subida', 'bajada', 'feriado', 'franco_trabajado'], ALOJ = ['casa', 'hotel', 'trailer'];
 function validarTramos_(tramos) {
   if (!Array.isArray(tramos) || !tramos.length || tramos.length > 12) throw new Error('Cargá al menos un horario');
   return tramos.map(t => {

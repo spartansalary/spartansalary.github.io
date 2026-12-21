@@ -49,6 +49,13 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
 
   // ---------- registro de un usuario nuevo ----------
   const u = await nuevo();
+  await paso('importar valores por enlace', async () => {
+    const cod = Buffer.from(JSON.stringify({ '2026-03': { v8: 1111.5, v10: 2222 }, '2026-06': { v8: 3333, desayuno: 444 } })).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    await a.goto(B + '#inicio'); await a.goto(B + '#admin-config?importar=' + cod); await a.waitForSelector('.hoja [data-ok]'); await foto(a, '05b-importar');
+    await a.click('.hoja [data-ok]'); await a.waitForFunction(() => location.hash === '#admin-config' && !document.querySelector('.hoja'));
+    const s = await a.evaluate(() => SSMotor.sueldoDe('2026-07', 'VI', SS.D().config, {}).viandas);
+    if (s.v8 !== 3333 || s.v10 !== 2222 || s.desayuno !== 444) throw new Error('valores importados: ' + JSON.stringify(s));
+  });
   await paso('registro', async () => {
     await u.goto(B); await u.waitForSelector('#aReg'); await u.click('#aReg');
     await u.fill('[name=nombre]', 'Juan Ejemplo'); await u.fill('[name=usuario]', 'juan'); await u.fill('[name=email]', 'juan@gmail.com');
@@ -129,6 +136,14 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await w.click('[data-feriado="2026-12-04"]'); await w.waitForTimeout(300); if (await w.$('.hoja')) { await foto(w, '37b-web-feriado'); await w.click('.hoja [data-cerrar]'); }
     await w.click('[data-vista=mes]'); await w.waitForTimeout(200); await foto(w, '38-web-calendario-mes');
     await w.goto(B + '#cargar?f=2026-12-04'); await w.waitForSelector('[data-guardar]'); await foto(w, '39-web-cargar');
+    await w.click('[data-clase=normal]'); await w.waitForTimeout(150);
+    const b = await w.evaluate(() => ({ l: document.querySelector('[name=lugar]').value, n: document.querySelectorAll('.tramo2').length, on: document.querySelector('.seg2.on').dataset.aloj }));
+    if (b.l !== 'Base' || b.n !== 2 || b.on !== 'casa') throw new Error('Base no cargó sus valores: ' + JSON.stringify(b));
+    await foto(w, '39b-web-base');
+    await w.click('[data-clase=pozo]'); await w.waitForTimeout(150);
+    const pz = await w.$$eval('.tramo2 .hora-btn', x => x.map(y => y.textContent.trim()).join(' '));
+    if (pz !== '06:00 08:00 08:00 20:00 20:00 22:00') throw new Error('Pozo: ' + pz);
+    if (await w.$('[data-turno=base]')) throw new Error('base sigue como turno');
     // viaje + atajo: el viaje no se borra
     await w.click('[data-agregar=viaje]'); await w.waitForTimeout(150);
     const antes = await w.$$eval('.tramo2 .tipo-t.viaje', x => x.length);

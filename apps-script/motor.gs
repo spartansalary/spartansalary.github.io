@@ -33,7 +33,7 @@
   }
 
   // Clasifica las horas de UN día del calendario.
-  // dia = { tramos:[{a,b,tipo}], turno:'dia'|'noche'|'base', clase:'normal'|'feriado'|'franco_trabajado'|'subida', alojamiento:'hotel'|'trailer'|'casa' }
+  // dia = { tramos:[{a,b,tipo}], turno:'dia'|'noche'|'base', clase:'normal'(base)|'pozo'|'subida'|'bajada'|'feriado'|'franco_trabajado', alojamiento:'hotel'|'trailer'|'casa' }
   function clasificarDia(dia) {
     const tr = dia.tramos.slice().sort((x, y) => x.a - y.a);
     const res = { normales: 0, e50: 0, e50n: 0, e100: 0, e100n: 0, viaje: 0, total: 0 };
@@ -128,14 +128,15 @@
     const fer = (feriados || []).some(f => (f.fecha || f) === fecha);
     if (!t) return { clase: fer ? 'feriado' : 'normal', turno: 'dia', franco: false, feriado: fer };
     if (t.tipo === 'franco') return { clase: 'franco_trabajado', turno: 'dia', franco: true, feriado: fer };
-    return { clase: t.primero ? 'subida' : (fer ? 'feriado' : 'normal'), turno: t.turno, franco: false, feriado: fer, primero: t.primero, ultimo: t.ultimo };
+    return { clase: t.primero ? 'subida' : fer ? 'feriado' : t.ultimo ? 'bajada' : t.turno === 'base' ? 'normal' : 'pozo', turno: t.turno, franco: false, feriado: fer, primero: t.primero, ultimo: t.ultimo };
   }
 
   // Clase con la que se liquida un día cargado: una subida en día de franco va al 100% (franco trabajado);
   // una subida en día de trabajo es un día normal (o feriado, si lo es).
   function claseEfectiva(fecha, clase, historial, feriados) {
     const fer = (feriados || []).some(f => (f.fecha || f) === fecha);
-    if (clase !== 'subida') return clase === 'normal' && fer ? 'feriado' : clase;
+    if (clase === 'pozo') clase = 'normal';               // pozo y base se liquidan igual: día normal
+    if (clase !== 'subida' && clase !== 'bajada') return clase === 'normal' && fer ? 'feriado' : clase;
     const t = tipoDelDia(fecha, historial || []);
     if (t && t.tipo === 'franco') return 'franco_trabajado';
     return fer ? 'feriado' : 'normal';
@@ -187,7 +188,7 @@
     const dias = Object.keys(porDia).filter(f => f.slice(0, 7) === periodo).sort().map(f => {
       const d = porDia[f];
       let clase = d.clase || 'normal';
-      if (d.origen !== f && clase === 'subida') clase = 'normal';   // la parte de después de las 24 ya no es día de subida
+      if (d.origen !== f && (clase === 'subida' || clase === 'bajada' || clase === 'pozo')) clase = 'normal';   // la parte de después de las 24 ya no es día de subida
       clase = claseEfectiva(f, clase, historial, feriados);
       const c = clasificarDia({ tramos: d.tramos, turno: d.turno, clase, alojamiento: d.alojamiento });
       c.fecha = f; c.clase = clase; c.turno = d.turno;
