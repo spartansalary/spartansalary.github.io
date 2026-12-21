@@ -277,7 +277,7 @@
     const conContador = vista === 'inicio';
     const nav = [['inicio', 'Inicio', 'inicio'], ['calendario', 'Calendario', 'cal'], ['cargar', '', 'mas'], ['estadisticas', 'Estadísticas', 'est'], ['recibo', 'Recibo', 'recibo']];
     return `<aside class="lado" aria-label="Menú">
-      <div class="lado-logo"><img src="img/casco.webp" alt="" style="width:34px;height:auto;filter:drop-shadow(0 0 8px var(--acc-glow))"><b>Spartan <span style="color:var(--acc)">Salary</span></b></div>
+      <div class="lado-logo"><img src="img/casco.webp" alt="" style="width:38px;height:auto;filter:drop-shadow(0 0 8px var(--acc-glow))"><div><b>Spartan Salary</b><small>Horas y sueldo</small></div></div>
       <nav>${menuItems(vista)}</nav>
       <button class="salir" data-salir>${SS.ic.salir}<span>Cerrar sesión</span></button>
       <div class="lado-yo">${SS.avatar(u.imagen, 38)}<span style="flex:1;min-width:0"><b>${esc(u.nombre || u.usuario)}</b><small>${esc(CAT_LBL(u.categoria))}</small></span><a href="#ajustes" class="btn-ic" aria-label="Ajustes">${SS.ic.ajustes}</a></div>
@@ -287,9 +287,10 @@
         <button class="btn-ic solo-cel" data-cajon aria-label="Abrir menú">${SS.ic.menu}</button>
         ${conContador ? `<div class="solo-cel" style="flex:1;display:flex;min-width:0">${SS.contadorHTML()}</div>` : `<div class="cab-t solo-cel"><b>${esc(titulo)}</b>${subtitulo ? `<small>${esc(subtitulo)}</small>` : ''}</div>`}
         <div class="cab-t solo-web"><b>${esc(titulo)}</b>${subtitulo ? `<small>${esc(subtitulo)}</small>` : ''}</div>
-        <div class="solo-web" style="display:flex;align-items:center;gap:14px">${SS.contadorHTML()}</div>
-        <button class="btn-ic solo-web" data-cambiar-tema aria-label="Cambiar tema">${document.documentElement.dataset.tema === 'dia' ? SS.ic.luna : SS.ic.sol}</button>
+        <div class="solo-web cab-centro">${SS.contadorHTML()}</div>
+        <span class="solo-web tema-seg" role="group" aria-label="Tema">${[['dia', 'Tema día', SS.ic.sol], ['noche', 'Tema noche', SS.ic.luna]].map(([k, n, ic]) => `<button type="button" data-poner-tema="${k}" aria-label="${n}" aria-pressed="${(document.documentElement.dataset.tema === 'dia' ? 'dia' : 'noche') === k}" class="${(document.documentElement.dataset.tema === 'dia' ? 'dia' : 'noche') === k ? 'on' : ''}">${ic}</button>`).join('')}</span>
         ${campana}
+        ${vista !== 'cargar' ? '<a href="#cargar" class="btn chico solo-web cab-cargar">+ Cargar día</a>' : ''}
       </header>
       <main class="contenido" id="vista">${html}</main>
       <nav class="nav" aria-label="Secciones">${nav.map(([k, n, ic]) => k === 'cargar'
@@ -310,6 +311,7 @@
     if (t.closest('[data-cajon]')) { $('[data-cajon-panel]').classList.add('on'); $('[data-velo]').classList.add('on'); return; }
     if (t.closest('[data-velo]') || (t.closest('.cajon a'))) { const c = $('[data-cajon-panel]'); if (c) { c.classList.remove('on'); $('[data-velo]').classList.remove('on'); } }
     if (t.closest('[data-salir]')) { SS.salir(); return; }
+    const pt = t.closest('[data-poner-tema]'); if (pt) { SS.guardarPref({ tema: pt.dataset.ponerTema }); SS.ir(); return; }
     if (t.closest('[data-cambiar-tema]')) { SS.guardarPref({ tema: document.documentElement.dataset.tema === 'dia' ? 'noche' : 'dia' }); SS.ir(); return; }
     const ir = t.closest('[data-ir]'); if (ir && ir.dataset.ir === 'contador') { SS.pantallas.contador(); }
   });

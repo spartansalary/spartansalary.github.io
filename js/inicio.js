@@ -18,7 +18,10 @@
     SS.conectarMesbar(v, () => SS.estado.mes || SS.mesISO(), m => { SS.estado.mes = m; SS.ir(); });
     try { await SS.diasDeMeses([mes, SS.masMeses(mes, -1)]); } catch (e) { SS.toast(e.message, true); }
     if (!document.getElementById('ini')) return;
-    document.getElementById('ini').innerHTML = cuerpo(mes);
+    const ini = document.getElementById('ini');
+    ini.innerHTML = cuerpo(mes);
+    ini.addEventListener('click', e => { const a = e.target.closest('[data-dsel]'); if (a) { SS.estado.diaSel = a.dataset.dsel; SS.estado.mes = mes; } });
+    graficoAnio(mes);
   };
 
   function cuerpo(mes) {
@@ -47,62 +50,121 @@
       return `<span class="${cls}" title="${esc(fechaLarga(f))}">${'DLMMJVS'[d.getDay()]}<br>${d.getDate()}</span>`;
     }).join('');
 
-    const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
-    const totH = H.normales + ext50 + ext100;
-    return `<div class="grilla">
-    <section class="c g8" aria-labelledby="tEst">
-      <div class="tit"><h3 id="tEst">Sueldo estimado · horas de ${esc(nombreMes(mes).toLowerCase())}</h3><span class="tag">${esc(SS.CAT_LBL(u.categoria))}</span></div>
-      ${(() => { const fc = fechaCobroDe(mes); return fc ? `<p class="cobro-de">💵 Se cobra el <b>${esc(SS.fechaLarga(fc).toLowerCase())}</b>${fc.slice(0, 4) !== mes.slice(0, 4) ? ' de ' + fc.slice(0, 4) : ''} <span class="sub">· mes vencido</span></p>` : ''; })()}
-      ${S.sinEscala ? `<p class="sub" style="margin:0 0 10px">⚠️ Todavía no hay básico cargado para tu categoría en este mes. ${SS.esAdmin() ? '<a href="#admin-config">Cargalo acá</a>.' : 'El administrador lo tiene que cargar.'}</p>` : ''}
-      <div class="montos-ini"><div><small class="k">Bruto</small><div class="big num">${fmtPesos(L.bruto)}</div></div>
-        <div class="neto"><small class="k">Neto estimado</small><div class="big num">${fmtPesos(L.neto)}</div><small class="sub">− ${fmtPesos(L.descuentos.total)} de descuentos</small></div></div>
-      <p class="sub" style="margin:4px 0 12px">${L.diasTrabajados ? 'Bruto estimado con ' + L.diasTrabajados + (L.diasTrabajados === 1 ? ' día cargado' : ' días cargados') : 'Sin días cargados: solo básico y fijos'} · valor hora ${fmtPesos(L.valorHora, true)}</p>
-      <div class="barra-h" aria-hidden="true"><i style="width:${pct(H.normales, totH)}%;background:var(--norm)"></i><i style="width:${pct(ext50, totH)}%;background:var(--ok)"></i><i style="width:${pct(ext100, totH)}%;background:var(--c100)"></i></div>
-      <div class="mini" style="margin-top:12px">
-        <div><b class="num">${SS.fmtN(H.normales)}</b><small><span class="pt" style="background:var(--norm)"></span> Normales</small></div>
-        <div><b class="num">${SS.fmtN(ext50)}</b><small><span class="pt" style="background:var(--ok)"></span> Extras 50%</small></div>
-        <div><b class="num">${SS.fmtN(ext100)}</b><small><span class="pt" style="background:var(--c100)"></span> Extras 100%</small></div>
-        <div><b class="num">${SS.fmtN(L.nocturnas)}</b><small>Nocturnas</small></div>
+    const dm = f => Number(f.slice(8)) + ' ' + MES_C[Number(f.slice(5, 7)) - 1].toLowerCase();
+    const dmd = f => SS.DIAS[new Date(f + 'T12:00:00').getDay()].slice(0, 3) + ' ' + dm(f);
+    const pct = (a, b) => b ? Math.min(100, Math.round(a / b * 100)) : 0;
+    const fc = fechaCobroDe(mes), mesL = nombreMes(mes).toLowerCase();
+    const maxH = Math.max(1, H.normales, ext50, ext100, H.e50n + H.e100n, H.viaje);
+    const vh = L.valorHora, C = SSMotor.COEF;
+    const barra = (n, h, extra, color) => `<div class="hb"><div class="hb-t"><span>${n}</span><span><b>${fmtH(h)}</b> <span class="sub">· ${extra}</span></span></div><div class="hb-p"><i style="width:${pct(h, maxH)}%;background:${color}"></i></div></div>`;
+
+    // anillo del bloque actual (día X de Y)
+    const anillo = t && !vac ? (() => { const r = 18, cir = 2 * Math.PI * r, fr = t.diaDelBloque / t.largo; const col = t.tipo === 'franco' ? 'var(--franco)' : t.turno === 'noche' ? 'var(--norm)' : 'var(--acc)';
+      return `<svg class="anillo" width="64" height="64" viewBox="0 0 44 44" role="img" aria-label="Día ${t.diaDelBloque} de ${t.largo}"><circle cx="22" cy="22" r="${r}" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="22" cy="22" r="${r}" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(cir * fr).toFixed(1)} ${cir.toFixed(1)}" transform="rotate(-90 22 22)"/><text x="22" y="26" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">${t.diaDelBloque}/${t.largo}</text></svg>`; })() : '';
+
+    // mini calendario del mes
+    const porFecha = {}; dias.forEach(c => porFecha[c.fecha] = c);
+    const regs = {}; (D.dias || []).forEach(r => regs[r.fecha] = r);
+    const [yy, mm] = mes.split('-').map(Number), n = new Date(yy, mm, 0).getDate(), off = (new Date(yy, mm - 1, 1).getDay() + 6) % 7;
+    let celdas = '<span></span>'.repeat(off);
+    for (let d = 1; d <= n; d++) {
+      const f = mes + '-' + String(d).padStart(2, '0'), x = SS.tipoDia(f), c = porFecha[f], r = regs[f], fe = SS.feriadoDe(f);
+      let cls = 'mc', et = '';
+      if (SS.vacacionesEn(f)) { cls += ' mc-vac'; et = 'Vac'; }
+      else if (r && (r.clase === 'feriado' || fe)) { cls += ' mc-fer'; et = 'Feriado'; }
+      else if (r && r.clase === 'franco_trabajado') { cls += ' mc-ft'; et = 'F. trab.'; }
+      else if (r && r.clase === 'subida') { cls += ' mc-sub'; et = 'Subida'; }
+      else if (r && r.clase === 'bajada') { cls += ' mc-baj'; et = 'Bajada'; }
+      else if (c && c.total) { cls += r && r.turno === 'noche' ? ' mc-noche' : ' mc-dia'; et = fmtH(c.total).replace(' h', ' h'); }
+      else if (fe) { cls += ' mc-fer'; et = 'Feriado'; }
+      else if (x && x.tipo === 'franco') { cls += ' mc-franco'; et = 'Franco'; }
+      else if (x) { cls += (x.turno === 'noche' ? ' mc-noche' : ' mc-dia') + ' mc-plan'; et = x.turno === 'noche' ? 'Noche' : 'Día'; }
+      if (f === hoy) cls += ' mc-hoy';
+      celdas += `<a href="#calendario" data-dsel="${f}" class="${cls}" title="${esc(fechaLarga(f))}"><b>${d}</b><small>${esc(et)}</small></a>`;
+    }
+
+    // últimos días cargados
+    const ult = (D.dias || []).filter(r => r.fecha <= hoy).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 5);
+    const CL = { normal: 'Base', pozo: 'Pozo', subida: 'Subida', bajada: 'Bajada', feriado: 'Feriado', franco_trabajado: 'Franco trabajado' };
+    const ALO = { casa: 'casa', hotel: 'hotel', trailer: 'tráiler' };
+    const filasUlt = ult.map(r => {
+      const c = porFecha[r.fecha] || {}; const vi = c.viandas ? Object.values(c.viandas).reduce((a, b) => a + b, 0) : 0;
+      const col = r.clase === 'feriado' ? 'var(--fer)' : r.clase === 'franco_trabajado' ? 'var(--c100)' : r.clase === 'subida' || r.clase === 'bajada' ? 'var(--vac)' : 'var(--acc)';
+      return `<a class="ult" href="#calendario" data-dsel="${r.fecha}"><b>${esc(dmd(r.fecha))}</b><span class="sub2">${esc([CL[r.clase] || r.clase, 'turno ' + (r.turno === 'noche' ? 'noche' : 'día'), r.lugar, ALO[r.alojamiento]].filter(Boolean).join(' · '))}</span>
+        <span>${c.normales ? fmtH(c.normales) + ' normales' : '—'}</span><span>${(c.e50 || 0) + (c.e50n || 0) ? fmtH((c.e50 || 0) + (c.e50n || 0)) + ' al 50%' : '—'}</span><span>${(c.e100 || 0) + (c.e100n || 0) ? fmtH((c.e100 || 0) + (c.e100n || 0)) + ' al 100%' : '—'}</span>
+        <span>${vi ? vi + (vi === 1 ? ' vianda' : ' viandas') : '—'}</span><span class="ult-e" style="color:${col}">${esc(CL[r.clase] || 'Cargado')}</span></a>`;
+    }).join('');
+
+    return `<div class="grilla ini">
+    <section class="c g4 hero" aria-labelledby="tEst">
+      <div class="tit"><span class="k" id="tEst">Sueldo · horas de ${esc(mesL)}</span>${fc ? `<span class="chip chico">Cobro ${esc(dm(fc))}</span>` : ''}</div>
+      ${S.sinEscala ? `<p class="sub" style="margin:6px 0">⚠️ Falta el básico de tu categoría. ${SS.esAdmin() ? '<a href="#admin-config">Cargalo acá</a>.' : 'El administrador lo tiene que cargar.'}</p>` : ''}
+      <div class="hero-m"><div><small class="k">Bruto</small><div class="big num">${fmtPesos(L.bruto)}</div></div><div class="neto"><small class="k">Neto estimado</small><div class="big num">${fmtPesos(L.neto)}</div></div></div>
+      <p class="sub" style="margin:6px 0 0">Remunerativo ${fmtPesos(L.remunerativo)} · No rem. ${fmtPesos(L.noRemunerativo)} · Descuentos ${fmtPesos(L.descuentos.total)}</p>
+      <div class="hero-g">
+        <a href="#francos"><small>Francos a favor</small><b class="h" style="color:var(--c100)">${pend}</b></a>
+        <a href="#deuda"><small>Te deben</small><b class="h" style="color:${totDeuda > 0 ? 'var(--fer)' : 'var(--tx)'}">${totDeuda > 0 ? fmtPesos(totDeuda) : '$ 0'}</b></a>
+        <a href="#recibo?m=${mes}"><small>Recibo ${esc(SS.MESES[Number(SS.masMeses(mes, 1).slice(5)) - 1].toLowerCase())}</small><b class="h" style="color:${rec ? (rec.resumen.bruto - L.bruto < -1 ? 'var(--bad)' : 'var(--acc)') : 'var(--tx3)'}">${rec ? (rec.resumen.bruto - L.bruto < -1 ? 'Revisar' : 'OK') : 'Subir'}</b></a>
       </div>
-      <details style="margin-top:12px"><summary class="k" style="cursor:pointer">Ver detalle</summary>
+    </section>
+    <section class="c g4" aria-labelledby="tHor">
+      <div class="tit"><span class="k" id="tHor">Horas del mes</span><a href="#calendario" class="sub">Ver días</a></div>
+      <div class="hbs">
+        ${barra('Normales', H.normales, 'en el básico', 'var(--norm)')}
+        ${barra('Al 50%', ext50, fmtPesos((H.e50 * C.e50 + H.e50n * C.e50n) * vh), 'var(--ok)')}
+        ${barra('Al 100%', ext100, fmtPesos((H.e100 * C.e100 + H.e100n * C.e100n) * vh), 'var(--c100)')}
+        ${barra('Nocturnas', H.e50n + H.e100n, 'incluidas arriba', 'var(--vac)')}
+        ${barra('Viaje', H.viaje, 'cuenta como extra', 'var(--franco)')}
+      </div>
+      <p class="sub" style="margin:10px 0 0">${L.diasTrabajados} ${L.diasTrabajados === 1 ? 'día cargado' : 'días cargados'} · valor hora ${fmtPesos(vh, true)}</p>
+    </section>
+    <section class="c g4 estado ${t && t.tipo === 'franco' ? 'es-franco' : ''}" aria-labelledby="tHoy">
+      <div class="estado-cab">${anillo}<div><span class="k">${t ? (t.tipo === 'franco' ? 'De franco' : 'Trabajando') : 'Hoy'}</span><b class="h" id="tHoy">${esc(hoyTxt)}</b><div class="sub">${hoySub}</div></div></div>
+      <div class="tira" aria-label="Próximos 14 días" style="margin-top:14px">${tira}</div>
+      ${deuda.length ? `<div class="aviso-deuda"><b>Te deben ${fmtPesos(totDeuda)}</b><br><span>${fmtH(horasDeuda)} en ${deuda.length} ${deuda.length === 1 ? 'concepto' : 'conceptos'}.</span> <a href="#deuda">Ver deuda</a></div>` : ''}
+      ${t && t.tipo === 'trabajo' && !vac ? `<a class="btn ancho" style="margin-top:14px" href="#cargar?f=${hoy}">${cargadoHoy ? 'Editar el día de hoy' : 'Cargar el día de hoy'}</a>` : `<a class="btn sec ancho" style="margin-top:14px" href="#cargar?f=${hoy}">Cargar un día</a>`}
+    </section>
+    <section class="c g5" aria-labelledby="tCal">
+      <div class="tit"><span class="k" id="tCal">${esc(nombreMes(mes))}</span><a href="#calendario" class="sub">Abrir calendario</a></div>
+      <div class="leyenda" style="margin:0 0 10px"><span><i class="pt" style="background:var(--acc)"></i>Día</span><span><i class="pt" style="background:var(--norm)"></i>Noche</span><span><i class="pt" style="background:var(--franco)"></i>Franco</span><span><i class="pt" style="background:var(--fer)"></i>Feriado</span><span><i class="pt" style="background:var(--c100)"></i>Franco trab.</span><span><i class="pt" style="background:var(--vac)"></i>Subida/Bajada</span></div>
+      <div class="mcal"><span class="dn">L</span><span class="dn">M</span><span class="dn">M</span><span class="dn">J</span><span class="dn">V</span><span class="dn">S</span><span class="dn">D</span>${celdas}</div>
+    </section>
+    <section class="c g7" aria-labelledby="tAnio">
+      <div class="tit"><span class="k" id="tAnio">Horas por mes · últimos 12 meses</span><a href="#estadisticas" class="sub">Estadísticas</a></div>
+      <div id="graf-anio"><div class="esqueleto" style="height:210px;margin:0"></div></div>
+    </section>
+    <section class="c g12" aria-labelledby="tDet">
+      <details class="detalle-liq"><summary><span class="k" id="tDet">Detalle de la liquidación</span><span class="sub">Bruto ${fmtPesos(L.bruto)} · Descuentos ${fmtPesos(L.descuentos.total)} · <b style="color:var(--acc)">Neto ${fmtPesos(L.neto)}</b></span></summary>
+      <div class="det2"><div><p class="k">Haberes</p>
         ${fila('Básico', L.montos.basico)}${L.montos.antiguedad ? fila('Antigüedad', L.montos.antiguedad) : ''}${fila('Paz social', L.montos.pazSocial)}${fila('Adicional torre/campo', L.montos.adicionalCampo)}
         ${fila('Extras 50% (' + fmtH(H.e50) + ')', L.montos.e50)}${fila('Extras 50% nocturnas (' + fmtH(H.e50n) + ')', L.montos.e50n)}
         ${fila('Extras 100% (' + fmtH(H.e100) + ')', L.montos.e100)}${fila('Extras 100% nocturnas (' + fmtH(H.e100n) + ')', L.montos.e100n)}
         ${fila('Desarraigo (' + (L.desarraigo.dias10 + L.desarraigo.dias20) + ' días)', L.montos.desarraigo)}${L.montos.bonos ? fila('Bonos', L.montos.bonos) : ''}${fila('Presentismo', L.montos.presentismo)}
         ${fila('<b>Remunerativo</b>', L.remunerativo)}
         ${fila('Viandas (' + Object.values(L.viandas).reduce((a, b) => a + b, 0) + ')', L.noRemunerativo - (S.noRemFijos || 0))}${S.noRemFijos ? fila('No remunerativos fijos', S.noRemFijos) : ''}
-        ${fila('<b>Bruto</b>', L.bruto)}
-        <p class="k" style="margin:16px 0 4px">Descuentos</p>
+        ${fila('<b>Bruto</b>', L.bruto)}</div>
+      <div><p class="k">Descuentos</p>
         ${L.descuentos.items.map(x => fila(esc(x.nombre) + ' <span class="sub">' + SS.fmtN(x.pct) + '% de ' + fmtPesos(x.base) + '</span>', -x.monto)).join('')}
         ${fila('<b>Total descuentos</b>', -L.descuentos.total)}
-        ${fila('<b>Neto estimado</b>', L.neto)}
-        <p class="sub">Es una estimación con tus días cargados.${L.descuentos.conTope ? ' Jubilación, PAMI y obra social se calculan sobre el tope.' : ''} No incluye el impuesto a las ganancias, que cambia mucho de un mes a otro.</p>
+        <div class="fila neto-f"><span><b>Neto estimado</b></span><b class="num">${fmtPesos(L.neto)}</b></div>
+        <p class="sub">Estimación con tus días cargados.${L.descuentos.conTope ? ' Jubilación, PAMI y obra social van sobre el tope.' : ''} No incluye el impuesto a las ganancias.</p></div></div>
       </details>
     </section>
-    <section class="c g4" aria-labelledby="tHoy">
-      <div class="tit"><h3 id="tHoy">${esc(hoyTxt)}</h3></div>
-      <p class="sub" style="margin:0 0 12px">${hoySub}</p>
-      <div class="tira" aria-label="Próximos 14 días">${tira}</div>
-      <div class="leyenda"><span><i class="pt" style="background:var(--ok)"></i>Día</span><span><i class="pt" style="background:var(--norm)"></i>Noche</span><span><i class="pt" style="background:var(--franco)"></i>Franco</span></div>
-      ${t && t.tipo === 'trabajo' && !vac ? `<a class="btn ancho" style="margin-top:14px" href="#cargar?f=${hoy}">${cargadoHoy ? 'Editar el día de hoy' : 'Cargar el día de hoy'}</a>` : `<a class="btn sec ancho" style="margin-top:14px" href="#cargar?f=${hoy}">Cargar un día</a>`}
-    </section>
-    <section class="c g4">
-      <div class="tit"><h3>Horas adeudadas</h3><a href="#deuda" class="sub">Ver todo</a></div>
-      <div class="big num ${totDeuda > 0 ? 'neg' : ''}" style="font-size:26px">${fmtPesos(totDeuda)}</div>
-      <p class="sub" style="margin:4px 0 0">${deuda.length ? fmtH(horasDeuda) + ' en ' + deuda.length + (deuda.length === 1 ? ' concepto pendiente' : ' conceptos pendientes') : 'No te deben nada. 💪'}</p>
-    </section>
-    <section class="c g4">
-      <div class="tit"><h3>Recibo de ${esc(SS.MESES[Number(SS.masMeses(mes, 1).slice(5)) - 1])}</h3><a href="#recibo?m=${mes}" class="sub">${rec ? 'Ver' : 'Subir'}</a></div>
-      ${rec ? `<div class="fila"><span>Bruto del recibo</span><b class="num">${fmtPesos(rec.resumen.bruto)}</b></div><div class="fila"><span>Estimado por la app</span><b class="num">${fmtPesos(L.bruto)}</b></div>
-        <div class="fila"><span>Diferencia</span><b class="num ${rec.resumen.bruto - L.bruto < -1 ? 'neg' : 'pos'}">${fmtPesos(rec.resumen.bruto - L.bruto)}</b></div>`
-        : `<p class="sub" style="margin:0">Cuando cobres, subí el PDF y la app lo compara con tus horas.</p>`}
-    </section>
-    <section class="c g4">
-      <div class="tit"><h3>Francos</h3><a href="#francos" class="sub">Ver</a></div>
-      <p style="margin:0;font-size:14px">${pend ? `Tenés <b>${pend}</b> ${pend === 1 ? 'franco compensatorio pendiente' : 'francos compensatorios pendientes'}.` : 'No tenés francos compensatorios pendientes.'}</p>
-      <a class="btn sec chico" style="margin-top:12px" href="#francos?nuevo=1">Registrar franco trabajado</a>
+    <section class="c g12" aria-labelledby="tUlt">
+      <div class="tit"><span class="k" id="tUlt">Últimos días cargados</span><a href="#calendario" class="sub">Ver todos</a></div>
+      ${filasUlt || '<p class="vacio">Todavía no cargaste días.</p>'}
     </section>
     </div>`;
+  }
+  async function graficoAnio(mes) {
+    const el = document.getElementById('graf-anio'); if (!el) return;
+    try {
+      const M = await SS.resumenMeses(SS.masMeses(mes, -11), 12);
+      if (!document.getElementById('graf-anio')) return;
+      const tot = M.reduce((s, m) => s + m.normales + m.e50 + m.e100, 0), mejor = M.slice().sort((a, b) => (b.normales + b.e50 + b.e100) - (a.normales + a.e50 + a.e100))[0];
+      el.innerHTML = SS.barras(M, [{ k: 'normales', n: 'Normales', c: 'var(--norm)' }, { k: 'e50', n: 'Al 50%', c: 'var(--ok)' }, { k: 'e100', n: 'Al 100%', c: 'var(--c100)' }], { ancho: 760, alto: 210, titulo: 'Horas por mes', fmt: v => SS.fmtN(v, 0) + ' h' })
+        + `<p class="sub" style="margin:6px 0 0">${SS.fmtN(tot, 0)} h en 12 meses${mejor && tot ? ' · tu mes más fuerte fue ' + esc(mejor.etiqueta.toLowerCase()) + ' con ' + SS.fmtN(mejor.normales + mejor.e50 + mejor.e100, 0) + ' h' : ''}.</p>`;
+    } catch (e) { el.innerHTML = '<p class="sub">No se pudo cargar el gráfico.</p>'; }
   }
   const fila = (n, v) => `<div class="fila"><span>${n}</span><b class="num">${fmtPesos(v)}</b></div>`;
 
