@@ -71,7 +71,9 @@
   SS.pantallas.recibo = async (p) => {
     const mes = /^\d{4}-\d{2}$/.test(p.m || '') ? p.m : (SS.estado.mesRecibo || SS.masMeses(SS.mesISO(), -1));
     SS.estado.mesRecibo = mes;
-    const v = SS.pintar('recibo', 'Recibo', 'Período ' + nombreMes(mes), SS.mesbarHTML(mes) + '<div id="rc"><div class="esqueleto" style="height:260px"></div></div>');
+    // mes = mes trabajado. Se cobra a mes vencido: el recibo del mes siguiente trae estas horas.
+    const mesRec = SS.masMeses(mes, 1);
+    const v = SS.pintar('recibo', 'Recibo de ' + nombreMes(mesRec), 'Horas de ' + nombreMes(mes).toLowerCase(), SS.mesbarHTML(mes) + '<div id="rc"><div class="esqueleto" style="height:260px"></div></div>');
     SS.conectarMesbar(v, () => SS.estado.mesRecibo, m => { location.hash = 'recibo?m=' + m; });
     let guardado = null;
     try { await SS.diasDeMeses([mes, SS.masMeses(mes, -1)]); const r = await SS.api('recibos', mes); guardado = r[0] || null; } catch (e) { SS.toast(e.message, true); }
@@ -84,8 +86,8 @@
           <p class="sub" style="margin:0 0 12px">El PDF se lee en tu celular y <b>no se sube a ningún lado</b>: solo se guardan los números para comparar.</p>
           <label class="btn ancho" style="cursor:pointer">${SS.ic.subir}<span>${datos ? 'Cambiar PDF' : 'Elegir PDF del recibo'}</span><input type="file" accept="application/pdf" class="sr" data-pdf></label>
           <button class="btn sec ancho" style="margin-top:10px" data-manual>Cargar los números a mano</button>
-          ${datos ? `<button class="btn peligro ancho" style="margin-top:10px" data-borrar>Borrar recibo de ${esc(SS.MESES[Number(mes.slice(5)) - 1])}</button>` : ''}
-          <p class="sub" style="margin-top:12px">Período = mes trabajado (se cobra a mes vencido).</p></section>
+          ${datos ? `<button class="btn peligro ancho" style="margin-top:10px" data-borrar>Borrar recibo de ${esc(SS.MESES[Number(mesRec.slice(5)) - 1])}</button>` : ''}
+          <p class="sub" style="margin-top:12px">El recibo de <b>${esc(nombreMes(mesRec).toLowerCase())}</b> trae las horas de <b>${esc(nombreMes(mes).toLowerCase())}</b> (se cobra a mes vencido). Arriba elegís el mes trabajado.</p></section>
         <section class="c g7">${datos ? comparacion(datos, calc) : `<div class="tit"><h3>Lo que calcula la app</h3></div>${resumenApp(calc)}`}</section></div>`;
     };
     pintar();
@@ -98,8 +100,8 @@
         const lineas = await lineasPDF(f);
         if (!lineas.length) throw new Error('El PDF no tiene texto (puede ser una foto escaneada). Cargá los números a mano.');
         const r = interpretar(lineas);
-        if (r.periodo && r.periodo !== mes) {
-          if (await SS.confirmar('Otro período', 'El recibo parece ser de ' + nombreMes(r.periodo) + '. ¿Lo cargo en ese mes?', 'Sí, cambiar')) { SS.estado.reciboPendiente = r; location.hash = 'recibo?m=' + r.periodo; return; }
+        if (r.periodo && r.periodo !== mesRec) {
+          if (await SS.confirmar('Otro período', 'El recibo parece ser de ' + nombreMes(r.periodo) + ', que trae las horas de ' + nombreMes(SS.masMeses(r.periodo, -1)).toLowerCase() + '. ¿Lo cargo ahí?', 'Sí, cambiar')) { SS.estado.reciboPendiente = r; location.hash = 'recibo?m=' + SS.masMeses(r.periodo, -1); return; }
         }
         revisar(r);
       } catch (x) { SS.toast(x.message, true); }
@@ -122,7 +124,7 @@
     // revisar y corregir lo leído antes de guardar
     function revisar(r) {
       const campo = (k, n, valor, tipo) => `<label class="campo" style="margin-bottom:8px"><span>${esc(n)}</span><input class="in num" inputmode="decimal" data-${tipo}="${k}" value="${valor == null ? '' : String(valor).replace('.', ',')}"></label>`;
-      const { h, cerrar } = SS.hoja(`<h2>Revisá el recibo de ${esc(nombreMes(mes))}</h2>
+      const { h, cerrar } = SS.hoja(`<h2>Revisá el recibo de ${esc(nombreMes(mesRec))}</h2><p class="sub" style="margin-top:-6px">Se compara con las horas de ${esc(nombreMes(mes).toLowerCase())}.</p>
         <p class="sub" style="margin-top:-6px">${r.conceptos ? 'Esto es lo que se leyó del PDF. Corregí lo que haga falta.' : 'Escribí lo que dice tu recibo.'}</p>
         <p class="k" style="margin:12px 0 8px">Horas</p><div class="segs" style="flex-wrap:wrap">${['e50', 'e50n', 'e100', 'e100n'].map(k => `<div style="flex:1 1 45%">${campo(k, { e50: 'Extras 50%', e50n: '50% nocturnas', e100: 'Extras 100%', e100n: '100% nocturnas' }[k], r.horas[k], 'h')}</div>`).join('')}</div>
         <p class="k" style="margin:12px 0 8px">Montos ($)</p>
