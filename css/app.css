@@ -1211,3 +1211,10 @@ select.lg-in { appearance: auto; }
   .rc-barra .btn { flex: 1; justify-content: center; }
 }
 @media (max-width: 560px) { .rc-barra .btn { white-space: nowrap; padding-left: 10px; padding-right: 10px; } }
+/* ===== Celular: Horas adeudadas ===== */
+@media (max-width: 560px) {
+  .filtro-d { width: 100%; padding: 4px; gap: 4px; border-radius: 14px; background: var(--s1); border: 1px solid var(--line3); }
+  .filtro-d .seg { flex: 1; padding: 0 4px; font-size: 13px; min-width: 0; border: 0; background: transparent; }
+  .filtro-d .seg.on { background: var(--acc); }
+  .deuda-hero .kv { font-size: 34px; }
+}
