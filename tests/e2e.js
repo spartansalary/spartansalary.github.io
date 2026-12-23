@@ -203,6 +203,9 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await w.goto(B + '#cargar?f=2026-12-01'); await w.waitForSelector('[data-clase=subida]'); await w.click('[data-clase=pozo]'); await w.click('[data-clase=subida]'); await w.click('[data-turno=dia]'); await w.waitForTimeout(150);
     const tsub = await w.$eval('.tramo2 .hora-btn', b => b.textContent.trim()); if (tsub !== '04:00') throw new Error('la subida no usa el horario del diagrama: ' + tsub);
     await w.goto(B + '#estadisticas'); await w.waitForTimeout(900); await foto(w, '32-web-estadisticas');
+    await w.goto(B + '#comparativas'); await w.waitForSelector('.cmp-kpis'); await w.waitForTimeout(300); await foto(w, '33-web-comparativas-anio');
+    await w.click('[data-modo="mes"]'); await w.waitForSelector('[data-cambiar]'); await w.waitForSelector('.cmp-kpis'); await w.waitForTimeout(300); await foto(w, '33b-web-comparativas-mes');
+    await w.click('[data-modo="anio"]'); await w.waitForSelector('.cmp-kpis');
   });
   await paso('admin web', async () => {
     const x = await nuevo({ width: 1440, height: 1000 });

@@ -98,29 +98,106 @@
 
 
   // ================= COMPARATIVAS =================
+  /** Gráfico de líneas (una escala). series: [{ n, c, v:[12 valores o null], punteada }]. */
+  function lineas(etqs, series, opt) {
+    const W = opt.ancho || 700, H = opt.alto || 240, iz = 44, ab = 26, ar = 12, de = 10;
+    const vals = series.flatMap(x => x.v.filter(y => y != null)), max = Math.max(1, ...vals);
+    const min0 = Math.min(...vals.length ? vals : [0]), lo = vals.length < 3 ? 0 : Math.max(0, min0 - (max - min0) * 0.25);
+    const rango = max - lo || 1, y = v => H - ab - (v - lo) / rango * (H - ab - ar), paso = (W - iz - de) / (etqs.length - 1);
+    const x = i => iz + i * paso;
+    let s = `<svg class="graf" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opt.titulo || 'Gráfico')}">`;
+    for (let k = 0; k <= 3; k++) { const v = lo + rango * k / 3, yy = y(v); s += `<line class="${k ? 'grid' : 'eje'}" x1="${iz}" x2="${W - de}" y1="${yy}" y2="${yy}"/><text x="${iz - 6}" y="${yy + 4}" text-anchor="end">${opt.fmt(v)}</text>`; }
+    series.slice().reverse().forEach(se => {
+      let d = '', abierto = false;
+      se.v.forEach((v, i) => { if (v == null) { abierto = false; return; } d += (abierto ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(v).toFixed(1) + ' '; abierto = true; });
+      s += `<path d="${d}" fill="none" stroke="${se.c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"${se.punteada ? ' stroke-dasharray="5 5"' : ''}/>`;
+      se.v.forEach((v, i) => { if (v != null) s += `<circle cx="${x(i)}" cy="${y(v)}" r="${se.punteada ? 2.5 : 3.5}" fill="${se.c}"/>`; });
+    });
+    etqs.forEach((e, i) => {
+      const tip = `<b>${esc(opt.nombres[i])}</b>` + series.map(se => `<div><span class="pt" style="background:${se.c}"></span> ${esc(se.n)}: ${se.v[i] == null ? '—' : opt.fmtTip(se.v[i])}</div>`).join('') + (opt.extraTip ? opt.extraTip(i) : '');
+      s += `<rect x="${x(i) - paso / 2}" y="${ar}" width="${paso}" height="${H - ab - ar}" fill="transparent" data-tip="${esc(tip)}"/><text x="${x(i)}" y="${H - 8}" text-anchor="middle">${esc(e)}</text>`;
+    });
+    return s + '</svg>';
+  }
+
   SS.pantallas.comparativas = async () => {
-    const mes = SS.estado.mes || SS.mesISO();
-    const v = SS.pintar('comparativas', 'Comparativas', nombreMes(mes), SS.mesbarHTML(mes) + '<div id="cp"><div class="esqueleto" style="height:260px"></div></div>');
-    SS.conectarMesbar(v, () => SS.estado.mes || SS.mesISO(), m => { SS.estado.mes = m; SS.ir(); });
-    let M, A;
-    try { M = await meses(masMeses(mes, -11), 12); A = await meses(masMeses(mes, -12), 1); } catch (e) { SS.toast(e.message, true); return; }
+    const hoy = SS.hoyISO(), mesHoy = SS.mesISO(), modo = SS.estado.cmpModo || 'anio';
+    const anio = SS.estado.anioCmp || mesHoy.slice(0, 4), prev = String(Number(anio) - 1);
+    const mA = SS.estado.cmpA || mesHoy, mB = SS.estado.cmpB || masMeses(mA, -1);
+    const sel = modo === 'anio'
+      ? `<div class="mesbar es-anio"><button class="fl" data-ca="-1" aria-label="Año anterior">${SS.ic.izq}</button><span class="mes">${anio} vs ${prev}</span><button class="fl" data-ca="1" aria-label="Año siguiente">${SS.ic.der}</button></div>`
+      : `<button class="chip" data-cambiar>${esc(nombreMes(mA))} vs ${esc(nombreMes(mB))} · Cambiar meses</button>`;
+    const v = SS.pintar('comparativas', 'Comparativas', 'Mes contra mes y año contra año', `<div class="rc-barra"><div class="segs cmp-modo" role="tablist"><button class="seg${modo === 'mes' ? ' on' : ''}" data-modo="mes" role="tab" aria-selected="${modo === 'mes'}">Mes vs mes</button><button class="seg${modo === 'anio' ? ' on' : ''}" data-modo="anio" role="tab" aria-selected="${modo === 'anio'}">Año vs año</button></div>${sel}</div><div id="cp"><div class="esqueleto" style="height:260px"></div></div>`);
+    v.querySelectorAll('[data-modo]').forEach(b => b.onclick = () => { SS.estado.cmpModo = b.dataset.modo; SS.ir(); });
+    v.querySelectorAll('[data-ca]').forEach(b => b.onclick = () => { SS.estado.anioCmp = String(Number(anio) + Number(b.dataset.ca)); SS.ir(); });
+    const cb = v.querySelector('[data-cambiar]');
+    if (cb) cb.onclick = () => {
+      const { h, cerrar } = SS.hoja(`<h2>Cambiar meses</h2><label class="campo"><span>Mes</span><input class="in" type="month" name="a" value="${mA}"></label><label class="campo"><span>Contra</span><input class="in" type="month" name="b" value="${mB}"></label><div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Comparar</button></div>`);
+      h.querySelector('[data-ok]').onclick = () => { const a = h.querySelector('[name=a]').value, b = h.querySelector('[name=b]').value; if (a && b) { SS.estado.cmpA = a; SS.estado.cmpB = b; } cerrar(); SS.ir(); };
+    };
+    let Y, P, X, Z;
+    try {
+      if (modo === 'anio') [Y, P] = await Promise.all([meses(anio + '-01', 12), meses(prev + '-01', 12)]);
+      else { [Y, X, Z] = await Promise.all([meses(masMeses(mA, -11), 12), meses(mA, 1), meses(mB, 1)]); X = X[0]; Z = Z[0]; }
+    } catch (e) { SS.toast(e.message, true); return; }
     const cont = document.getElementById('cp'); if (!cont) return;
-    const act = M[11], ant = M[10], hace = A[0];
-    const filaC = (n, a, b, fmt) => { const d = a - b, p = b ? Math.round(d / b * 100) : null; return `<tr><td>${n}</td><td class="d">${fmt(a)}</td><td class="d">${fmt(b)}</td><td class="d ${d < 0 ? 'neg' : d > 0 ? 'pos' : ''}">${d > 0 ? '+' : ''}${fmt(d)}${p != null && isFinite(p) ? ` <small>(${p > 0 ? '+' : ''}${p}%)</small>` : ''}</td></tr>`; };
-    const tabla = (x, y, nx, ny) => `<div class="scrollx"><table class="tabla"><thead><tr><th></th><th class="d">${esc(nx)}</th><th class="d">${esc(ny)}</th><th class="d">Diferencia</th></tr></thead><tbody>
-      ${filaC('Bruto estimado', x.bruto, y.bruto, fmtPesos)}${filaC('Horas normales', x.normales, y.normales, n => SS.fmtN(n))}${filaC('Extras 50%', x.e50, y.e50, n => SS.fmtN(n))}${filaC('Extras 100%', x.e100, y.e100, n => SS.fmtN(n))}${filaC('Nocturnas', x.noct, y.noct, n => SS.fmtN(n))}${filaC('Días trabajados', x.dias, y.dias, n => SS.fmtN(n, 0))}${filaC('Valor hora', x.valorHora, y.valorHora, n => fmtPesos(n, true))}</tbody></table></div>`;
-    const conRec = M.filter(m => m.recibo != null);
-    const anchoG = Math.min(820, Math.max(340, (cont.clientWidth || 360) - 30));
+    const D = SS.D(), hist = D.diagrama || [];
+    const francosEn = m => { let n = 0; const fin = m + '-' + SS.pad(SS.diasDelMes(m)); for (let f = m + '-01'; f <= fin && f <= hoy; f = SS.masDias(f, 1)) { const t = SSMotor.tipoDelDia(f, hist); if (t && t.tipo === 'franco' && !SS.vacacionesEn(f)) n++; } return n; };
+    const frTrab = m => (D.francos || []).filter(f => f.fecha.slice(0, 7) === m).length;
+    const agregar = L => L.forEach(m => { m.francos = francosEn(m.mes); m.frT = frTrab(m.mes); m.extras = m.e50 + m.e100; });
+    agregar(Y); if (P) agregar(P); if (X) agregar([X, Z]);
+    const tot = (L, k, hastaMes) => L.filter(m => !hastaMes || m.mes.slice(5) <= hastaMes).reduce((t, m) => t + (m[k] || 0), 0);
+    const pct = (a, b) => b ? Math.round((a / b - 1) * 100) : null;
+    const delta = (a, b, txt, menosEsMejor) => { const p = pct(a, b); if (p == null || !isFinite(p)) return '<small class="cmp-d">Sin datos para comparar</small>'; const bueno = menosEsMejor ? p <= 0 : p >= 0; return `<small class="cmp-d ${bueno ? 'pos' : 'neg'}">${p >= 0 ? '▲' : '▼'} ${Math.abs(p)}% ${txt}</small>`; };
+    const millones = n => '$ ' + SS.fmtN(n / 1e6, 1) + ' M';
+    let graf, kpis, tablaTit, A, B, nA, nB;
+    if (modo === 'anio') {
+      const hastaMes = anio === mesHoy.slice(0, 4) ? mesHoy.slice(5) : '12';
+      const vY = Y.map(m => m.mes <= mesHoy && m.bruto ? m.bruto : null), vP = P.map(m => m.bruto || null);
+      graf = `<div class="tit"><span class="k">Bruto por mes · millones</span><span class="ley-w"><span><i class="cmp-l"></i>${anio}</span><span><i class="cmp-l p"></i>${prev}</span></span></div>
+        ${vals(vY, vP) ? lineas(MES_C.map(m => m.charAt(0).toUpperCase()), [{ n: anio, c: 'var(--acc)', v: vY }, { n: prev, c: 'var(--tx3)', v: vP, punteada: true }], { ancho: 760, alto: 250, titulo: 'Bruto por mes', nombres: MESES.map(x => x.charAt(0).toUpperCase() + x.slice(1)), fmt: n => SS.fmtN(n / 1e6, n < 1e7 ? 1 : 0), fmtTip: millones, extraTip: i => vY[i] && vP[i] ? `<div style="margin-top:4px">${pct(vY[i], vP[i]) >= 0 ? '+' : ''}${pct(vY[i], vP[i])}%</div>` : '' }) : '<p class="vacio">Todavía no hay meses con días cargados para comparar.</p>'}`;
+      const bY = tot(Y, 'bruto', hastaMes), bP = tot(P, 'bruto', hastaMes), ult = Y.filter(m => m.mes <= mesHoy).pop() || Y[11];
+      const vh12 = P.find(m => m.mes.slice(5) === ult.mes.slice(5));
+      const eY = tot(Y, 'extras', hastaMes), eP = tot(P, 'extras', hastaMes), fY = tot(Y, 'francos', hastaMes), fP = tot(P, 'francos', hastaMes);
+      kpis = [
+        ['Bruto del año', millones(bY), delta(bY, bP, 'vs ' + prev)],
+        ['Valor hora', fmtPesos(ult.valorHora), delta(ult.valorHora, vh12 && vh12.valorHora, 'en 12 meses')],
+        ['Horas extra', SS.fmtN(eY, 0) + ' h', delta(eY, eP, eP ? '· ' + (eY - eP >= 0 ? SS.fmtN(eY - eP, 0) + ' h más' : SS.fmtN(eP - eY, 0) + ' h menos') : '')],
+        ['Días de franco', String(fY), delta(fY, fP, fP ? '· ' + Math.abs(fY - fP) + (fY >= fP ? ' más' : ' menos') : '')]
+      ];
+      const suma = L => { const o = {}; ['dias', 'normales', 'e50', 'e100', 'viaje', 'viandas', 'frT', 'francos', 'bruto'].forEach(k => o[k] = tot(L, k, hastaMes)); o.valorHora = (L.filter(m => m.mes.slice(5) <= hastaMes).pop() || {}).valorHora || 0; return o; };
+      A = suma(Y); B = suma(P); nA = anio; nB = prev;
+      tablaTit = `${anio} vs ${prev}${hastaMes !== '12' ? ' · enero a ' + MESES[Number(hastaMes) - 1].toLowerCase() : ''}`;
+    } else {
+      graf = `<div class="tit"><span class="k">Bruto por mes · últimos 12 meses</span><span class="sub">Pasá el mouse por una barra</span></div>
+        ${SS.barras(Y.map(m => Object.assign({}, m, { b: m.bruto })), [{ k: 'b', n: 'Bruto estimado', c: 'var(--acc)' }], { ancho: 760, alto: 250, titulo: 'Bruto por mes', fmt: n => n >= 1e6 ? SS.fmtN(n / 1e6, 1) + ' M' : SS.fmtN(n, 0) })}`;
+      kpis = [
+        ['Bruto ' + X.corto, millones(X.bruto), delta(X.bruto, Z.bruto, 'vs ' + Z.corto)],
+        ['Valor hora', fmtPesos(X.valorHora), delta(X.valorHora, Z.valorHora, 'vs ' + Z.corto)],
+        ['Horas extra', SS.fmtN(X.extras, 0) + ' h', delta(X.extras, Z.extras, 'vs ' + Z.corto)],
+        ['Días de franco', String(X.francos), delta(X.francos, Z.francos, 'vs ' + Z.corto)]
+      ];
+      A = X; B = Z; nA = X.corto + ' ' + X.mes.slice(2, 4); nB = Z.corto + ' ' + Z.mes.slice(2, 4);
+      tablaTit = `${nombreMes(mA)} vs ${nombreMes(mB)}`;
+    }
+    const fila = (n, k, fmt, dif) => { const a = A[k] || 0, b = B[k] || 0, d = a - b; return `<tr><td>${n}</td><td class="d">${fmt(b)}</td><td class="d"><b>${fmt(a)}</b></td><td class="d ${d < 0 ? 'neg' : d > 0 ? 'pos' : ''}">${dif ? dif(a, b) : (d > 0 ? '+' : '') + fmt(d)}</td></tr>`; };
+    const pctTxt = (a, b) => { const p = pct(a, b); return p == null ? '—' : (p > 0 ? '+' : '') + p + '%'; };
+    const conRec = Y.filter(m => m.recibo != null);
     cont.innerHTML = `<div class="grilla">
-      <section class="c g6"><div class="tit"><h3>Contra el mes anterior</h3></div>${tabla(act, ant, act.corto, ant.corto)}</section>
-      <section class="c g6"><div class="tit"><h3>Contra el mismo mes del año pasado</h3></div>${tabla(act, hace, act.corto + ' ' + act.mes.slice(2, 4), hace.corto + ' ' + hace.mes.slice(2, 4))}</section>
-      <section class="c g12"><div class="tit"><h3>Recibo vs. app (últimos 12 meses)</h3></div>
-        ${conRec.length ? `<div class="scrollx"><table class="tabla"><thead><tr><th>Mes</th><th class="d">App</th><th class="d">Recibo</th><th class="d">Diferencia</th></tr></thead><tbody>
+      <section class="c g8 col cmp-g">${graf}</section>
+      <div class="g4 cmp-kpis">${kpis.map(([t, n, d]) => `<section class="c col"><span class="sub">${t}</span><b class="num">${n}</b>${d}</section>`).join('')}</div>
+      <section class="c g6 col"><div class="tit"><span class="k">${esc(tablaTit)}</span></div>
+        <div class="scrollx"><table class="tabla cmp-tb"><thead><tr><th>Concepto</th><th class="d">${esc(nB)}</th><th class="d">${esc(nA)}</th><th class="d">Dif.</th></tr></thead><tbody>
+          ${fila('Días de turno', 'dias', n => SS.fmtN(n, 0))}${fila('Horas normales', 'normales', n => SS.fmtN(n, 0))}${fila('Horas al 50%', 'e50', n => SS.fmtN(n, 0))}${fila('Horas al 100%', 'e100', n => SS.fmtN(n, 0))}
+          ${fila('Horas de viaje', 'viaje', n => SS.fmtN(n, 0))}${fila('Viandas', 'viandas', n => SS.fmtN(n, 0))}${fila('Francos trabajados', 'frT', n => SS.fmtN(n, 0))}
+          ${fila('Valor hora', 'valorHora', n => fmtPesos(n), pctTxt)}${fila('Bruto estimado', 'bruto', millones, pctTxt)}</tbody></table></div></section>
+      <section class="c g6 col"><div class="tit"><span class="k">Recibo vs app</span><span class="sub">Últimos meses con recibo</span></div>
+        ${conRec.length ? `<div class="scrollx"><table class="tabla cmp-tb"><thead><tr><th>Mes</th><th class="d">App</th><th class="d">Recibo</th><th class="d">Dif.</th></tr></thead><tbody>
           ${conRec.map(m => { const d = m.recibo - m.bruto; return `<tr><td>${esc(m.etiqueta)}</td><td class="d">${fmtPesos(m.bruto)}</td><td class="d">${fmtPesos(m.recibo)}</td><td class="d ${d < -1 ? 'neg' : 'pos'}">${fmtPesos(d)}</td></tr>`; }).join('')}</tbody></table></div>`
-        : '<p class="vacio">Todavía no subiste recibos. Cuando los subas, acá ves mes a mes si te pagaron lo que corresponde.</p>'}</section>
-      <section class="c g12"><div class="tit"><h3>Horas extra, últimos 12 meses</h3></div>${SS.barras(M, SERIES_H.slice(1), { ancho: anchoG, titulo: 'Horas extra por mes', fmt: v => SS.fmtN(v, 0) })}
-        <div class="leyenda">${SERIES_H.slice(1).map(s => `<span><i class="pt" style="background:${s.c}"></i>${s.n}</span>`).join('')}</div></section></div>`;
+        : '<p class="vacio">Cuando subas tus recibos, acá ves mes a mes si te pagaron lo que calcula la app.</p>'}</section></div>`;
   };
+  function vals(a, b) { return a.some(x => x != null) || b.some(x => x != null); }
+
 
   // ================= AUMENTOS Y PARITARIAS =================
   SS.pantallas.aumentos = () => {
