@@ -168,20 +168,85 @@
         <span class="sub num">${uso[u.usuario] ? min(uso[u.usuario]) + ' min · ' + uso[u.usuario].length + ' sesiones' : '—'}</span></div>`).join('')}</section></div>`;
   };
 
-  // ================= COMPARAR COMPAÑEROS (solo administrador) =================
+  const COL_U = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23'];   // orden fijo (paleta validada)
+  const volverUsu = '<a class="us-b" href="#admin-usuarios">' + SS.ic.izq + ' Usuarios</a>';
+  // ================= COMPARAR USUARIOS (como Finance: uso de la app; y además horas y sueldos) =================
+  const fDur = m => { m = Math.round(m); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : ''); };
+  const fEje = n => SS.fmtN(n, n > 0 && n < 10 && n % 1 ? 1 : 0);
+  const franja = h => h < 0 ? '—' : SS.pad(h) + '–' + SS.pad((h + 1) % 24) + ' h';
+  function analizarUso(segs, dias, ahora) {
+    const hoy0 = new Date(ahora); hoy0.setHours(0, 0, 0, 0);
+    const desde = hoy0.getTime() - (dias - 1) * 864e5, anual = dias > 90;
+    const nB = anual ? 12 : dias, serie = new Array(nB).fill(0), porHora = new Array(24).fill(0), activos = new Set();
+    let total = 0, ses = 0, mayor = 0;
+    const idx = t => { if (!anual) return Math.floor((t - desde) / 864e5); const d = new Date(t), h = new Date(ahora); return 11 - ((h.getFullYear() - d.getFullYear()) * 12 + h.getMonth() - d.getMonth()); };
+    segs.forEach(s => {
+      const a = Math.max(s[0], desde), b = s[1] + 60000; if (b <= a) return;
+      const min = (b - a) / 60000; total += min; ses++; mayor = Math.max(mayor, min);
+      for (let t = a; t < b; t += 60000) { const d = new Date(t); porHora[d.getHours()]++; const i = idx(t); if (i >= 0 && i < nB) serie[i]++; activos.add(d.toDateString()); }
+    });
+    const pico = porHora.some(x => x) ? porHora.indexOf(Math.max(...porHora)) : -1;
+    return { total, ses, mayor, serie, porHora, activos: activos.size, prom: total / dias, pico };
+  }
   SS.pantallas['admin-comparar'] = async () => {
-    const mes = SS.estado.mesCmp || SS.masMeses(SS.mesISO(), -1);
-    const v = SS.pintar('admin-comparar', 'Comparar compañeros', nombreMes(mes), SS.mesbarHTML(mes) + '<div id="cc"><div class="esqueleto"></div></div>');
-    SS.conectarMesbar(v, () => mes, m => { SS.estado.mesCmp = m; SS.ir(); });
-    let R; try { R = await SS.api('adminComparar', mes, mes); } catch (e) { SS.toast(e.message, true); return; }
+    const modo = SS.estado.cmpUModo || 'uso', dias = SS.estado.cmpUDias || 30, mes = SS.estado.mesCmp || SS.masMeses(SS.mesISO(), -1);
+    const v = SS.pintar('admin-comparar', 'Comparar usuarios', modo === 'uso' ? 'Tiempo de uso y horarios entre los usuarios que elijas' : 'Horas y sueldo de cada uno · ' + nombreMes(mes),
+      `<div class="ub-top">${volverUsu}<div class="segs ub-seg"><button data-m="uso" class="${modo === 'uso' ? 'on' : ''}">Uso de la app</button><button data-m="sueldo" class="${modo === 'sueldo' ? 'on' : ''}">Horas y sueldos</button></div><span class="esp"></span>
+        ${modo === 'uso' ? `<div class="chips">${[7, 30, 90, 365].map(d => `<button class="chip${d === dias ? ' on' : ''}" data-d="${d}">${d === 365 ? '1 año' : d + ' días'}</button>`).join('')}</div>` : SS.mesbarHTML(mes)}</div><div id="cc"><div class="esqueleto"></div></div>`);
+    if (modo === 'sueldo') SS.conectarMesbar(v, () => mes, m => { SS.estado.mesCmp = m; SS.ir(); });
+    v.addEventListener('click', e => {
+      const b = e.target.closest('[data-m],[data-d]'); if (!b || !v.querySelector('.ub-top').contains(b)) return;
+      if (b.dataset.m) SS.estado.cmpUModo = b.dataset.m; else SS.estado.cmpUDias = Number(b.dataset.d); SS.ir();
+    });
+    let Lu, uso, R;
+    try { [Lu, uso, R] = await Promise.all([SS.api('adminListar'), modo === 'uso' ? SS.api('adminUso', [], dias) : null, modo === 'sueldo' ? SS.api('adminComparar', mes, mes) : null]); } catch (e) { SS.toast(e.message, true); return; }
     const cont = document.getElementById('cc'); if (!cont) return;
-    const filas = R.filas.sort((a, b) => b.horas - a.horas);
-    const prom = k => filas.length ? filas.reduce((s, f) => s + f[k], 0) / filas.length : 0;
-    cont.innerHTML = `<section class="c"><p class="sub" style="margin-top:0">Se ve el resumen que cada uno guarda al comparar su recibo. Solo lo ve el administrador.</p>
-      ${filas.length ? `<div class="scrollx"><table class="tabla"><thead><tr><th>Usuario</th><th>Cat.</th><th class="d">Horas</th><th class="d">50%</th><th class="d">100%</th><th class="d">Noct.</th><th class="d">Bruto app</th><th class="d">Bruto recibo</th><th class="d">Dif.</th></tr></thead><tbody>
-        ${filas.map(f => { const u = R.usuarios[f.usuario] || {}; return `<tr><td>${esc(u.nombre || f.usuario)}</td><td>${esc(f.categoria)}</td><td class="d">${SS.fmtN(f.horas, 0)}</td><td class="d">${SS.fmtN(f.e50, 0)}</td><td class="d">${SS.fmtN(f.e100, 0)}</td><td class="d">${SS.fmtN(f.nocturnas, 0)}</td><td class="d">${fmtPesos(f.brutoApp)}</td><td class="d">${fmtPesos(f.brutoRecibo)}</td><td class="d ${f.diferencia < -1 ? 'neg' : 'pos'}">${fmtPesos(f.diferencia)}</td></tr>`; }).join('')}
-        <tr><td><b>Promedio</b></td><td></td><td class="d"><b>${SS.fmtN(prom('horas'), 0)}</b></td><td class="d">${SS.fmtN(prom('e50'), 0)}</td><td class="d">${SS.fmtN(prom('e100'), 0)}</td><td class="d">${SS.fmtN(prom('nocturnas'), 0)}</td><td class="d">${fmtPesos(prom('brutoApp'))}</td><td class="d">${fmtPesos(prom('brutoRecibo'))}</td><td></td></tr></tbody></table></div>`
-        : '<p class="vacio">Nadie guardó recibo de este mes todavía.</p>'}</section>`;
+    const lista = Lu.usuarios.filter(u => u.estado !== 'pendiente');
+    const col = n => COL_U[Math.max(0, lista.findIndex(u => u.usuario === n)) % COL_U.length];
+    if (!SS.estado.cmpSel) SS.estado.cmpSel = lista.slice(0, 3).map(u => u.usuario);
+    const pintar = () => {
+      const selN = SS.estado.cmpSel.filter(n => lista.some(u => u.usuario === n));
+      const chips = lista.map(u => { const on = selN.indexOf(u.usuario) >= 0, c = col(u.usuario); return `<button class="cu-chip${on ? ' on' : ''}" data-cu="${esc(u.usuario)}" style="--c:${c}"><i>${on ? SS.ic.check : ''}</i>${SS.avatar(u.imagen, 22)}${esc(u.usuario)}<small>${esc(u.categoria || '')}</small></button>`; }).join('');
+      const ley = selN.map(n => `<span class="cu-ley"><i style="background:${col(n)}"></i>${esc(n)}</span>`).join('');
+      const elegir = `<section class="c g12"><div class="tit"><h3>Elegí los usuarios a comparar</h3><small class="sub">hasta 6</small></div><div class="cu-chips">${chips}</div></section>`;
+      const metrica = (t, filas) => { const mx = Math.max(1, ...filas.map(f => f.n || 0)); return `<section class="c g4"><div class="tit"><h3>${t}</h3></div>${filas.map(f => `<div class="cu-m"><div><span style="color:${col(f.u)}">${esc(f.u)}</span><b class="num">${f.txt}</b></div>${f.n != null ? `<div class="ub-bar"><i style="width:${Math.max(2, Math.round((f.n || 0) / mx * 100))}%;background:${col(f.u)}"></i></div>` : ''}</div>`).join('')}</section>`; };
+      if (!selN.length) { cont.innerHTML = `<div class="grilla">${elegir}</div>`; return; }
+      if (modo === 'uso') {
+        const ahora = Date.now(), D = selN.map(n => ({ u: n, R: analizarUso(uso[n] || [], dias, ahora) })), anual = dias > 90;
+        const etq = [], nom = [];
+        if (anual) for (let i = 11; i >= 0; i--) { const m = SS.masMeses(SS.mesISO(), -i); etq.push(MES_C[Number(m.slice(5)) - 1].charAt(0).toUpperCase()); nom.push(nombreMes(m)); }
+        else for (let i = dias - 1; i >= 0; i--) { const d = new Date(ahora - i * 864e5); etq.push(dias <= 7 || d.getDate() % (dias <= 30 ? 5 : 15) === 1 || i === 0 ? String(d.getDate()) : ''); nom.push(SS.fechaCorta ? SS.fechaCorta(d.getFullYear() + '-' + SS.pad(d.getMonth() + 1) + '-' + SS.pad(d.getDate())) : d.toDateString()); }
+        const g1 = SS.lineas(etq, D.map(d => ({ n: d.u, c: col(d.u), v: d.R.serie })), { ancho: 760, alto: 260, titulo: 'Minutos de uso', nombres: nom, fmt: fEje, fmtTip: fDur });
+        const g2 = SS.lineas([...Array(24).keys()].map(h => h % 3 ? '' : SS.pad(h)), D.map(d => ({ n: d.u, c: col(d.u), v: d.R.porHora })), { ancho: 540, alto: 260, titulo: 'Horarios de uso', nombres: [...Array(24).keys()].map(franja), fmt: fEje, fmtTip: fDur });
+        cont.innerHTML = `<div class="grilla">${elegir}
+          <section class="c g7"><div class="tit"><h3>${anual ? 'Minutos por mes' : 'Minutos por día'}</h3></div><div class="cu-leys">${ley}</div>${g1}</section>
+          <section class="c g5"><div class="tit"><h3>Horarios de uso</h3><small class="sub">a qué hora entra cada uno</small></div><div class="cu-leys">${ley}</div>${g2}</section>
+          ${metrica('Tiempo total', D.map(d => ({ u: d.u, n: d.R.total, txt: fDur(d.R.total) })))}
+          ${metrica('Promedio por día', D.map(d => ({ u: d.u, n: d.R.prom, txt: fDur(d.R.prom) })))}
+          ${metrica('Días activos', D.map(d => ({ u: d.u, n: d.R.activos, txt: d.R.activos + ' de ' + dias })))}
+          ${metrica('Sesiones', D.map(d => ({ u: d.u, n: d.R.ses, txt: String(d.R.ses) })))}
+          ${metrica('Sesión más larga', D.map(d => ({ u: d.u, n: d.R.mayor, txt: fDur(d.R.mayor) })))}
+          ${metrica('Franja más activa', D.map(d => ({ u: d.u, txt: franja(d.R.pico) })))}</div>`;
+      } else {
+        const F = {}; (R.filas || []).forEach(f => { F[f.usuario] = f; });
+        const D = selN.map(n => ({ u: n, f: F[n] }));
+        const m = (t, k, fmt) => metrica(t, D.map(d => ({ u: d.u, n: d.f ? d.f[k] : null, txt: d.f ? fmt(d.f[k]) : 'Sin recibo' })));
+        const todas = (R.filas || []).slice().sort((a, b) => b.horas - a.horas);
+        cont.innerHTML = `<div class="grilla">${elegir}
+          ${m('Horas trabajadas', 'horas', x => SS.fmtN(x, 0) + ' h')}${m('Extras al 50%', 'e50', x => SS.fmtN(x, 0) + ' h')}${m('Extras al 100%', 'e100', x => SS.fmtN(x, 0) + ' h')}
+          ${m('Horas nocturnas', 'nocturnas', x => SS.fmtN(x, 0) + ' h')}${m('Bruto del recibo', 'brutoRecibo', fmtPesos)}${metrica('Diferencia recibo vs app', D.map(d => ({ u: d.u, txt: d.f ? `<span class="${d.f.diferencia < -1 ? 'neg' : 'pos'}">${fmtPesos(d.f.diferencia)}</span>` : 'Sin recibo' })))}
+          <section class="c g12"><div class="tit"><h3>Todos los que guardaron su recibo</h3><small class="sub">Solo lo ve el administrador</small></div>
+          ${todas.length ? `<div class="scrollx"><table class="tabla"><thead><tr><th>Usuario</th><th>Cat.</th><th class="d">Horas</th><th class="d">50%</th><th class="d">100%</th><th class="d">Noct.</th><th class="d">Bruto app</th><th class="d">Bruto recibo</th><th class="d">Dif.</th></tr></thead><tbody>
+            ${todas.map(f => `<tr><td>${esc(f.usuario)}</td><td>${esc(f.categoria)}</td><td class="d">${SS.fmtN(f.horas, 0)}</td><td class="d">${SS.fmtN(f.e50, 0)}</td><td class="d">${SS.fmtN(f.e100, 0)}</td><td class="d">${SS.fmtN(f.nocturnas, 0)}</td><td class="d">${fmtPesos(f.brutoApp)}</td><td class="d">${fmtPesos(f.brutoRecibo)}</td><td class="d ${f.diferencia < -1 ? 'neg' : 'pos'}">${fmtPesos(f.diferencia)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vacio">Nadie guardó recibo de este mes todavía.</p>'}</section></div>`;
+      }
+    };
+    pintar();
+    cont.addEventListener('click', e => {
+      const b = e.target.closest('[data-cu]'); if (!b) return;
+      const s = SS.estado.cmpSel, n = b.dataset.cu, i = s.indexOf(n);
+      if (i >= 0) { if (s.length > 1) s.splice(i, 1); } else if (s.length < 6) s.push(n); else SS.toast('Podés comparar hasta 6 usuarios', true);
+      pintar();
+    });
   };
 
   // ================= ENVIAR NOTIFICACIÓN =================

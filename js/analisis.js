@@ -99,6 +99,7 @@
 
   // ================= COMPARATIVAS =================
   /** Gráfico de líneas (una escala). series: [{ n, c, v:[12 valores o null], punteada }]. */
+  SS.lineas = lineas;
   function lineas(etqs, series, opt) {
     const W = opt.ancho || 700, H = opt.alto || 240, iz = 44, ab = 26, ar = 12, de = 10;
     const vals = series.flatMap(x => x.v.filter(y => y != null)), max = Math.max(1, ...vals);

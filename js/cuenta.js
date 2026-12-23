@@ -95,23 +95,28 @@
         Object.assign(SS.sesion, { categoria: cat, ingreso }); SS.guardarSesion(SS.sesion, !!localStorage.getItem('ss_ses'));
         SS.toast('Datos guardados'); SS.ir();
       });
-      if ('clave' in b.dataset) {
-        const { h, cerrar } = SS.hoja(`<h2>Cambiar contraseña</h2><label class="campo"><span>Contraseña actual</span><input class="in" type="password" name="a" autocomplete="current-password"></label>
-          <label class="campo"><span>Nueva (mínimo 8)</span><input class="in" type="password" name="n" autocomplete="new-password"></label><label class="campo"><span>Repetila</span><input class="in" type="password" name="r" autocomplete="new-password"></label>
-          <p class="sub">Se cierran las sesiones en tus otros dispositivos.</p><div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Cambiar</button></div>`);
-        h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => {
-          const g = n => h.querySelector(`[name=${n}]`).value;
-          if (g('n') !== g('r')) throw new Error('Las contraseñas nuevas no coinciden');
-          const s = await SS.api('cambiarMiClave', g('a'), g('n'), true); SS.guardarSesion(s, true); cerrar(); SS.toast('Contraseña cambiada');
-        });
-      }
-      if ('usuario' in b.dataset) {
-        const { h, cerrar } = SS.hoja(`<h2>Cambiar nombre de usuario</h2><label class="campo"><span>Nuevo usuario</span><input class="in" name="u" autocapitalize="none"></label>
-          <label class="campo"><span>Tu contraseña</span><input class="in" type="password" name="c" autocomplete="current-password"></label><div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Cambiar</button></div>`);
-        h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => {
-          const s = await SS.api('cambiarMiUsuario', h.querySelector('[name=u]').value, h.querySelector('[name=c]').value, true); SS.guardarSesion(s, true); cerrar(); SS.toast('Usuario cambiado'); SS.ir();
-        });
-      }
+      if ('clave' in b.dataset) SS.cambiarCuenta('clave');
+      if ('usuario' in b.dataset) SS.cambiarCuenta('usuario');
+    });
+  };
+
+  /** Cambiar contraseña o nombre de usuario (desde Mis datos y Configuraciones). */
+  SS.cambiarCuenta = tipo => {
+    if (tipo === 'clave') {
+      const { h, cerrar } = SS.hoja(`<h2>Cambiar contraseña</h2><label class="campo"><span>Contraseña actual</span><input class="in" type="password" name="a" autocomplete="current-password"></label>
+        <label class="campo"><span>Nueva (mínimo 8)</span><input class="in" type="password" name="n" autocomplete="new-password"></label><label class="campo"><span>Repetila</span><input class="in" type="password" name="r" autocomplete="new-password"></label>
+        <p class="sub">Se cierran las sesiones en tus otros dispositivos.</p><div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Cambiar</button></div>`);
+      h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => {
+        const g = n => h.querySelector(`[name=${n}]`).value;
+        if (g('n') !== g('r')) throw new Error('Las contraseñas nuevas no coinciden');
+        const s = await SS.api('cambiarMiClave', g('a'), g('n'), true); SS.guardarSesion(s, true); cerrar(); SS.toast('Contraseña cambiada');
+      });
+      return;
+    }
+    const { h, cerrar } = SS.hoja(`<h2>Cambiar nombre de usuario</h2><label class="campo"><span>Nuevo usuario</span><input class="in" name="u" autocapitalize="none"></label>
+      <label class="campo"><span>Tu contraseña</span><input class="in" type="password" name="c" autocomplete="current-password"></label><div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Cambiar</button></div>`);
+    h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => {
+      const s = await SS.api('cambiarMiUsuario', h.querySelector('[name=u]').value, h.querySelector('[name=c]').value, true); SS.guardarSesion(s, true); cerrar(); SS.toast('Usuario cambiado'); SS.ir();
     });
   };
 
@@ -131,34 +136,93 @@
 
   // ================= AJUSTES =================
   SS.pantallas.ajustes = () => {
-    const P = SS.pref, perfil = SS.D().perfil || {};
-    const ACENTOS = [['', 'Verde neón', '#39FF14'], ['azul', 'Azul', '#3DB4FF'], ['naranja', 'Naranja', '#FF9F1C'], ['violeta', 'Violeta', '#B26BFF'], ['rojo', 'Rojo', '#FF4D5E']];
-    const notif = 'Notification' in window ? Notification.permission : 'no';
-    const v = SS.pintar('ajustes', 'Ajustes', 'Este dispositivo', `<div class="grilla">
-      <section class="c g6"><div class="tit"><h3>Apariencia</h3></div>
-        <p class="k">Tema</p><div class="segs" style="margin-bottom:14px">${[['noche', 'Noche'], ['dia', 'Día'], ['auto', 'Automático']].map(([k, n]) => `<button class="seg${P.tema === k ? ' on' : ''}" data-tema-set="${k}">${n}</button>`).join('')}</div>
-        <p class="k">Color</p><div class="chips" style="margin-bottom:14px">${ACENTOS.map(([k, n, c]) => `<button class="chip${(P.acento || '') === k ? ' on' : ''}" data-acento="${k}"><i class="pt" style="background:${c};border-radius:50%"></i>${n}</button>`).join('')}</div>
-        <p class="k">Tamaño de letra</p><div class="segs">${[['chica', 'Chica'], ['', 'Normal'], ['grande', 'Grande']].map(([k, n]) => `<button class="seg${(P.letra || '') === k ? ' on' : ''}" data-letra="${k}">${n}</button>`).join('')}</div></section>
-      <section class="c g6"><div class="tit"><h3>Sonidos y notificaciones</h3></div>
-        <label class="chk"><input type="checkbox" data-sonidos ${P.sonidos ? 'checked' : ''}> Sonidos al guardar y en los avisos</label>
-        <div class="fila"><span>Notificaciones en este dispositivo</span><span class="tag ${notif === 'granted' ? 'v' : 'r'}">${notif === 'granted' ? 'Activas' : notif === 'denied' ? 'Bloqueadas' : 'Sin activar'}</span></div>
+    const P = SS.pref, perfil = SS.D().perfil || {}, yo = SS.sesion || {}, adm = SS.esAdmin();
+    const ACENTOS = [['', 'Verde neón', '#39FF14'], ['naranja', 'Naranja', '#FF9F1C'], ['violeta', 'Violeta', '#B26BFF'], ['azul', 'Azul', '#3DB4FF'], ['celeste', 'Celeste', '#22D3EE'], ['rojo', 'Rojo', '#FF4D5E'], ['amarillo', 'Amarillo', '#F2C230']];
+    const LETRAS = [['', 'Moderna'], ['clasica', 'Clásica'], ['sistema', 'Sistema']], TAM = ['chica', '', 'grande'], TAMN = ['Chica', 'Normal', 'Grande'];
+    const TONOS = [['casco', 'Casco (por defecto)', 'metálico corto'], ['sirena', 'Sirena de base', 'para el aviso de subida'], ['pulso', 'Pulso neón', 'suave'], ['silbato', 'Silbato de torre', 'fuerte']];
+    const rec = perfil.recordatorio === undefined ? '21:00' : perfil.recordatorio, subida = perfil.avisoSubida !== 'no';
+    const recordado = (() => { try { return !!localStorage.getItem('ss_ses'); } catch (_) { return false; } })();
+    const sw = (k, on, extra) => `<input type="checkbox" class="sw" data-sw="${k}" ${on ? 'checked' : ''} ${extra || ''}>`;
+    const fila = (t, d, der, ic) => `<div class="cf-f">${ic ? `<span class="pf-ic">${ic}</span>` : ''}<span class="cf-t"><b>${t}</b>${d ? `<small>${d}</small>` : ''}</span>${der}</div>`;
+    const ir = (href, t, d, ic, ext) => `<a class="cf-f cf-a" href="${href}"${ext ? ' target="_blank" rel="noopener"' : ''}>${ic ? `<span class="pf-ic">${ic}</span>` : ''}<span class="cf-t"><b>${t}</b>${d ? `<small>${d}</small>` : ''}</span><i class="cf-go">${ext ? '↗' : SS.ic.der}</i></a>`;
+    const tam = Math.max(0, TAM.indexOf(P.letra || ''));
+    const v = SS.pintar('ajustes', 'Configuraciones', 'Tema, colores, sonidos y avisos', `<div class="grilla">
+      <section class="c g8 cf-yo"><button class="yo-img" data-yo-img aria-label="Cambiar imagen">${SS.avatar(yo.imagen, 56)}</button><span class="cf-t"><b>${esc(yo.nombre || yo.usuario || '')}</b><small>@${esc(yo.usuario || '')} · ${adm ? 'Administrador' : 'Usuario'}${yo.categoria ? ' · Cat. ' + esc(yo.categoria) : ''}</small></span>
+        <button class="us-b ro" data-salir>${SS.ic.salir} Cerrar sesión</button></section>
+      ${adm ? `<a class="c g4 cf-tile" href="#admin-usuarios"><span class="pf-ic">${SS.ic.usuarios}</span><span class="cf-t"><b>Administrar usuarios</b><small>Altas, actividad y ubicaciones</small></span><i class="cf-go">${SS.ic.der}</i></a>`
+        : `<a class="c g4 cf-tile" href="#perfil"><span class="pf-ic">${SS.ic.perfil}</span><span class="cf-t"><b>Mis datos</b><small>Categoría, ingreso y sueldo fijo</small></span><i class="cf-go">${SS.ic.der}</i></a>`}
+      <button class="c g4 cf-tile" data-cf="usuario"><span class="pf-ic">${SS.ic.perfil}</span><span class="cf-t"><b>Cambiar nombre de usuario</b><small>Elegí otro nombre para ingresar</small></span><i class="cf-go">${SS.ic.der}</i></button>
+      <button class="c g4 cf-tile" data-cf="clave"><span class="pf-ic">${SS.ic.candado}</span><span class="cf-t"><b>Cambiar contraseña</b><small>Actualizá tu clave de acceso</small></span><i class="cf-go">${SS.ic.der}</i></button>
+      ${yo.planilla ? `<a class="c g4 cf-tile" href="${esc(yo.planilla)}" target="_blank" rel="noopener"><span class="pf-ic">${SS.ic.recibo}</span><span class="cf-t"><b>Abrir mi planilla</b><small>Tus datos en Google Sheets</small></span><i class="cf-go">↗</i></a>` : '<div class="g4"></div>'}
+
+      <section class="c g6"><div class="tit"><h3>Tema</h3><small class="sub">${{ noche: 'Noche', dia: 'Día', auto: 'Automático' }[P.tema] || 'Noche'}</small></div>
+        <div class="cf-temas">${[['noche', 'Noche'], ['dia', 'Día'], ['auto', 'Automático']].map(([k, n]) => `<button class="cf-tema${P.tema === k ? ' on' : ''}" data-tema-set="${k}"><span class="cf-prev ${k}"><i></i><i></i><i></i></span>${n}</button>`).join('')}</div>
+        <p class="sub" style="font-size:12.5px">Automático sigue al celular o la compu: de día claro, de noche oscuro.</p>
+        <div class="tit" style="margin-top:16px"><h3>Color de acento</h3><small class="sub">${(ACENTOS.find(x => x[0] === (P.acento || '')) || ACENTOS[0])[1]}</small></div>
+        <div class="cf-dots">${ACENTOS.map(([k, n, c]) => `<button class="cf-dot${(P.acento || '') === k ? ' on' : ''}" data-acento="${k}" style="--d:${c}" aria-label="${n}" title="${n}">${SS.ic.check}</button>`).join('')}</div>
+        <div class="tit" style="margin-top:16px"><h3>Letra</h3></div>
+        <div class="cf-letras">${LETRAS.map(([k, n]) => `<button class="cf-letra${(P.fuente || '') === k ? ' on' : ''}" data-fuente="${k}"><b class="f-${k || 'moderna'}">Aa</b><small>${n}</small></button>`).join('')}</div>
+        ${fila('Tamaño de letra', '', `<b class="pos" id="cfTamV">${TAMN[tam]}</b>`)}
+        <input type="range" class="cf-rango" min="0" max="2" step="1" value="${tam}" data-tam></section>
+
+      <section class="c g6"><div class="tit"><h3>Sonidos</h3><small class="sub">${P.sonidos ? 'Activados' : 'Apagados'}</small></div>
+        ${fila('Sonidos de la app', 'Al guardar, al cargar el día y en los avisos', sw('sonidos', P.sonidos))}
+        ${fila('Volumen', '', `<b class="pos" id="cfVolV">${P.volumen ?? 70}%</b>`)}
+        <input type="range" class="cf-rango" min="0" max="100" step="5" value="${P.volumen ?? 70}" data-vol>
+        <div class="cf-tonos">${TONOS.map(([k, n, d]) => `<button class="cf-tono${(P.tono || 'casco') === k ? ' on' : ''}" data-tono="${k}"><i>▶</i><b>${n}</b><small>${d}</small></button>`).join('')}</div>
+        ${fila('Vibrar', 'Al guardar y en los avisos (en el celular)', sw('vibrar', P.vibrar))}
+        <div class="tit" style="margin-top:16px"><h3>Colores del calendario</h3></div>
+        <div class="cf-cal">${[['k-dia', 'D', 'Día'], ['k-noche', 'N', 'Noche'], ['k-franco', 'F', 'Franco'], ['k-fer', 'F', 'Feriado'], ['k-vac', 'V', 'Vacac.'], ['k-ft', 'F', 'Franco tr.']].map(([c, l, n]) => `<span class="${c}"><i>${l}</i>${n}</span>`).join('')}</div></section>
+
+      <section class="c g6"><div class="tit"><h3>Notificaciones</h3><a class="sub" href="#avisos" style="color:var(--acc)">Ver mis avisos ›</a></div>
+        ${fila('Recordatorio para cargar el día', rec ? 'Si a las ' + rec + ' no cargaste, te avisamos' : 'Apagado', `<select class="in cf-hora" data-rec ${rec ? '' : 'disabled'}>${['18:00', '19:00', '20:00', '21:00', '22:00', '23:00'].map(h => `<option ${rec === h ? 'selected' : ''}>${h}</option>`).join('')}</select>${sw('rec', !!rec)}`)}
+        ${fila('Aviso antes de subir', 'El día antes de empezar tu bloque, según tu diagrama', sw('subida', subida))}
+        ${fila('Notificaciones en este dispositivo', '', `<span class="tag ${'Notification' in window && Notification.permission === 'granted' ? 'v' : 'r'}">${!('Notification' in window) ? 'No disponible' : Notification.permission === 'granted' ? 'Activas' : Notification.permission === 'denied' ? 'Bloqueadas' : 'Sin activar'}</span>`)}
         <div class="acciones"><button class="btn sec chico" data-push>Activar de nuevo</button><button class="btn sec chico" data-probar>Enviar una de prueba</button></div>
-        <label class="campo" style="margin-top:14px"><span>Recordatorio para cargar el día</span><select class="in" data-rec>${['', '18:00', '19:00', '20:00', '21:00', '22:00', '23:00'].map(h => `<option value="${h}" ${(perfil.recordatorio === undefined ? '21:00' : perfil.recordatorio) === h ? 'selected' : ''}>${h || 'No recordarme'}</option>`).join('')}</select></label>
-        <p class="sub">Te llega solo los días que trabajás según tu diagrama y si todavía no cargaste las horas. El día antes de subir también te avisa.</p></section>
-      <section class="c g6"><div class="tit"><h3>Contador de cobro</h3></div><p class="sub" style="margin-top:0">${P.contador && P.contador.activo ? 'Se muestra arriba en Inicio.' : 'Está oculto.'}</p><button class="btn sec chico" data-ir="contador">Configurar contador</button></section>
-      <section class="c g6"><div class="tit"><h3>Ubicación</h3></div><p class="sub" style="margin-top:0">Al abrir la app se guarda solo la ciudad aproximada. Nadie más que el administrador la ve.</p></section>
-      <section class="c g12"><button class="btn peligro ancho" data-salir>${SS.ic.salir} Cerrar sesión</button><p class="sub" style="text-align:center;margin-top:10px">Spartan Salary</p></section></div>`);
+        <div class="tit" style="margin-top:16px"><h3>Contador de cobro</h3></div>
+        ${ir('#contador', esc((P.contador && P.contador.nombre) || 'Próximo cobro'), P.contador && P.contador.activo ? 'Se muestra arriba en Inicio · tocá para configurarlo' : 'Está oculto · tocá para configurarlo', SS.ic.reloj)}</section>
+
+      <section class="c g6"><div class="tit"><h3>Privacidad y cuenta</h3></div>
+        ${fila('Compartir ubicación aproximada', 'Solo al abrir la app · la ve el administrador', sw('ubicacion', !P.sinUbicacion), SS.ic.mapa)}
+        ${fila('Recordar este dispositivo', 'Entrás sin contraseña por 30 días', sw('recordar', recordado), SS.ic.candado)}
+        ${yo.planilla ? ir(esc(yo.planilla), 'Abrir mi planilla de Google Sheets', 'Tus datos son tuyos', SS.ic.recibo, true) : ''}
+        ${ir('#perfil', 'Mis datos', 'Nombre, categoría, fecha de ingreso', SS.ic.perfil)}
+        <p class="sub" style="text-align:center;margin:14px 0 0;font-size:12px">Spartan Salary · ${esc((window.SS_CFG || {}).VERSION || '')}</p></section></div>`);
+    const tono = k => SS.sonar('ok', k);
     v.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.temaSet) { SS.guardarPref({ tema: b.dataset.temaSet }); SS.ir(); }
-      if (b.dataset.acento !== undefined) { SS.guardarPref({ acento: b.dataset.acento }); SS.ir(); }
-      if (b.dataset.letra !== undefined) { SS.guardarPref({ letra: b.dataset.letra }); SS.ir(); }
-      if ('push' in b.dataset) await SS.conBoton(b, async () => { await SS.pushActivar(); SS.toast('Notificaciones activas en este dispositivo'); SS.ir(); });
-      if ('probar' in b.dataset) await SS.conBoton(b, async () => { const r = await SS.api('pushProbar'); SS.toast(r.ok ? 'Enviada: revisá tu celular' : (r.detalle || 'No se pudo enviar'), !r.ok); });
+      const ds = b.dataset;
+      if (ds.temaSet) { SS.guardarPref({ tema: ds.temaSet }); return SS.ir(); }
+      if (ds.acento !== undefined) { SS.guardarPref({ acento: ds.acento }); return SS.ir(); }
+      if (ds.fuente !== undefined) { SS.guardarPref({ fuente: ds.fuente }); return SS.ir(); }
+      if (ds.tono) { SS.guardarPref({ tono: ds.tono }); v.querySelectorAll('[data-tono]').forEach(x => x.classList.toggle('on', x === b)); return tono(ds.tono); }
+      if (ds.cf === 'clave' || ds.cf === 'usuario') return SS.cambiarCuenta(ds.cf);
+      if ('push' in ds) return SS.conBoton(b, async () => { await SS.pushActivar(); SS.toast('Notificaciones activas en este dispositivo'); SS.ir(); });
+      if ('probar' in ds) return SS.conBoton(b, async () => { const r = await SS.api('pushProbar'); SS.toast(r.ok ? 'Enviada: revisá tu celular' : (r.detalle || 'No se pudo enviar'), !r.ok); });
+    });
+    v.addEventListener('input', e => {
+      if (e.target.matches('[data-tam]')) { const i = Number(e.target.value); v.querySelector('#cfTamV').textContent = TAMN[i]; SS.guardarPref({ letra: TAM[i] }); }
+      if (e.target.matches('[data-vol]')) { v.querySelector('#cfVolV').textContent = e.target.value + '%'; SS.guardarPref({ volumen: Number(e.target.value) }); }
     });
     v.addEventListener('change', async e => {
-      if (e.target.matches('[data-sonidos]')) SS.guardarPref({ sonidos: e.target.checked });
-      if (e.target.matches('[data-rec]')) { try { SS.D().perfil = await SS.api('guardarPerfil', { recordatorio: e.target.value }); SS.toast('Recordatorio guardado'); } catch (x) { SS.toast(x.message, true); } }
+      const t = e.target;
+      if (t.matches('[data-vol]')) tono(P.tono);
+      if (t.matches('[data-rec]')) { try { SS.D().perfil = await SS.api('guardarPerfil', { recordatorio: t.value }); SS.toast('Recordatorio a las ' + t.value); } catch (x) { SS.toast(x.message, true); } }
+      const k = t.dataset.sw; if (!k) return;
+      if (k === 'sonidos') { SS.guardarPref({ sonidos: t.checked }); if (t.checked) tono(P.tono); }
+      if (k === 'vibrar') { SS.guardarPref({ vibrar: t.checked }); if (t.checked && navigator.vibrate) navigator.vibrate(60); }
+      if (k === 'rec' || k === 'subida') {
+        const cambio = k === 'rec' ? { recordatorio: t.checked ? (v.querySelector('[data-rec]').value || '21:00') : '' } : { avisoSubida: t.checked };
+        try { SS.D().perfil = await SS.api('guardarPerfil', cambio); SS.toast('Guardado'); if (k === 'rec') SS.ir(); } catch (x) { t.checked = !t.checked; SS.toast(x.message, true); }
+      }
+      if (k === 'ubicacion') {
+        SS.guardarPref({ sinUbicacion: !t.checked });
+        if (t.checked) { if (SS.ubicacionAlAbrir) SS.ubicacionAlAbrir(); SS.toast('Ubicación activada'); }
+        else { try { await SS.api('ubicacionBorrar'); } catch (_) { } SS.toast('Dejamos de registrar tu ubicación'); }
+      }
+      if (k === 'recordar') {
+        try { if (t.checked) { SS.guardarSesion(SS.sesion, true); SS.toast('Este dispositivo queda recordado'); } else { localStorage.removeItem('ss_ses'); localStorage.removeItem('ss_disp'); SS.toast('La próxima vez te va a pedir la contraseña'); } } catch (_) { }
+      }
     });
   };
 
