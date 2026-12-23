@@ -134,11 +134,11 @@
             <button class="btn sec" data-manual>Cargar los números a mano</button></div>`;
       cont.innerHTML = `<div class="grilla">
         <div class="g12 rc-barra">${SS.mesbarHTML(mes)}<span class="chip">${chip}</span><span class="esp"></span>
-          ${datos ? `<button class="btn sec chico" data-manual>Editar números</button><label class="btn sec chico" style="cursor:pointer"><span>Subir otro PDF</span><input type="file" accept="application/pdf" class="sr" data-pdf></label>
+          ${datos ? `<button class="btn sec chico" data-manual>Editar<span class="solo-web"> números</span></button><label class="btn sec chico" style="cursor:pointer"><span><span class="solo-web">Subir otro PDF</span><span class="solo-cel">Otro PDF</span></span><input type="file" accept="application/pdf" class="sr" data-pdf></label>
             <button class="btn-ic" data-borrar aria-label="Borrar recibo" title="Borrar recibo">${SS.ic.basura}</button>
             ${faltan.length ? `<button class="btn chico" data-adeudar='${esc(JSON.stringify(faltan))}'>Armar reclamo</button>` : ''}`
           : `<button class="btn sec chico" data-manual>Cargar a mano</button><label class="btn chico" style="cursor:pointer"><span>Subir PDF</span><input type="file" accept="application/pdf" class="sr" data-pdf></label>`}</div>
-        ${kpis}
+        <div class="rc-kpis">${kpis}</div>
         <section class="c g7 col"><div class="cmp-t cmp-cab"><span>Concepto</span><span>La app calculó</span><span>El recibo dice</span><span></span></div>
           ${filas.map(f => `<div class="cmp-t${f.total ? ' tot' : ''}"><span>${esc(f.n)}${f.nota ? `<small class="${f.ok === false ? 'mal' : ''}">${esc(f.nota)}</small>` : ''}</span><span>${f.app}</span><span class="${f.ok === false ? 'mal' : ''}">${f.rec}</span><span class="${f.ok === false ? 'x' : f.ok ? 'ok' : ''}">${f.ok === false ? '✕' : f.ok ? '✓' : '·'}</span></div>`).join('')}
           ${datos && datos.neto ? `<div class="cmp-t neto"><span>Neto<small>La diferencia incluye ganancias</small></span><span>${fmtPesos(L.neto)}</span><span>${fmtPesos(datos.neto)}</span><span></span></div>` : ''}</section>

@@ -1194,3 +1194,20 @@ select.lg-in { appearance: auto; }
   .grilla > .c.estado > .tira { flex: 1; grid-auto-rows: 1fr; gap: 8px; margin-bottom: 16px; min-height: 130px; }
   .tira span b { font-size: 20px; } .tira span small { font-size: 12px; }
 }
+
+/* ===== Celular: Recibo ===== */
+.rc-kpis { display: contents; }
+@media (max-width: 1023px) {
+  .rc-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .grilla .rc-kpis > .c { margin-top: 0; padding: 14px; }
+  .rc-kpis .kpi .kv { font-size: 21px; }
+  .rc-kpis .kpi .k { font-size: 11px; }
+  .rc-kpis .kpi .ks { font-size: 12px; line-height: 1.35; }
+}
+@media (max-width: 560px) {
+  .rc-barra { gap: 8px; }
+  .rc-barra .chip { width: 100%; justify-content: center; }
+  .rc-barra .esp { display: none; }
+  .rc-barra .btn { flex: 1; justify-content: center; }
+}
+@media (max-width: 560px) { .rc-barra .btn { white-space: nowrap; padding-left: 10px; padding-right: 10px; } }
