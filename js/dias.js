@@ -523,39 +523,51 @@
     const vig = hist.filter(h => h.desde <= hoy).slice(-1)[0] || hist[0];
     let bloques = vig ? JSON.parse(JSON.stringify(vig.bloques)).map(b => b.tipo === 'franco' ? b : { tipo: 'trabajo', dias: b.dias, turno: b.turno || (['dia', 'noche', 'base'].includes(b.tipo) ? b.tipo : 'dia') })
       : [{ tipo: 'trabajo', dias: 14, turno: 'dia' }, { tipo: 'franco', dias: 7 }, { tipo: 'trabajo', dias: 14, turno: 'noche' }, { tipo: 'franco', dias: 7 }];
-    let desde = hoy;
+    let desde = vig ? vig.desde : hoy;
     const v = SS.pintar('diagrama', 'Mi diagrama', 'Se repite sin fin', '<div id="dg"></div>');
     const cont = v.querySelector('#dg');
     const pintar = () => {
       const ciclo = bloques.reduce((s, b) => s + (Number(b.dias) || 0), 0);
       const prueba = [{ desde, bloques }];
-      const tira = Array.from({ length: 42 }, (_, i) => { const f = masDias(desde, i), t = SSMotor.tipoDelDia(f, prueba) || {}; const d = new Date(f + 'T12:00:00');
-        return `<span class="${t.tipo === 'franco' ? 'tf' : t.turno === 'noche' ? 'tn' : 'tr'}" title="${esc(fechaLarga(f))}">${d.getDate()}</span>`; });
-      cont.innerHTML = `<div class="grilla"><section class="c g7"><div class="tit"><h3>Bloques del ciclo</h3><span class="tag">${ciclo} días</span></div>
-        ${bloques.map((b, i) => `<div class="tramo" style="grid-template-columns:1.2fr .8fr 1fr auto">
-          <select class="in" data-b="${i}" data-c="tipo" aria-label="Tipo de bloque"><option value="trabajo" ${b.tipo !== 'franco' ? 'selected' : ''}>Trabajo</option><option value="franco" ${b.tipo === 'franco' ? 'selected' : ''}>Franco</option></select>
-          <input class="in" type="number" min="1" max="60" data-b="${i}" data-c="dias" value="${b.dias}" aria-label="Días">
-          ${b.tipo === 'franco' ? '<span class="sub">días de franco</span>' : `<select class="in" data-b="${i}" data-c="turno" aria-label="Turno"><option value="dia" ${b.turno === 'dia' ? 'selected' : ''}>Día</option><option value="noche" ${b.turno === 'noche' ? 'selected' : ''}>Noche</option><option value="base" ${b.turno === 'base' ? 'selected' : ''}>Base</option></select>`}
-          <button class="btn-ic" data-quitar="${i}" aria-label="Quitar bloque">${SS.ic.x}</button></div>`).join('')}
-        <div class="chips"><button class="chip" data-mas="trabajo">+ Trabajo</button><button class="chip" data-mas="franco">+ Franco</button>
-          <button class="chip" data-tpl="14x7">14×7 día/noche</button><button class="chip" data-tpl="7x7">7×7</button><button class="chip" data-tpl="base">Base L a V</button></div>
-        <label class="campo" style="margin-top:14px"><span>Rige desde (primer día del primer bloque)</span><input class="in" type="date" name="desde" value="${desde}"></label>
-        <p class="sub">Los días anteriores a esta fecha siguen con el diagrama que tenían: el pasado no cambia.</p>
-        <button class="btn ancho" data-guardar>Guardar diagrama</button></section>
-        <section class="c g5"><div class="tit"><h3>Así quedan las próximas 6 semanas</h3></div><div class="tira" style="flex-wrap:wrap">${tira.map(s => s.replace('<span ', '<span style="flex:0 0 calc(14.28% - 4px)" ')).join('')}</div>
-          <div class="leyenda"><span><i class="pt" style="background:var(--ok)"></i>Día/base</span><span><i class="pt" style="background:var(--norm)"></i>Noche</span><span><i class="pt" style="background:var(--franco)"></i>Franco</span></div>
-          <h3 class="h" style="font-size:15px;margin:18px 0 6px">Historial</h3>
-          ${hist.length ? hist.slice().reverse().map(h => `<div class="fila"><span>Desde ${fechaCorta(h.desde)}<br><small class="sub">${h.bloques.map(b => b.dias + (b.tipo === 'franco' ? ' franco' : ' ' + (b.turno || b.tipo))).join(' · ')}</small></span>${hist.length > 1 ? `<button class="btn-ic" data-borrar="${h.desde}" aria-label="Borrar">${SS.ic.basura}</button>` : ''}</div>`).join('') : '<p class="sub">Todavía no guardaste ningún diagrama.</p>'}
+      const kind = b => b.tipo === 'franco' ? 'franco' : b.turno || 'dia';
+      const KN = { dia: 'Turno día', noche: 'Turno noche', base: 'Base', franco: 'Franco' }, KC = { dia: 'k-dia', noche: 'k-noche', base: 'k-dia', franco: 'k-franco' };
+      // 6 semanas desde el lunes de esta semana, con los colores del calendario
+      const lun = masDias(hoy, -((new Date(hoy + 'T12:00:00').getDay() + 6) % 7));
+      const sem = Array.from({ length: 42 }, (_, i) => { const f = masDias(lun, i), t = SSMotor.tipoDelDia(f, prueba);
+        const k = !t || f < desde ? 'k-nada' : t.tipo === 'franco' ? 'k-franco' : t.turno === 'noche' ? 'k-noche' : 'k-dia';
+        return `<span class="${k}${f === hoy ? ' hoy' : ''}" title="${esc(fechaLarga(f))}">${Number(f.slice(8))}</span>`; }).join('');
+      const t0 = bloques[0];
+      cont.innerHTML = `<div class="grilla">
+        <section class="c g7 col"><div class="tit"><span class="k">Ciclo de ${ciclo} días</span><span class="sub">Rotativo · se repite solo todos los meses y años</span></div>
+        <div class="bloques">${bloques.map((b, i) => `<div class="bloque ${KC[kind(b)]}">
+          <span class="num-b">${i + 1}</span>
+          <select class="in" data-b="${i}" data-c="kind" aria-label="Tipo de bloque">${Object.keys(KN).map(k => `<option value="${k}" ${kind(b) === k ? 'selected' : ''}>${KN[k]}</option>`).join('')}</select>
+          <span class="paso"><button type="button" data-paso="${i}:-1" aria-label="Restar un día">−</button><input class="num" type="number" min="1" max="60" data-b="${i}" data-c="dias" value="${b.dias}" aria-label="Días"><button type="button" data-paso="${i}:1" aria-label="Sumar un día">+</button></span>
+          <span class="sub">días</span>
+          <button class="btn-ic" data-quitar="${i}" aria-label="Quitar bloque">${SS.ic.x}</button></div>`).join('')}</div>
+        <div class="ciclo-barra" aria-hidden="true">${bloques.map(b => `<i class="${KC[kind(b)]}" style="flex:${Number(b.dias) || 1}"></i>`).join('')}</div>
+        <div class="chips" style="margin-top:14px"><button class="chip" data-mas="trabajo">+ Agregar trabajo</button><button class="chip" data-mas="franco">+ Agregar franco</button>
+          <span style="flex:1"></span><span class="sub" style="align-self:center">Modelos:</span><button class="chip" data-tpl="14x7">14×7 día/noche</button><button class="chip" data-tpl="7x7">7×7</button><button class="chip" data-tpl="base">Base L a V</button></div>
+        <div class="vig-desde"><span>Vigente desde</span><input class="in" type="date" name="desde" value="${desde}" aria-label="Rige desde"><span class="sub" style="flex-basis:100%">Empieza con <b>${t0 ? esc(KN[kind(t0)].toLowerCase()) : '—'}</b>. Los días anteriores siguen con el diagrama que tenían.</span></div>
+        <button class="btn ancho al-pie" style="margin-top:16px" data-guardar>Guardar diagrama</button></section>
+        <section class="c g5 col"><div class="tit"><span class="k">Así quedan las próximas 6 semanas</span></div>
+          <div class="sem6"><b>L</b><b>M</b><b>M</b><b>J</b><b>V</b><b>S</b><b>D</b>${sem}</div>
+          <div class="ley-w" style="margin-top:12px"><span><i class="lc k-dia"></i>Turno día</span><span><i class="lc k-noche"></i>Turno noche</span><span><i class="lc k-franco"></i>Franco</span></div>
+          <p class="k" style="margin:20px 0 4px">Historial</p>
+          ${hist.length ? hist.slice().reverse().map(h => `<div class="fila"><span><b>${esc(h.bloques.map(b => b.dias + ' ' + (b.tipo === 'franco' ? 'franco' : b.turno === 'noche' ? 'noche' : b.turno === 'base' ? 'base' : 'día')).join(' / '))}</b><br><small class="sub">desde ${fechaCorta(h.desde)}</small></span>
+            <span style="display:flex;align-items:center;gap:8px">${vig && h.desde === vig.desde ? '<span class="pill p-vig">Vigente</span>' : h.desde > hoy ? '<span class="pill p-pend">Futuro</span>' : '<span class="pill p-cob">Cerrado</span>'}${hist.length > 1 ? `<button class="btn-ic" data-borrar="${h.desde}" aria-label="Borrar">${SS.ic.basura}</button>` : ''}</span></div>`).join('') : '<p class="sub">Todavía no guardaste ningún diagrama.</p>'}
         </section></div>`;
     };
     pintar();
     cont.addEventListener('change', e => {
       const x = e.target;
+      if (x.dataset.b && x.dataset.c === 'kind') { const b = bloques[+x.dataset.b]; if (x.value === 'franco') { b.tipo = 'franco'; delete b.turno; } else { b.tipo = 'trabajo'; b.turno = x.value; } pintar(); return; }
       if (x.dataset.b) { const b = bloques[+x.dataset.b]; if (x.dataset.c === 'dias') b.dias = Math.max(1, Math.min(60, Number(x.value) || 1)); else if (x.dataset.c === 'tipo') { b.tipo = x.value; if (x.value === 'franco') delete b.turno; else b.turno = b.turno || 'dia'; } else b.turno = x.value; pintar(); }
       if (x.name === 'desde' && x.value) { desde = x.value; pintar(); }
     });
     cont.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.paso) { const [i, d] = b.dataset.paso.split(':').map(Number); bloques[i].dias = Math.max(1, Math.min(60, (Number(bloques[i].dias) || 1) + d)); pintar(); return; }
       if (b.dataset.quitar) { bloques.splice(+b.dataset.quitar, 1); pintar(); }
       else if (b.dataset.mas) { bloques.push(b.dataset.mas === 'franco' ? { tipo: 'franco', dias: 7 } : { tipo: 'trabajo', dias: 14, turno: 'dia' }); pintar(); }
       else if (b.dataset.tpl) {

@@ -182,6 +182,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     if (cop.length !== 4 || !cop.includes('2026-12-14:bajada')) throw new Error('copiar hasta fin de diagrama: ' + cop.join(','));
     await w.waitForTimeout(300); await foto(w, '45c-web-calendario-copiado');
     await w.goto(B + '#deuda'); await w.waitForSelector('.deuda-hero'); await w.waitForTimeout(300); await foto(w, '44-web-deuda'); await w.evaluate(() => document.documentElement.setAttribute('data-tema', 'noche')); await foto(w, '44b-web-deuda-noche');
+    for (const [n, h] of [['46-web-diagrama', 'diagrama'], ['47-web-francos', 'francos'], ['48-web-vacaciones', 'vacaciones']]) { await w.goto(B + '#' + h); await w.waitForTimeout(900); await w.evaluate(() => document.documentElement.setAttribute('data-tema', 'noche')); await foto(w, n); }
     await w.goto(B + '#estadisticas'); await w.waitForTimeout(900); await foto(w, '32-web-estadisticas');
   });
   await paso('admin web', async () => {
