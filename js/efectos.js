@@ -153,12 +153,11 @@
   if (sp() && !sp().hidden) SS.splash();
 
   // ---------- lluvia de código (administradores, después de la carga) ----------
-  /** Dura unos 3,5 segundos; se corta con un toque o una tecla. */
+  /** Dura 3,5 segundos y se corta sola. */
   SS.lluvia = (ms) => new Promise(listo => {
     if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return listo();
     const cv = document.createElement('canvas'); cv.className = 'lluvia'; cv.setAttribute('aria-hidden', 'true');
-    const pie = document.createElement('p'); pie.className = 'lluvia-pie'; pie.textContent = 'Tocá para continuar';
-    document.body.append(cv, pie);
+    document.body.append(cv);
     const ctx = cv.getContext('2d');
     cv.width = innerWidth; cv.height = innerHeight;
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%^&*アイウエオカキクケコ'.split('');
@@ -181,11 +180,9 @@
     let fin = false;
     const terminar = () => {
       if (fin) return; fin = true; clearTimeout(to);
-      cv.classList.add('fuera'); pie.remove();
+      cv.classList.add('fuera');
       setTimeout(() => { clearInterval(iv); cv.remove(); listo(); }, 600);
-      ['pointerdown', 'keydown'].forEach(ev => document.removeEventListener(ev, terminar, true));
     };
     const to = setTimeout(terminar, ms || 3500);
-    ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, terminar, true));
   });
 })();

@@ -1019,9 +1019,8 @@ html[data-marca="rojo"] img.casco { content: url(../img/casco-rojo.webp); }
 .sp-by { position: absolute; left: 0; right: 0; bottom: 7%; margin: 0; text-align: center; font-size: .8rem; letter-spacing: .12em; color: var(--marca); text-shadow: 0 0 12px rgba(var(--marca-rgb), .4); }
 
 /* ===== Lluvia de código (administradores) ===== */
-canvas.lluvia { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 250; background: #000; cursor: pointer; transition: opacity .6s; }
+canvas.lluvia { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 250; background: #000; transition: opacity .6s; }
 canvas.lluvia.fuera { opacity: 0; }
-.lluvia-pie { position: fixed; left: 0; right: 0; bottom: 5%; z-index: 251; margin: 0; text-align: center; font: 600 12px/1 monospace; letter-spacing: .2em; text-transform: uppercase; color: rgba(57, 255, 20, .7); pointer-events: none; }
 
 /* ===== Zumbido de pantalla ===== */
 .sf-zumb { animation: sfZumb .5s ease-in-out; }
@@ -1161,3 +1160,5 @@ select.lg-in { appearance: auto; }
 .cf-cal .k-dia { --kc: var(--ok); } .cf-cal .k-noche { --kc: var(--norm); } .cf-cal .k-franco { --kc: var(--franco); } .cf-cal .k-fer { --kc: var(--fer); } .cf-cal .k-vac { --kc: var(--vac); } .cf-cal .k-ft { --kc: var(--c100); }
 .cf-ver { text-align: center; margin: auto 0 0; padding-top: 18px; font-size: 12px; }
 @media (max-width: 1023px) { .cf-fix { height: auto; } .cf .cf-user { flex-wrap: wrap; } .cf-temas { display: flex; } .tema-op { flex: 1; } }
+.cf-sub2 { margin: 18px 0 10px; font-size: .72rem; letter-spacing: .07em; text-transform: uppercase; color: var(--tx3); font-weight: 600; }
+.cf-hoja { min-height: 100%; box-sizing: border-box; }

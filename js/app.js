@@ -11,7 +11,7 @@
     catch (e) { if (!SS.sesion) return; SS.pantallaIngreso(e.message); return; }
     SS.ir();
     SS.refrescarAvisos(); SS.latidos(); SS.ubicacionAlAbrir(); SS.pushRefrescar();
-    // administradores: lluvia de código después de la carga (una vez por apertura; se corta con un toque)
+    // administradores: lluvia de código después de la carga (una vez por apertura; se corta sola a los 3,5 s)
     try {
       if (SS.esAdmin() && !sessionStorage.getItem('ss_lluvia')) { sessionStorage.setItem('ss_lluvia', '1'); await SS.splashFin(); SS.lluvia(); }
     } catch (_) { }

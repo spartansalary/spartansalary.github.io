@@ -163,18 +163,15 @@
       <div class="g6">${adm ? tile('usu', '👥', 'Administrar usuarios', 'Altas, bajas, actividad y ubicaciones', '#admin-usuarios') : tile('datos', '🪪', 'Mis datos', 'Categoría, ingreso y sueldo fijo', '#perfil')}</div>
       <div class="g6">${tile('usuario', '👤', 'Cambiar nombre de usuario', 'Elegí otro nombre para ingresar')}</div>
       <div class="g6">${tile('clave', '🔑', 'Cambiar contraseña', 'Actualizá tu clave de acceso')}</div>
-      ${yo.planilla ? `<a class="g12 cf-hoja" href="${esc(yo.planilla)}" target="_blank" rel="noopener"><span class="cf-ti">📄</span><span class="cf-tt"><b>Abrir mi planilla</b><small>Tus datos en Google Sheets</small></span><i class="cf-go">↗</i></a>` : ''}
-
-      <section class="c g6 cf-card">${cab('Apariencia', 'Elegí cómo se ve la app')}<div class="cf-temas" id="cfTemas"></div></section>
+      ${yo.planilla ? `<a class="g6 cf-hoja" href="${esc(yo.planilla)}" target="_blank" rel="noopener"><span class="cf-ti">📄</span><span class="cf-tt"><b>Abrir mi planilla</b><small>Tus datos en Google Sheets</small></span><i class="cf-go">↗</i></a>` : ''}
       <section class="c g6 cf-card">${cab('Color del tema', 'Color de acentos y botones')}<div class="cf-acentos" id="cfAcentos"></div></section>
+      <section class="c g6 cf-card">${cab('Apariencia', 'Elegí cómo se ve la app')}<div class="cf-temas" id="cfTemas"></div>
+        <p class="cf-sub2">Colores del calendario</p><div class="cf-cal">${[['k-dia', 'D', 'Día'], ['k-noche', 'N', 'Noche'], ['k-franco', 'F', 'Franco'], ['k-fer', 'F', 'Feriado'], ['k-vac', 'V', 'Vacac.'], ['k-ft', 'F', 'Franco tr.']].map(([c, l, n]) => `<span class="${c}"><i>${l}</i>${n}</span>`).join('')}</div></section>
       <section class="c g6 cf-card">${cab('Tipografía', 'Elegí la letra de la app')}<div class="cf-fuentes" id="cfFuentes"></div></section>
-      <section class="c g6 cf-card">${cab('Colores del calendario', 'Así se marca cada tipo de día')}
-        <div class="cf-cal">${[['k-dia', 'D', 'Día'], ['k-noche', 'N', 'Noche'], ['k-franco', 'F', 'Franco'], ['k-fer', 'F', 'Feriado'], ['k-vac', 'V', 'Vacac.'], ['k-ft', 'F', 'Franco tr.']].map(([c, l, n]) => `<span class="${c}"><i>${l}</i>${n}</span>`).join('')}</div>
-        <p class="sub cf-ver">Spartan Salary · ${esc((window.SS_CFG || {}).VERSION || '')}</p></section>
       <section class="c g6 cf-card cf-fix">${cab('Alertas', 'Vista previa y personalización')}<div class="cf-box" id="cfAlertas"></div></section>
       <section class="c g6 cf-card cf-fix">${cab('Sonidos', 'Volumen y cada sonido de la app', '<b class="cf-val" id="cfSndVal"></b>')}<div class="cf-box"><div id="cfSndTop"></div><div id="cfSndLista"></div></div></section>
       <section class="c g6 cf-card">${cab('Notificaciones', 'Recordatorios y avisos de tu trabajo', '<a class="cf-link" href="#avisos">Ver mis avisos ›</a>')}<div class="cf-box" id="cfNotif"></div></section>
-      <section class="c g6 cf-card">${cab('Privacidad y cuenta', 'Tu ubicación y este dispositivo')}<div class="cf-box" id="cfPriv"></div></section>
+      <section class="c g6 cf-card">${cab('Privacidad y cuenta', 'Tu ubicación y este dispositivo')}<div class="cf-box" id="cfPriv"></div><p class="sub cf-ver">Spartan Salary · ${esc((window.SS_CFG || {}).VERSION || '')}</p></section>
 </div>`);
 
     const marcar = () => {
