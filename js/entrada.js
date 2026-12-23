@@ -138,7 +138,7 @@
       }, err => ok(err && err.code === 1 ? 'denied' : 'error'), { enableHighAccuracy: false, timeout: primera ? 20000 : 12000, maximumAge: 600000 });
     });
   }
-  SS.ubicacionAlAbrir = () => { try { navigator.permissions.query({ name: 'geolocation' }).then(s => { if (s.state === 'granted') pedirUbicacion(false); }).catch(() => { }); } catch (_) { } };
+  SS.ubicacionAlAbrir = () => { if ((SS.pref || {}).sinUbicacion) return; try { navigator.permissions.query({ name: 'geolocation' }).then(s => { if (s.state === 'granted') pedirUbicacion(false); }).catch(() => { }); } catch (_) { } };
 
   // ---------- presencia (latido mientras la app está a la vista) ----------
   let latT = 0;

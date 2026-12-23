@@ -37,7 +37,10 @@ t('el administrador carga escala, valores, paritaria y lugar', () => {
 });
 t('inicio del usuario con su planilla propia', () => {
   const r = ok(G.llamar('api', mati.token, 'inicio', []));
-  assert.equal(r.usuario.categoria, 'VI'); assert.equal(r.config.escala.length, 2); assert.deepEqual(r.dias, []);
+  assert.equal(r.usuario.categoria, 'VI'); assert.deepEqual(r.dias, []);
+  // solo ve los valores de su categoría; el administrador ve todas
+  assert.deepEqual(r.config.escala.map(x => x.cat), ['VI']); assert.deepEqual(r.usuario.categoriasVistas, ['VI']);
+  assert.equal(ok(G.llamar('api', adm.token, 'inicio', [])).config.escala.length, 2);
   const u = G.__.leerUsuarios_().find(x => x.usuario === 'mati');
   assert.ok(u.ssId && u.ssId !== G.maestra.getId()); assert.deepEqual(G.libros[u.ssId].editores, ['mati@gmail.com']);
 });
@@ -96,5 +99,26 @@ t('recordatorio diario si no cargó el día', () => {
   ok(G.llamar('api', mati.token, 'guardarPerfil', [{ recordatorio: '' }]));
   G.recordatoriosDiarios(); // sin recordatorio: no debe fallar ni avisar
   assert.ok(!ok(G.llamar('api', mati.token, 'avisos', [])).some(a => a.tipo === 'recordatorio'));
+});
+t('aviso del día de cobro según el contador', () => {
+  assert.equal(G.esDiaDeCobro_('2026-12-05', { modo: 'dia', dia: 5 }), true);
+  assert.equal(G.esDiaDeCobro_('2026-02-28', { modo: 'dia', dia: 31 }), true);
+  assert.equal(G.esDiaDeCobro_('2026-12-20', { modo: 'dos', dia: 5, dia2: 20 }), true);
+  assert.equal(G.esDiaDeCobro_('2026-12-06', { modo: 'dos', dia: 5, dia2: 20 }), false);
+  assert.equal(G.esDiaDeCobro_('2026-10-30', { modo: 'habil' }), true);   // el 31/10/2026 es sábado
+  assert.equal(G.esDiaDeCobro_('2026-10-31', { modo: 'habil' }), false);
+  const pf = ok(G.llamar('api', mati.token, 'guardarPerfil', [{ cobro: { modo: 'raro', dia: 99, hora: 'x' }, avisoCobro: false }]));
+  assert.deepEqual(pf.cobro, { modo: 'dia', dia: 31, dia2: 20, hora: '09:00' }); assert.equal(pf.avisoCobro, 'no');
+});
+t('cambiar de categoría no muestra sus valores hasta subir un recibo que coincida', () => {
+  ok(G.llamar('api', mati.token, 'cambiarMiCategoria', ['IX']));
+  let r = ok(G.llamar('api', mati.token, 'inicio', []));
+  assert.equal(r.usuario.categoria, 'IX'); assert.deepEqual(r.config.escala.map(x => x.cat), ['VI']);
+  assert.equal(ok(G.llamar('api', mati.token, 'desbloquearCategoria', ['IX', '2026-11', 999999])).ok, false);
+  assert.equal(ok(G.llamar('api', mati.token, 'desbloquearCategoria', ['IX', '2026-11', 1272000])).ok, true);
+  r = ok(G.llamar('api', mati.token, 'inicio', []));
+  assert.deepEqual(r.config.escala.map(x => x.cat).sort(), ['IX', 'VI']);
+  falla(G.llamar('api', mati.token, 'miPerfil', ['Otro Nombre', null]), /administrador/);
+  ok(G.llamar('api', mati.token, 'cambiarMiCategoria', ['VI']));
 });
 console.log(n + ' pruebas del servidor OK');

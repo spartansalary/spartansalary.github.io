@@ -214,6 +214,28 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await w.click('[data-rem="0"]'); await w.waitForTimeout(150); await w.evaluate(() => window.scrollTo(0, 0)); await foto(w, '34-web-aumentos');
     await w.click('[data-borrar-aum]'); await w.click('.hoja [data-r="1"]'); await w.waitForTimeout(600);
     if (await w.evaluate(() => SS.aumentosPropios().length)) throw new Error('no se borró el aumento propio');
+    await w.goto(B + '#perfil'); await w.waitForSelector('[data-pago="mismo"]');
+    await w.click('[data-pago="mismo"]'); await w.click('[data-guardar]'); await w.waitForTimeout(700);
+    if (await w.evaluate(() => SS.desfasePago()) !== 0) throw new Error('no guardó "mismo mes"');
+    await w.goto(B + '#recibo'); await w.waitForTimeout(600);
+    if (!(await w.evaluate(() => document.body.innerText.includes('Recibo de ' + SS.nombreMes(SS.mesISO()).toLowerCase())))) throw new Error('con "mismo mes" el recibo no es el del mes');
+    await w.evaluate(() => { SS.estado.mesRecibo = ''; });
+    await w.goto(B + '#perfil'); await w.waitForSelector('[data-pago="vencido"]'); await w.click('[data-pago="vencido"]'); await w.click('[data-guardar]'); await w.waitForTimeout(700);
+    if (await w.evaluate(() => SS.desfasePago()) !== 1) throw new Error('no volvió a mes vencido');
+    await w.evaluate(() => window.scrollTo(0, 0)); await foto(w, '35-web-perfil');
+    // categoría sin habilitar: se ve con candado y el aviso
+    if (!(await w.evaluate(() => SS.esAdmin()))) { await w.click('[data-cat="IX"]'); await w.waitForSelector('.pf-catnota.bloq'); await foto(w, '35b-web-perfil-categoria'); await w.click(`[data-cat="${await w.evaluate(() => SS.sesion.categoria)}"]`); }
+    // imagen de seguridad desde el usuario del menú
+    await w.click('[data-yo-img]'); await w.waitForSelector('.img-grid'); await w.click('.img-grid [data-av="av4"]'); await foto(w, '35c-web-imagen');
+    await w.click('.hoja [data-ok]'); await w.waitForTimeout(700);
+    if (await w.evaluate(() => SS.sesion.imagen) !== 'av4') throw new Error('no cambió la imagen');
+    // bonos desde Cargar día
+    await w.goto(B + '#cargar'); await w.waitForSelector('[data-bono]'); await w.click('[data-bono]'); await w.click('.hoja [data-bt="productividad"]'); await w.click('.hoja [data-bc="1"]'); await w.click('.hoja [data-ok]'); await w.waitForTimeout(700);
+    const bon = await w.evaluate(() => (SS.D().perfil.bonos || []).filter(b => b.mes === SS.mesISO()));
+    if (!bon.some(b => b.tipo === 'productividad' && b.cantidad === 2)) throw new Error('no se agregó el bono: ' + JSON.stringify(bon));
+    await w.waitForSelector('.bonos-d [data-qbono]'); await w.evaluate(() => window.scrollTo(0, 0)); await w.waitForTimeout(200); await foto(w, '35d-web-bonos');
+    await w.click('.bonos-d [data-qbono]'); await w.waitForTimeout(600);
+    await w.goto(B + '#avisos'); await w.waitForSelector('.nt-seg'); await w.waitForTimeout(400); await foto(w, '36-web-avisos');
   });
   await paso('admin web', async () => {
     const x = await nuevo({ width: 1440, height: 1000 });

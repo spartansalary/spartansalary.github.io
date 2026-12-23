@@ -5,42 +5,96 @@
   const CATS = ['IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 
   // ================= PERFIL =================
+  /** Antigüedad desde la fecha de ingreso hasta hoy: { a, m, d, txt }. */
+  SS.antiguedadDe = ingreso => {
+    if (!ingreso) return null;
+    const i = new Date(ingreso + 'T12:00:00'), h = new Date(); h.setHours(12, 0, 0, 0);
+    if (i > h) return { a: 0, m: 0, d: 0, txt: 'todavía no empezó' };
+    let a = h.getFullYear() - i.getFullYear(), m = h.getMonth() - i.getMonth(), d = h.getDate() - i.getDate();
+    if (d < 0) { m--; d += new Date(h.getFullYear(), h.getMonth(), 0).getDate(); }
+    if (m < 0) { a--; m += 12; }
+    const p = [a ? a + (a === 1 ? ' año' : ' años') : '', m ? m + (m === 1 ? ' mes' : ' meses') : '', d ? d + (d === 1 ? ' día' : ' días') : ''].filter(Boolean);
+    return { a, m, d, txt: p.length ? (p.length > 1 ? p.slice(0, -1).join(', ') + ' y ' + p[p.length - 1] : p[0]) : 'hoy empezó' };
+  };
+
+  // ================= MIS DATOS =================
   SS.pantallas.perfil = () => {
-    const u = SS.sesion || {}, p = SS.D().perfil || {};
-    const v = SS.pintar('perfil', 'Mi perfil', '@' + u.usuario, `<div class="grilla">
-      <section class="c g5" style="text-align:center">${SS.avatar(u.imagen, 96, true).replace('class="av', 'style="margin:6px auto 12px" class="av')}
-        <b class="h" style="font-size:20px;display:block">${esc(u.nombre || u.usuario)}</b><span class="sub">@${esc(u.usuario)} · ${esc(SS.CAT_LBL(u.categoria))}${u.rol === 'admin' ? ' · Administrador' : ''}</span>
-        <p class="k" style="margin:18px 0 8px;text-align:left">Imagen de seguridad</p><div class="avs" id="pAvs" style="grid-template-columns:repeat(6,1fr)">${SS.AVATARES.map(a => `<button data-av="${a}" class="${a === u.imagen ? 'on' : ''}" aria-label="Imagen ${a.slice(2)}"><img src="img/${a}.jpg" alt=""></button>`).join('')}</div></section>
-      <section class="c g7"><div class="tit"><h3>Datos de trabajo</h3></div>
-        <label class="campo"><span>Nombre y apellido</span><input class="in" name="nombre" value="${esc(u.nombre || '')}"></label>
-        <div class="segs"><label class="campo" style="flex:1"><span>Categoría</span><select class="in" name="categoria">${CATS.map(c => `<option ${c === u.categoria ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
-          <label class="campo" style="flex:1"><span>Fecha de ingreso</span><input class="in" type="date" name="ingreso" value="${esc(u.ingreso || '')}"></label></div>
-        <label class="campo"><span>Años de antigüedad reconocidos (si no cargás la fecha de ingreso)</span><input class="in" type="number" min="0" max="60" name="antig" value="${esc(p.antiguedadAnios || 0)}"></label>
-        <div class="segs"><label class="campo" style="flex:1"><span>Lugar habitual</span><input class="in" name="lugar" maxlength="60" value="${esc(p.lugar || '')}"></label>
-          <label class="campo" style="flex:1"><span>Dormís en</span><select class="in" name="aloj">${[['hotel', 'Hotel'], ['trailer', 'Tráiler'], ['casa', 'Casa']].map(([k, n]) => `<option value="${k}" ${p.alojamiento === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
-        <button class="btn ancho" data-guardar>Guardar</button></section>
-      <section class="c g6"><div class="tit"><h3>Bonos del mes</h3></div><p class="sub" style="margin-top:0">Desmontaje y productividad: el administrador carga el valor; vos cargás cuántos te tocaron.</p>
-        ${(p.bonos || []).slice().reverse().map((b, i) => `<div class="fila"><span>${esc(SS.nombreMes(b.mes))} · ${b.tipo === 'productividad' ? 'Productividad' : 'Desmontaje'} × ${b.cantidad}</span><button class="btn-ic" data-qbono="${(p.bonos.length - 1 - i)}" aria-label="Quitar">${SS.ic.basura}</button></div>`).join('') || '<p class="sub">Sin bonos cargados.</p>'}
-        <div class="segs" style="margin-top:10px"><input class="in" type="month" name="bMes" value="${SS.mesISO()}" aria-label="Mes"><select class="in" name="bTipo" aria-label="Tipo"><option value="desmontaje">Desmontaje</option><option value="productividad">Productividad</option></select><input class="in" type="number" min="0" name="bCant" value="1" aria-label="Cantidad" style="max-width:90px"></div>
-        <button class="btn sec chico" style="margin-top:10px" data-bono>Agregar bono</button></section>
-      <section class="c g6"><div class="tit"><h3>Seguridad</h3></div>
-        <button class="btn sec ancho" data-clave>Cambiar contraseña</button>
-        <button class="btn sec ancho" style="margin-top:10px" data-usuario>Cambiar nombre de usuario</button></section></div>`);
-    let img = u.imagen;
+    const u = SS.sesion || {}, D = SS.D(), cfg = D.config || {}, adm = SS.esAdmin();
+    const vistas = adm ? CATS : (u.categoriasVistas && u.categoriasVistas.length ? u.categoriasVistas : [u.categoria]);
+    let cat = u.categoria, pago = SS.desfasePago() ? 'vencido' : 'mismo', ingreso = u.ingreso || '';
+    const hoy = SS.hoyISO(), hist = (D.diagrama || []).filter(h => h.desde <= hoy).sort((a, b) => a.desde.localeCompare(b.desde)).pop();
+    const diagTxt = hist ? hist.bloques.map(b => b.dias + ' ' + (b.tipo === 'franco' ? 'franco' : b.turno === 'noche' ? 'noche' : b.turno === 'base' ? 'base' : 'día')).join(' · ') : 'Sin cargar';
+    const totPar = (cfg.paritarias || []).reduce((t, x) => t + x.pct, 0), nProp = SS.aumentosPropios().length;
+    const acceso = (href, ic, t, d) => `<a class="pf-ac" href="#${href}"><i class="pf-ic">${SS.ic[ic]}</i><span><b>${t}</b><small>${d}</small></span>${SS.ic.der}</a>`;
+    const S = SSMotor.sueldoDe(SS.mesISO(), u.categoria, cfg, SS.perfilCalc()), vh = SSMotor.valorHora(S);
+    const val = k => { const x = (cfg.valores || []).filter(v => v.clave === k && v.desde <= SS.mesISO()).sort((a, b) => b.desde.localeCompare(a.desde))[0]; return x ? x.valor : (cfg.defecto || {})[k] || 0; };
+    const ant0 = SS.antiguedadDe(ingreso);
+    const v = SS.pintar('perfil', 'Mis datos', '@' + u.usuario + ' · ' + SS.CAT_LBL(u.categoria) + ' · Servicios especiales', `<div class="grilla">
+      <section class="c g4 col pf-yo">
+        <button class="pf-av" data-imagen aria-label="Cambiar imagen de seguridad">${SS.avatar(u.imagen, 92, true)}<i>${SS.ic.lapiz}</i></button>
+        <b class="h pf-nom">${esc(u.nombre || u.usuario)}</b>
+        <span class="sub pf-us">@${esc(u.usuario)}${adm ? ' · Administrador' : ''}</span>
+        <div class="pf-tags"><span class="pill p-vig">${esc(SS.CAT_LBL(u.categoria))}</span>${ant0 ? `<span class="pill">${ant0.a} ${ant0.a === 1 ? 'año' : 'años'} en la empresa</span>` : ''}</div>
+        <div class="pf-datos">
+          <div><span>Nombre y apellido</span><b>${esc(u.nombre || '—')}</b></div>
+          <div><span>Usuario</span><b>@${esc(u.usuario)}</b></div>
+          ${u.email ? `<div><span>Gmail</span><b>${esc(u.email)}</b></div>` : ''}
+          <div><span>Categorías habilitadas</span><b>${adm ? 'Todas' : esc(vistas.join(', '))}</b></div>
+        </div>
+        <p class="sub" style="margin:10px 0 0;font-size:12px">El nombre lo cambia el administrador. La imagen se cambia tocándola o desde tu usuario en el menú.</p>
+        <div class="acciones al-pie" style="margin-top:14px"><button class="btn sec chico" data-clave>Cambiar contraseña</button><button class="btn sec chico" data-usuario>Cambiar usuario</button></div></section>
+      <section class="c g8 col"><div class="tit"><span class="k">Datos de trabajo</span></div>
+        <span class="k sub-k">Categoría</span>
+        <div class="pf-cats" role="radiogroup" aria-label="Categoría">${CATS.map(c => `<button type="button" class="pf-cat${c === cat ? ' on' : ''}${vistas.includes(c) ? '' : ' bloq'}" data-cat="${c}" role="radio" aria-checked="${c === cat}" title="${vistas.includes(c) ? '' : 'Subí un recibo de esta categoría para ver sus valores'}">${c}${vistas.includes(c) ? '' : SS.ic.candado}</button>`).join('')}</div>
+        <p class="pf-catnota"></p>
+        <div class="pf-2">
+          <div><span class="k sub-k">¿Con qué horas te pagan?</span>
+            <div class="segs"><button type="button" class="seg${pago === 'vencido' ? ' on' : ''}" data-pago="vencido">Mes vencido</button><button type="button" class="seg${pago === 'mismo' ? ' on' : ''}" data-pago="mismo">Mismo mes</button></div>
+            <p class="sub pf-pago" style="margin:8px 0 0"></p></div>
+          <div><label class="campo" style="margin:0"><span>Fecha de ingreso a la empresa</span><input class="in" type="date" name="ingreso" value="${esc(ingreso)}" max="${hoy}"></label>
+            <p class="sub pf-ant" style="margin:8px 0 0"></p></div>
+        </div>
+        <div class="pf-usa"></div>
+        <button class="btn ancho al-pie" data-guardar style="margin-top:16px">Guardar</button></section>
+      <section class="c g6 col"><div class="tit"><span class="k">Tu sueldo fijo hoy</span><span class="sub">${esc(SS.nombreMes(SS.mesISO()))}</span></div>
+        ${S.sinEscala ? `<p class="vacio">${vistas.includes(u.categoria) ? 'Todavía no hay escala cargada para tu categoría.' : 'Los valores de la categoría ' + esc(u.categoria) + ' se habilitan cuando subís un recibo de esa categoría en Control del recibo.'}</p>` : `
+        <div class="fila"><span>Básico</span><b class="num">${SS.fmtPesos(S.basico)}</b></div>
+        <div class="fila"><span>Antigüedad${ant0 ? ' · ' + ant0.a + ' × ' + SS.fmtN(val('antiguedadPct')) + '%' : ''}</span><b class="num">${SS.fmtPesos(S.antiguedad)}</b></div>
+        <div class="fila"><span>Paz social</span><b class="num">${SS.fmtPesos(S.pazSocial)}</b></div>
+        <div class="fila"><span>Adicional torre/campo</span><b class="num">${SS.fmtPesos(S.adicionalCampo)}</b></div>
+        <div class="fila pf-tot"><span><b>Valor hora</b> <small class="sub">(suma ÷ 180)</small></span><b class="num pos">${SS.fmtPesos(vh)}</b></div>`}</section>
+      <section class="c g6 col"><div class="tit"><span class="k">Tu configuración</span></div>
+        ${acceso('diagrama', 'diagrama', 'Mi diagrama', esc(diagTxt))}
+        ${acceso('aumentos', 'aumento', 'Aumentos', (cfg.paritarias || []).length ? SS.fmtN(totPar) + '% de paritaria' + (nProp ? ' · ' + nProp + (nProp === 1 ? ' aumento propio' : ' aumentos propios') : '') : 'Sin paritarias cargadas')}
+        ${acceso('vacaciones', 'vac', 'Vacaciones', 'Te corresponden ' + (ant0 ? [14, 21, 28, 35][ant0.a < 5 ? 0 : ant0.a < 10 ? 1 : ant0.a < 20 ? 2 : 3] : 14) + ' días por año')}
+        ${acceso('ajustes', 'ajustes', 'Configuraciones', 'Tema, avisos, ubicación y contador de cobro')}</section>
+    </div>`);
+    const pintarDinamico = () => {
+      const ok = vistas.includes(cat);
+      v.querySelector('.pf-catnota').innerHTML = cat === u.categoria && ok ? '' : ok ? `Vas a pasar a <b>${esc(SS.CAT_LBL(cat))}</b>. Ya tenés sus valores habilitados.`
+        : `${SS.ic.candado} Podés pasar a <b>${esc(SS.CAT_LBL(cat))}</b>, pero sus valores no se muestran hasta que subas un recibo de esa categoría en <a href="#recibo">Control del recibo</a>. Así nadie ve lo que cobran las otras categorías.`;
+      v.querySelector('.pf-catnota').className = 'pf-catnota' + (ok ? '' : ' bloq');
+      v.querySelector('.pf-pago').textContent = pago === 'vencido' ? 'Ej.: en enero cobrás las horas de diciembre.' : 'Ej.: en enero cobrás las horas de enero.';
+      const a = SS.antiguedadDe(ingreso);
+      v.querySelector('.pf-ant').innerHTML = a ? `Antigüedad al día de hoy: <b>${a.txt}</b>` : 'Cargá la fecha para calcular tu antigüedad.';
+      const vac = a ? [14, 21, 28, 35][a.a < 5 ? 0 : a.a < 10 ? 1 : a.a < 20 ? 2 : 3] : null;
+      v.querySelector('.pf-usa').innerHTML = a ? `<div><b class="h">${a.a}</b><span>${a.a === 1 ? 'año' : 'años'} de antigüedad en el recibo</span></div><div><b class="h">${vac}</b><span>días de vacaciones por año</span></div><div><b class="h">${SS.fmtN(val('antiguedadPct') * a.a)}%</b><span>del básico por antigüedad</span></div>` : '';
+    };
+    pintarDinamico();
+    v.querySelector('[name=ingreso]').addEventListener('input', e => { ingreso = e.target.value; pintarDinamico(); });
     v.addEventListener('click', async e => {
-      const a = e.target.closest('[data-av]');
-      if (a) { img = a.dataset.av; v.querySelectorAll('#pAvs button').forEach(x => x.classList.toggle('on', x === a)); await SS.conBoton(null, async () => { const r = await SS.api('miPerfil', null, img); Object.assign(SS.sesion, r); SS.guardarSesion(SS.sesion, true); SS.toast('Imagen actualizada'); SS.ir(); }); }
       const b = e.target.closest('button'); if (!b) return;
-      const q = n => v.querySelector(`[name=${n}]`).value;
-      if ('guardar' in b.dataset) await SS.conBoton(b, async () => {
-        if (q('nombre').trim() !== (u.nombre || '')) { const r = await SS.api('miPerfil', q('nombre'), null); Object.assign(SS.sesion, r); }
-        await SS.api('cambiarMiCategoria', q('categoria'), q('ingreso'));
-        SS.D().perfil = await SS.api('guardarPerfil', { antiguedadAnios: Number(q('antig')) || 0, lugar: q('lugar'), alojamiento: q('aloj') });
-        Object.assign(SS.sesion, { categoria: q('categoria'), ingreso: q('ingreso') }); SS.guardarSesion(SS.sesion, true);
-        SS.toast('Perfil guardado'); SS.ir();
+      if ('imagen' in b.dataset) return SS.elegirImagen();
+      if (b.dataset.cat) { cat = b.dataset.cat; v.querySelectorAll('[data-cat]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }); pintarDinamico(); return; }
+      if (b.dataset.pago) { pago = b.dataset.pago; v.querySelectorAll('[data-pago]').forEach(x => x.classList.toggle('on', x === b)); pintarDinamico(); return; }
+      if ('guardar' in b.dataset) return SS.conBoton(b, async () => {
+        await SS.api('cambiarMiCategoria', cat, ingreso);
+        localStorage.setItem('ss-pago', pago); SS.estado.mesRecibo = '';
+        const pf = await SS.api('guardarPerfil', { pago });
+        SS.D().perfil = Object.assign({}, pf, pf && pf.pago ? {} : { pago });
+        Object.assign(SS.sesion, { categoria: cat, ingreso }); SS.guardarSesion(SS.sesion, !!localStorage.getItem('ss_ses'));
+        SS.toast('Datos guardados'); SS.ir();
       });
-      if ('bono' in b.dataset) await SS.conBoton(b, async () => { const bonos = (p.bonos || []).concat([{ mes: q('bMes'), tipo: q('bTipo'), cantidad: Number(q('bCant')) || 0 }]); SS.D().perfil = await SS.api('guardarPerfil', { bonos }); SS.ir(); });
-      if (b.dataset.qbono) await SS.conBoton(b, async () => { const bonos = (p.bonos || []).filter((_, i) => i !== Number(b.dataset.qbono)); SS.D().perfil = await SS.api('guardarPerfil', { bonos }); SS.ir(); });
       if ('clave' in b.dataset) {
         const { h, cerrar } = SS.hoja(`<h2>Cambiar contraseña</h2><label class="campo"><span>Contraseña actual</span><input class="in" type="password" name="a" autocomplete="current-password"></label>
           <label class="campo"><span>Nueva (mínimo 8)</span><input class="in" type="password" name="n" autocomplete="new-password"></label><label class="campo"><span>Repetila</span><input class="in" type="password" name="r" autocomplete="new-password"></label>
@@ -58,6 +112,20 @@
           const s = await SS.api('cambiarMiUsuario', h.querySelector('[name=u]').value, h.querySelector('[name=c]').value, true); SS.guardarSesion(s, true); cerrar(); SS.toast('Usuario cambiado'); SS.ir();
         });
       }
+    });
+  };
+
+  /** Imagen de seguridad (como Finance): se abre tocando tu usuario en el menú o la foto de Mis datos. */
+  SS.elegirImagen = () => {
+    const u = SS.sesion || {}; let img = u.imagen;
+    const { h, cerrar } = SS.hoja(`<div class="img-seg"><h2>Imagen de seguridad actual</h2><div class="img-act">${SS.avatar(img, 96, true)}</div>
+      <p class="sub">Seleccioná la imagen para reemplazar tu avatar. Es una medida de seguridad para proteger tu cuenta: la ves cada vez que entrás.</p>
+      <div class="img-grid">${SS.AVATARES.map(a => `<button type="button" data-av="${a}" class="${a === img ? 'on' : ''}" aria-label="Imagen ${a.slice(2)}"><img src="img/${a}.jpg" alt=""><i>${SS.ic.check}</i></button>`).join('')}</div>
+      <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Guardar</button></div></div>`);
+    h.addEventListener('click', e => { const a = e.target.closest('[data-av]'); if (!a) return; img = a.dataset.av; h.querySelectorAll('[data-av]').forEach(x => x.classList.toggle('on', x === a)); h.querySelector('.img-act').innerHTML = SS.avatar(img, 96, true); });
+    h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => {
+      if (img === u.imagen) return cerrar();
+      const r = await SS.api('miPerfil', null, img); Object.assign(SS.sesion, r); SS.guardarSesion(SS.sesion, !!localStorage.getItem('ss_ses')); cerrar(); SS.toast('Imagen actualizada'); SS.ir();
     });
   };
 
@@ -94,25 +162,96 @@
     });
   };
 
-  // ================= NOTIFICACIONES (campanita) =================
+  // ================= NOTIFICACIONES (como Finance) =================
+  const QUE_AVISAMOS = [
+    ['⏰', 'Cargar el día', 'Si trabajaste y no cargaste las horas, a la hora que elijas en Configuraciones'],
+    ['🚚', 'Subida al campo', 'El día antes de subir según tu diagrama'],
+    ['📈', 'Paritarias y escalas', 'Cuando el administrador carga una paritaria o valores nuevos'],
+    ['📅', 'Feriados', 'Cuando se carga un feriado: si trabajás ese día, va al 100%'],
+    ['💰', 'Día de cobro', 'El día que cobrás, a la hora de tu contador de cobro'],
+    ['📣', 'Mensajes del administrador', 'Novedades y avisos importantes para vos']
+  ];
+  const ICO_AV = { registro: '🙋', paritaria: '📈', recordatorio: '⏰', feriado: '📅', bienvenida: '🎉', info: '📣', cobro: '💰' };
+  const IC_SOBRE = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3.5 7.5l8.5 6 8.5-6"/></svg>';
+  const IC_REC = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l2.6-7.2A2 2 0 017.5 4.5h9a2 2 0 011.9 1.3L21 13"/><path d="M3 13v5a2 2 0 002 2h14a2 2 0 002-2v-5h-5l-1.5 2.5h-5L8 13z"/></svg>';
+  const IC_ENV = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2.5L10.5 13.5"/><path d="M21.5 2.5l-6.8 19-4.2-8-8-4.2z"/></svg>';
   SS.pantallas.avisos = async () => {
-    const v = SS.pintar('avisos', 'Notificaciones', '', '<div id="av"><div class="esqueleto"></div><div class="esqueleto"></div></div>');
-    let lista = [];
-    try { lista = await SS.api('avisos'); SS.api('avisosLeidos').then(() => SS.refrescarAvisos()).catch(() => { }); } catch (e) { SS.toast(e.message, true); }
-    const cont = document.getElementById('av'); if (!cont) return;
-    const ICO = { registro: '🙋', paritaria: '📈', recordatorio: '⏰', feriado: '📅', bienvenida: '🎉', info: '📣' };
-    const pintar = () => {
-      cont.innerHTML = `<section class="c">${lista.length ? lista.map(a => `<div class="fila" style="align-items:flex-start">
-        <span style="display:flex;gap:10px"><span style="font-size:20px">${ICO[a.tipo] || '🔔'}</span><span><b style="color:var(--tx)">${esc(a.titulo)}</b>${a.leido ? '' : ' <span class="tag v">Nuevo</span>'}<br><small class="sub">${esc(a.texto)}</small><br><small class="sub">${esc(a.fecha)}${a.de ? ' · ' + esc(a.de) : ''}</small>
-        ${a.tipo === 'registro' && a.estado === 'pendiente' && SS.esAdmin() ? `<div class="acciones" style="margin-top:8px"><button class="btn peligro chico" data-reg="${esc(a.datos.usuario)}" data-ok="0">Rechazar</button><button class="btn chico" data-reg="${esc(a.datos.usuario)}" data-ok="1">Aprobar</button></div>` : a.tipo === 'registro' && a.estado ? `<br><span class="tag">${esc(a.estado)}</span>` : ''}</span></span>
-        <button class="btn-ic" data-borrar="${a.id}" aria-label="Eliminar">${SS.ic.basura}</button></div>`).join('') : '<p class="vacio">No tenés notificaciones.</p>'}</section>`;
+    const adm = SS.esAdmin();
+    let panel = SS.estado.avPanel || 'recibidas', filtro = SS.estado.avFiltro || 'noleidas';
+    if (!adm && panel !== 'recibidas') panel = 'recibidas';
+    const v = SS.pintar('avisos', 'Notificaciones', 'Tus avisos en este dispositivo', `<div class="grilla">
+      <div class="g5 pila"><section class="c col nt-hero" id="ntHero"></section>
+        <section class="c col"><div class="tit"><span class="k">Qué te avisamos</span></div>
+          ${QUE_AVISAMOS.concat(adm ? [['🙋', 'Pedidos de cuenta', 'Cuando alguien quiere registrarse y espera tu aprobación']] : []).map(t => `<div class="nt-row"><span class="nt-ic">${t[0]}</span><span><b>${t[1]}</b><small>${t[2]}</small></span></div>`).join('')}</section>
+        <div class="nt-cards">${(adm ? [['enviar', IC_SOBRE, 'Enviar notificación', 'Elegí a quién y escribí el mensaje']] : []).concat([['recibidas', IC_REC, 'Recibidas', 'Lo que te llegó']], adm ? [['enviadas', IC_ENV, 'Enviadas', 'Lo que enviaste a los usuarios']] : []).map(([k, ic, t, d]) => `<button type="button" class="nt-card${panel === k ? ' on' : ''}" data-panel="${k}"><span class="nt-cic">${ic}</span><span><b>${t}</b><small>${d}</small></span>${SS.ic.der}</button>`).join('')}</div></div>
+      <section class="c g7 col nt-der" id="ntDer"><div class="esqueleto" style="height:200px"></div></section></div>`);
+    const hero = v.querySelector('#ntHero'), der = v.querySelector('#ntDer');
+    let est = null;
+    const pintarHero = () => {
+      const soporta = 'Notification' in window, perm = soporta ? Notification.permission : 'na', activa = perm === 'granted';
+      const [col, tit, sub] = !soporta ? ['#FFC233', 'Disponible en la app instalada', 'Abrí Spartan Salary desde el ícono de tu pantalla de inicio para recibir las notificaciones.']
+        : perm === 'denied' ? ['#FF5A5F', 'Bloqueadas en este dispositivo', 'Habilitalas desde los ajustes del navegador o del celular para recibir los avisos.']
+        : activa ? ['#39FF14', 'Activas en este dispositivo', 'Te llegan los avisos aunque la app esté cerrada.'] : ['#FFC233', 'Falta activarlas', 'Activalas para recibir tus avisos en este dispositivo.'];
+      hero.innerHTML = `<div class="nt-bell" style="--nc:${col}">${SS.ic.campana}</div><span class="nt-pill" style="--nc:${col}">${tit}</span>
+        <p class="sub">${sub}${est && est.dispositivos ? ' · ' + est.dispositivos + (est.dispositivos === 1 ? ' dispositivo registrado' : ' dispositivos registrados') : ''}</p>
+        <div class="acciones">${activa ? '' : '<button class="btn chico" data-push>Activar notificaciones</button>'}<button class="btn sec chico" data-probar>Enviar una de prueba</button></div>`;
     };
-    pintar();
-    cont.addEventListener('click', async e => {
-      const r = e.target.closest('[data-reg]');
-      if (r) await SS.conBoton(r, async () => { await SS.api('adminResolverRegistro', r.dataset.reg, r.dataset.ok === '1'); SS.toast(r.dataset.ok === '1' ? 'Usuario aprobado' : 'Solicitud rechazada'); lista = await SS.api('avisos'); pintar(); });
-      const b = e.target.closest('[data-borrar]');
-      if (b) await SS.conBoton(b, async () => { await SS.api('avisosEliminar', [Number(b.dataset.borrar)]); lista = lista.filter(x => String(x.id) !== b.dataset.borrar); pintar(); });
+    pintarHero();
+    SS.api('pushEstado').then(r => { est = r; pintarHero(); }).catch(() => { });
+    let lista = [], pap = null, env = null, usuarios = null;
+    const tarjeta = (a, enPap) => `<div class="nt-av${a.leido || enPap ? '' : ' nuevo'}"><span class="nt-ic">${ICO_AV[a.tipo] || '🔔'}</span>
+      <div class="nt-txt"><b>${esc(a.titulo)}</b><p>${esc(a.texto)}</p><small>${esc(a.fecha)}${a.de ? ' · de ' + esc(a.de) : ''}</small>
+        ${enPap ? `<div class="nt-pap"><small class="${(a.diasRestantes ?? 7) <= 2 ? 'neg' : ''}">Se elimina para siempre en ${a.diasRestantes ?? 7} ${(a.diasRestantes ?? 7) === 1 ? 'día' : 'días'}</small><button class="btn sec chico" data-restaurar="${a.id}">↩ Restaurar</button></div>` : ''}
+        ${a.tipo === 'registro' && a.estado === 'pendiente' && adm && !enPap ? `<div class="acciones" style="margin-top:8px"><button class="btn peligro chico" data-reg="${esc(a.datos.usuario)}" data-ok="0">Rechazar</button><button class="btn chico" data-reg="${esc(a.datos.usuario)}" data-ok="1">Aprobar</button></div>` : a.tipo === 'registro' && a.estado ? `<span class="pill">${esc(a.estado)}</span>` : ''}</div>
+      <button class="btn-ic" data-${enPap ? 'borrar-def' : 'borrar'}="${a.id}" aria-label="${enPap ? 'Borrar para siempre' : 'Eliminar'}">${SS.ic.basura}</button></div>`;
+    const pintarDer = async () => {
+      v.querySelectorAll('[data-panel]').forEach(b => b.classList.toggle('on', b.dataset.panel === panel));
+      if (panel === 'enviar') {
+        if (!usuarios) { der.innerHTML = '<div class="esqueleto" style="height:200px"></div>'; try { usuarios = (await SS.api('adminListar')).usuarios.filter(u => u.activo); } catch (e) { der.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; } }
+        der.innerHTML = `<div class="tit"><span class="k">Enviar notificación</span></div>
+          <label class="campo"><span>Para</span><select class="in" name="para"><option value="@todos">Todos los usuarios</option>${usuarios.map(u => `<option value="${esc(u.usuario)}">${esc(u.nombre || u.usuario)} (@${esc(u.usuario)})</option>`).join('')}</select></label>
+          <label class="campo"><span>Título</span><input class="in" name="t" maxlength="80" placeholder="Ej.: Nueva escala cargada"></label>
+          <label class="campo"><span>Mensaje</span><textarea class="in" name="m" maxlength="500" rows="5"></textarea></label>
+          <button class="btn ancho al-pie" data-env>Enviar</button>`;
+        return;
+      }
+      if (panel === 'enviadas') {
+        if (!env) { der.innerHTML = '<div class="esqueleto" style="height:200px"></div>'; try { env = await SS.api('avisosEnviados'); } catch (e) { der.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; } }
+        der.innerHTML = `<div class="tit"><span class="k">Enviadas</span><span class="sub">${env.length} ${env.length === 1 ? 'mensaje' : 'mensajes'}</span></div>` + (env.length ? env.map(a => `<div class="nt-av"><span class="nt-ic">📣</span><div class="nt-txt"><b>${esc(a.titulo)}</b><p>${esc(a.texto)}</p><small>${esc(a.fecha)} · para ${esc(a.para === '@todos' ? 'todos' : a.para)}</small></div><button class="btn-ic" data-borrar-env="${a.id}" aria-label="Eliminar">${SS.ic.basura}</button></div>`).join('') : '<p class="vacio">Todavía no enviaste notificaciones.</p>');
+        return;
+      }
+      const seg = `<div class="segs nt-seg">${[['noleidas', 'No leídas'], ['leidas', 'Leídas'], ['papelera', 'Eliminadas']].map(([k, n]) => `<button class="seg${filtro === k ? ' on' : ''}" data-filtro="${k}">${n}</button>`).join('')}</div>`;
+      if (filtro === 'papelera') {
+        if (!pap) { der.innerHTML = seg + '<div class="esqueleto" style="height:160px"></div>'; try { pap = await SS.api('avisosPapelera'); } catch (e) { der.innerHTML = seg + `<p class="err">${esc(e.message)}</p>`; return; } }
+        der.innerHTML = seg + '<p class="sub" style="text-align:center;margin:4px 0 10px">Podés restaurar una notificación eliminada durante 7 días. Después se borra sola.</p>' + (pap.length ? pap.map(a => tarjeta(a, true)).join('') : '<p class="vacio">No hay notificaciones eliminadas.</p>');
+        return;
+      }
+      const pend = a => adm && a.tipo === 'registro' && a.estado === 'pendiente';
+      const ver = lista.filter(a => filtro === 'leidas' ? a.leido && !pend(a) : !a.leido || pend(a));
+      der.innerHTML = seg + (ver.length ? ver.map(a => tarjeta(a, false)).join('') + `<button class="btn sec chico al-pie" data-borrar-todas style="align-self:center;margin-top:12px">Eliminar todas</button>`
+        : `<p class="vacio">${filtro === 'leidas' ? 'No tenés notificaciones leídas.' : 'No tenés notificaciones sin leer.'}</p>`);
+    };
+    try { lista = await SS.api('avisos'); } catch (e) { SS.toast(e.message, true); }
+    pintarDer();
+    if (lista.some(a => !a.leido)) SS.api('avisosLeidos').then(() => { lista.forEach(a => { a.leido = true; }); SS.refrescarAvisos(); }).catch(() => { });
+    v.addEventListener('click', async e => {
+      const b = e.target.closest('button'); if (!b) return;
+      const ds = b.dataset;
+      if (ds.panel) { panel = SS.estado.avPanel = ds.panel; pintarDer(); return; }
+      if (ds.filtro) { filtro = SS.estado.avFiltro = ds.filtro; pintarDer(); return; }
+      if ('push' in ds) return SS.conBoton(b, async () => { await SS.pushActivar(); SS.toast('Notificaciones activas en este dispositivo'); pintarHero(); });
+      if ('probar' in ds) return SS.conBoton(b, async () => { const r = await SS.api('pushProbar'); SS.toast(r.ok ? 'Enviada: te llega en unos segundos' : (r.detalle || 'No se pudo enviar'), !r.ok); });
+      if (ds.reg) return SS.conBoton(b, async () => { await SS.api('adminResolverRegistro', ds.reg, ds.ok === '1'); SS.toast(ds.ok === '1' ? 'Usuario aprobado' : 'Solicitud rechazada'); lista = await SS.api('avisos'); pintarDer(); });
+      if (ds.borrar) return SS.conBoton(b, async () => { await SS.api('avisosEliminar', [Number(ds.borrar)]); lista = lista.filter(x => String(x.id) !== ds.borrar); pap = null; pintarDer(); });
+      if ('borrarTodas' in ds) { const ids = lista.filter(a => filtro === 'leidas' ? a.leido : !a.leido).map(a => a.id); if (ids.length && await SS.confirmar('Eliminar todas', 'Pasan a Eliminadas y se pueden restaurar durante 7 días.', 'Eliminar', true)) await SS.conBoton(b, async () => { await SS.api('avisosEliminar', ids); lista = lista.filter(a => !ids.includes(a.id)); pap = null; pintarDer(); }); return; }
+      if (ds.restaurar) return SS.conBoton(b, async () => { await SS.api('avisosRestaurar', [Number(ds.restaurar)]); pap = null; lista = await SS.api('avisos'); pintarDer(); SS.toast('Notificación restaurada'); });
+      if (ds.borrarDef) return SS.conBoton(b, async () => { await SS.api('avisosBorrarDef', [Number(ds.borrarDef)]); pap = pap.filter(x => String(x.id) !== ds.borrarDef); pintarDer(); });
+      if (ds.borrarEnv) return SS.conBoton(b, async () => { await SS.api('avisosEliminar', [Number(ds.borrarEnv)]); env = env.filter(x => String(x.id) !== ds.borrarEnv); pintarDer(); });
+      if ('env' in ds) return SS.conBoton(b, async () => {
+        const q = n => der.querySelector(`[name=${n}]`).value;
+        const r = await SS.api('adminEnviarAviso', q('para'), q('t'), q('m'));
+        SS.toast('Enviada' + (r.ok ? ' · llegó a ' + r.ok + (r.ok === 1 ? ' celular' : ' celulares') : r.detalle ? ' · ' + r.detalle : '')); env = null; panel = SS.estado.avPanel = 'enviadas'; pintarDer();
+      });
     });
   };
 })();

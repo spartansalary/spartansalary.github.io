@@ -185,18 +185,6 @@
   };
 
   // ================= ENVIAR NOTIFICACIÓN =================
-  SS.pantallas['admin-avisos'] = async () => {
-    const v = SS.pintar('admin-avisos', 'Enviar notificación', 'A todos o a quien elijas', '<div id="an"><div class="esqueleto"></div></div>');
-    let L, env; try { [L, env] = await Promise.all([SS.api('adminListar'), SS.api('avisosEnviados')]); } catch (e) { SS.toast(e.message, true); return; }
-    const cont = document.getElementById('an'); if (!cont) return;
-    cont.innerHTML = `<div class="grilla"><section class="c g6"><label class="campo"><span>Para</span><select class="in" name="para"><option value="@todos">Todos</option>${L.usuarios.filter(u => u.activo).map(u => `<option value="${esc(u.usuario)}">${esc(u.nombre || u.usuario)}</option>`).join('')}</select></label>
-      <label class="campo"><span>Título</span><input class="in" name="t" maxlength="80"></label><label class="campo"><span>Mensaje</span><textarea class="in" name="m" maxlength="500"></textarea></label>
-      <button class="btn ancho" data-env>Enviar</button></section>
-      <section class="c g6"><div class="tit"><h3>Enviadas</h3></div>${env.map(a => `<div class="fila"><span><b>${esc(a.titulo)}</b><br><small class="sub">${esc(a.texto)}</small><br><small class="sub">${esc(a.fecha)} · para ${esc(a.para === '@todos' ? 'todos' : a.para)}</small></span></div>`).join('') || '<p class="vacio">Todavía no enviaste notificaciones.</p>'}</section></div>`;
-    cont.querySelector('[data-env]').onclick = e => SS.conBoton(e.currentTarget, async () => {
-      const q = n => cont.querySelector(`[name=${n}]`).value;
-      const r = await SS.api('adminEnviarAviso', q('para'), q('t'), q('m'));
-      SS.toast('Enviada' + (r.ok ? ' · llegó a ' + r.ok + (r.ok === 1 ? ' celular' : ' celulares') : r.detalle ? ' · ' + r.detalle : '')); SS.ir();
-    });
-  };
+  // Enviar notificación ahora está dentro de Notificaciones (como Finance)
+  SS.pantallas['admin-avisos'] = () => { SS.estado.avPanel = 'enviar'; location.hash = 'avisos'; };
 })();

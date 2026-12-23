@@ -381,9 +381,36 @@
         }
       } catch (e) { cuerpo = `<p class="err">${esc(e.message)}</p>`; }
       return `<section class="c g6 col cargar-der" aria-live="polite"><div class="tit"><span class="k k-acc">Así se liquida · ${esc(fechaLarga(st.fecha))}</span></div>${cuerpo}
+        ${bonosHTML()}
         <div class="copiar al-pie"><button class="btn sec" data-copiar="n">Copiar a días siguientes</button><button class="btn sec" data-copiar="fin" ${finBloque() ? '' : 'disabled title="Este día no está en un bloque de trabajo de tu diagrama"'}>Copiar hasta fin de diagrama</button></div>
         <div class="acciones"><a class="btn sec" href="#calendario">Cancelar</a><button class="btn" data-guardar>${r ? 'Guardar cambios' : 'Guardar día'}</button></div>
         ${r ? '<button class="btn peligro ancho" style="margin-top:10px" data-borrar>Borrar este día</button>' : ''}</section>`;
+    }
+    // bonos del mes (desmontaje y productividad): se cargan desde el día y se pagan en el mes
+    const BONO_N = { desmontaje: 'Montaje / desmontaje', productividad: 'Productividad' };
+    function bonosHTML() {
+      const m = st.fecha.slice(0, 7), bs = ((SS.D().perfil || {}).bonos || []).map((b, i) => Object.assign({ i }, b)).filter(b => b.mes === m);
+      return `<div class="bonos-d"><div><span class="k">Bonos de ${esc(nombreMes(m).toLowerCase())}</span>
+        <div class="chips">${bs.map(b => `<span class="chip">${esc(BONO_N[b.tipo] || b.tipo)} × ${b.cantidad}<button type="button" class="chip-x" data-qbono="${b.i}" aria-label="Quitar bono">${SS.ic.x}</button></span>`).join('') || '<span class="sub">Sin bonos este mes</span>'}</div></div>
+        <button type="button" class="btn sec chico" data-bono>+ Agregar bono</button></div>`;
+    }
+    async function guardarBonos(bonos) { SS.D().perfil = Object.assign({}, SS.D().perfil, await SS.api('guardarPerfil', { bonos })); }
+    function agregarBono() {
+      let tipo = 'desmontaje', cant = 1;
+      const { h, cerrar } = SS.hoja(`<h2>Agregar bono</h2><p class="sub" style="margin-top:-6px">Se suma al sueldo de ${esc(nombreMes(st.fecha.slice(0, 7)).toLowerCase())}. El valor de cada bono lo carga el administrador.</p>
+        <span class="k" style="display:block;margin:12px 0 8px">Tipo de bono</span>
+        <div class="arreglos">${Object.entries(BONO_N).map(([k, n]) => `<button type="button" class="arr${k === tipo ? ' on' : ''}" data-bt="${k}"><i></i><span><b>${n}</b><small>${k === 'productividad' ? 'Por pozo o etapa según tu categoría' : 'Por cada montaje o desmontaje de equipo'}</small></span></button>`).join('')}</div>
+        <span class="k" style="display:block;margin:14px 0 8px">Cantidad</span>
+        <div class="stepper"><button type="button" class="fl" data-bc="-1" aria-label="Menos">−</button><b class="h" data-bcant>1</b><button type="button" class="fl" data-bc="1" aria-label="Más">+</button></div>
+        <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Agregar</button></div>`);
+      h.addEventListener('click', e => {
+        const t = e.target.closest('[data-bt]'); if (t) { tipo = t.dataset.bt; h.querySelectorAll('[data-bt]').forEach(x => x.classList.toggle('on', x === t)); }
+        const c = e.target.closest('[data-bc]'); if (c) { cant = Math.max(1, Math.min(99, cant + Number(c.dataset.bc))); h.querySelector('[data-bcant]').textContent = cant; }
+      });
+      h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => {
+        await guardarBonos(((SS.D().perfil || {}).bonos || []).concat([{ mes: st.fecha.slice(0, 7), tipo, cantidad: cant }]));
+        cerrar(); SS.toast('Bono agregado'); repintar();
+      });
     }
     const pintar = () => { cont.innerHTML = `<div class="grilla par">${izquierda()}${derecha()}</div>`; };
     const repintar = () => { const y = window.scrollY; pintar(); window.scrollTo(0, y); };
@@ -472,6 +499,8 @@
       }
       else if (ds.preset) { aplicarPreset(ds.preset); activo = -1; repintar(); }
       else if (ds.copiar) { copiar(ds.copiar); }
+      else if ('bono' in ds) agregarBono();
+      else if (ds.qbono) { await SS.conBoton(b, async () => { await guardarBonos(((SS.D().perfil || {}).bonos || []).filter((_, i) => i !== Number(ds.qbono))); repintar(); }); }
       else if ('guardar' in ds) {
         if (!st.tramos.length) return SS.toast('Agregá al menos un horario', true);
         await SS.conBoton(b, async () => {

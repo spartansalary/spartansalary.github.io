@@ -180,6 +180,7 @@
     sol: I('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
     luna: I('<path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/>'),
     subir: I('<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>', 22),
+    candado: I('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>', 14),
     viaje: I('<path d="M3 13l2-5a2 2 0 012-1.4h10A2 2 0 0119 8l2 5v5h-2a2 2 0 01-4 0H9a2 2 0 01-4 0H3z"/>', 16)
   };
 
@@ -207,6 +208,13 @@
     return cand.filter(d => d > ahora).sort((a, b) => a - b)[0];
   }
   SS.proximoCobro = proximoCobro;
+  /** El servidor usa el contador de cobro para mandar el aviso "Hoy cobrás": se copia al perfil cuando cambia. */
+  SS.sincronizarCobro = () => {
+    const c = SS.pref.contador || {}, pf = (SS.D() || {}).perfil; if (!pf || !SS.sesion) return;
+    const q = { modo: c.modo || 'dia', dia: Number(c.dia) || 5, dia2: Number(c.dia2) || 20, hora: c.hora || '09:00' }, a = pf.cobro || {};
+    if (a.modo === q.modo && a.dia === q.dia && a.dia2 === q.dia2 && a.hora === q.hora) return;
+    SS.api('guardarPerfil', { cobro: q }).then(r => { if (r && SS.D().perfil) SS.D().perfil.cobro = r.cobro || q; }).catch(() => { });
+  };
   let cuentaT = 0, ultVals = [];
   SS.contadorHTML = () => {
     const c = SS.pref.contador || {};
@@ -266,7 +274,7 @@
     ['Análisis', [['estadisticas', 'Estadísticas', 'est'], ['comparativas', 'Comparativas', 'comp'], ['aumentos', 'Aumentos y paritarias', 'aumento']]],
     ['Cuenta', [['perfil', 'Mi perfil', 'perfil'], ['avisos', 'Notificaciones', 'campana']]]
   ];
-  const MENU_ADMIN = ['Administración', [['admin-usuarios', 'Usuarios', 'usuarios'], ['admin-config', 'Sueldos y paritarias', 'config'], ['admin-ubicaciones', 'Ubicaciones y uso', 'mapa'], ['admin-comparar', 'Comparar compañeros', 'comp'], ['admin-avisos', 'Enviar notificación', 'campana']]];
+  const MENU_ADMIN = ['Administración', [['admin-usuarios', 'Usuarios', 'usuarios'], ['admin-config', 'Sueldos y paritarias', 'config'], ['admin-ubicaciones', 'Ubicaciones y uso', 'mapa'], ['admin-comparar', 'Comparar compañeros', 'comp']]];
   const menuItems = actual => (SS.esAdmin() ? MENU.concat([MENU_ADMIN]) : MENU).map(([t, its]) => `<h6>${t}</h6>` + its.map(([k, n, ic]) =>
     `<a href="#${k}" class="it${actual === k ? ' on' : ''}">${SS.ic[ic].replace(/width="2\d"|height="2\d"/g, m => m.replace(/\d+/, '20'))}<span>${n}</span></a>`).join('')).join('');
 
@@ -280,7 +288,7 @@
       <div class="lado-logo"><img src="img/casco.webp" alt="" style="width:38px;height:auto;filter:drop-shadow(0 0 8px var(--acc-glow))"><div><b>Spartan Salary</b><small>Horas y sueldo</small></div></div>
       <nav>${menuItems(vista)}</nav>
       <button class="salir" data-salir>${SS.ic.salir}<span>Cerrar sesión</span></button>
-      <div class="lado-yo">${SS.avatar(u.imagen, 38)}<span style="flex:1;min-width:0"><b>${esc(u.nombre || u.usuario)}</b><small>${esc(CAT_LBL(u.categoria))}</small></span><a href="#ajustes" class="btn-ic" aria-label="Ajustes">${SS.ic.ajustes}</a></div>
+      <div class="lado-yo"><button type="button" class="yo-img" data-yo-img aria-label="Cambiar imagen de seguridad">${SS.avatar(u.imagen, 38)}<span style="flex:1;min-width:0"><b>${esc(u.usuario)}</b><small>${SS.esAdmin() ? '<i class="yo-adm"></i>Administrador' : esc(CAT_LBL(u.categoria))}</small></span></button><a href="#ajustes" class="btn-ic" aria-label="Configuraciones">${SS.ic.ajustes}</a></div>
     </aside>
     <div class="cuerpo">
       <header class="cab">
@@ -311,6 +319,7 @@
     if (t.closest('[data-cajon]')) { $('[data-cajon-panel]').classList.add('on'); $('[data-velo]').classList.add('on'); return; }
     if (t.closest('[data-velo]') || (t.closest('.cajon a'))) { const c = $('[data-cajon-panel]'); if (c) { c.classList.remove('on'); $('[data-velo]').classList.remove('on'); } }
     if (t.closest('[data-salir]')) { SS.salir(); return; }
+    if (t.closest('[data-yo-img]')) { if (SS.elegirImagen) SS.elegirImagen(); return; }
     const pt = t.closest('[data-poner-tema]'); if (pt) { SS.guardarPref({ tema: pt.dataset.ponerTema }); SS.ir(); return; }
     if (t.closest('[data-cambiar-tema]')) { SS.guardarPref({ tema: document.documentElement.dataset.tema === 'dia' ? 'noche' : 'dia' }); SS.ir(); return; }
     const ir = t.closest('[data-ir]'); if (ir && ir.dataset.ir === 'contador') { SS.pantallas.contador(); }
@@ -348,10 +357,13 @@
     SS.estado.datos = d;
     if (d.usuario) { Object.assign(SS.sesion, d.usuario); SS.guardarSesion(SS.sesion, !!localStorage.getItem('ss_ses')); }
     SS.estado.mesesCargados = {};
+    SS.sincronizarCobro();
     return d;
   };
   SS.D = () => SS.estado.datos || {};
   /** Perfil para los cálculos: suma la fecha de ingreso (la antigüedad se cuenta sola mes a mes). */
+  /** 1 = cobra a mes vencido (en enero, las horas de diciembre); 0 = cobra en el mismo mes. */
+  SS.desfasePago = () => { const p = (SS.D().perfil || {}).pago || localStorage.getItem('ss-pago') || 'vencido'; return p === 'mismo' ? 0 : 1; };
   SS.aumentosPropios = () => { const p = SS.D().perfil || {}; if (Array.isArray(p.aumentos)) return p.aumentos; try { return JSON.parse(localStorage.getItem('ss-aumentos') || '[]'); } catch (_) { return []; } };
   SS.perfilCalc = () => Object.assign({}, SS.D().perfil || {}, { ingreso: (SS.sesion || {}).ingreso || '', aumentos: SS.aumentosPropios() });
   /** Días registrados de un mes (los trae del servidor si no están). */

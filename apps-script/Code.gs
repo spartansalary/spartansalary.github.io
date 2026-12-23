@@ -45,7 +45,7 @@ function doPost(e) {
 // ================= AUTENTICACIÓN =================
 const AUTH = {
   HOJA: 'Usuarios',
-  HEADERS: ['Usuario', 'Rol', 'Hash', 'Sal', 'Activo', 'Versión', 'Creado', 'Último acceso', 'Planilla', 'Email', 'Avisos leídos', 'Nombre y apellido', 'Imagen', 'Categoría', 'Ingreso'],
+  HEADERS: ['Usuario', 'Rol', 'Hash', 'Sal', 'Activo', 'Versión', 'Creado', 'Último acceso', 'Planilla', 'Email', 'Avisos leídos', 'Nombre y apellido', 'Imagen', 'Categoría', 'Ingreso', 'Categorías vistas'],
   HOJA_AVISOS: 'Avisos',
   MAX_AVISOS: 500,
   DISPOSITIVO_D: 90,
@@ -90,6 +90,7 @@ const API_ = {
   cambiarMiClave: { fn: cambiarMiClave_, ctx: true, sinPlanilla: true },
   cambiarMiUsuario: { fn: cambiarMiUsuario_, ctx: true, sinPlanilla: true },
   cambiarMiCategoria: { fn: cambiarMiCategoria_, ctx: true, sinPlanilla: true },
+  desbloquearCategoria: { fn: desbloquearCategoria_, ctx: true, sinPlanilla: true },
   // avisos
   avisos: { fn: avisosListar_, ctx: true, sinPlanilla: true },
   avisosResumen: { fn: avisosResumen_, ctx: true, sinPlanilla: true },
@@ -118,6 +119,7 @@ const API_ = {
   avisosEnviados: { fn: avisosEnviados_, admin: true, ctx: true, sinPlanilla: true },
   adminEmail: { fn: adminEmail_, admin: true, sinPlanilla: true },
   adminCategoria: { fn: adminCategoria_, admin: true, sinPlanilla: true },
+  adminVistas: { fn: adminVistas_, admin: true, sinPlanilla: true },
   adminUso: { fn: adminUso_, admin: true, sinPlanilla: true },
   adminUbicaciones: { fn: adminUbicaciones_, admin: true, sinPlanilla: true },
   adminGuardarEscala: { fn: adminGuardarEscala_, admin: true, ctx: true, sinPlanilla: true },
@@ -281,7 +283,7 @@ function hojaUsuarios_(crear) {
   } else if (sh && crear && !sh.getRange(1, 11).getValue()) {
     sh.getRange(1, 9, 1, 3).setValues([['Planilla', 'Email', 'Avisos leídos']]).setFontWeight('bold');   // hoja de una versión anterior
   }
-  if (sh && crear && !sh.getRange(1, 15).getValue()) sh.getRange(1, 1, 1, AUTH.HEADERS.length).setValues([AUTH.HEADERS]).setFontWeight('bold');
+  if (sh && crear && !sh.getRange(1, 16).getValue()) sh.getRange(1, 1, 1, AUTH.HEADERS.length).setValues([AUTH.HEADERS]).setFontWeight('bold');
   return sh;
 }
 
@@ -308,8 +310,10 @@ function leerUsuarios_() {
         nombre: String(r[11] || '').trim(),
         imagen: String(r[12] || '').trim(),
         categoria: CATEGORIAS.indexOf(String(r[13] || '').trim().toUpperCase()) >= 0 ? String(r[13]).trim().toUpperCase() : '',
-        ingreso: r[14] instanceof Date ? Utilities.formatDate(r[14], TZ_AR, 'yyyy-MM-dd') : String(r[14] || '')
+        ingreso: r[14] instanceof Date ? Utilities.formatDate(r[14], TZ_AR, 'yyyy-MM-dd') : String(r[14] || ''),
+        vistas: String(r[15] || '').split(',').map(x => x.trim().toUpperCase()).filter(x => CATEGORIAS.indexOf(x) >= 0)
       });
+      const ul = out[out.length - 1]; if (!ul.vistas.length && ul.categoria) ul.vistas = [ul.categoria];   // antes de esta columna: solo la suya
     });
   }
   cache.put('AUTH_USR', JSON.stringify(out), 120);
@@ -387,7 +391,7 @@ function requerirSesion_(token, tipoEsperado) {
 
 function infoUsuario_(u) {
   const maestra = u.ssId && u.ssId === ssMaestra_().getId();
-  return { usuario: u.usuario, rol: u.rol, planilla: urlPlanilla_(u.ssId), esMaestra: !!maestra, email: u.email || '', nombre: u.nombre || '', imagen: u.imagen || '', categoria: u.categoria || '', ingreso: u.ingreso || '' };
+  return { usuario: u.usuario, rol: u.rol, planilla: urlPlanilla_(u.ssId), esMaestra: !!maestra, email: u.email || '', nombre: u.nombre || '', imagen: u.imagen || '', categoria: u.categoria || '', ingreso: u.ingreso || '', categoriasVistas: u.vistas || [] };
 }
 
 /** ¿Ya hay un administrador creado? ¿Se puede registrar gente nueva? (para la pantalla de inicio) */
@@ -468,7 +472,7 @@ function registrar(usuario, clave, email, recordar, nombre, imagen, categoria) {
 
   establecerUsuario_(usuario, clave, 'usuario', email, true, 'Pendiente');
   perfilEscribir_(usuario, nombre, imagen);
-  categoriaEscribir_(usuario, categoria);
+  categoriaEscribir_(usuario, categoria, true);
   agregarAviso_('@admins', usuario, 'Nueva solicitud de registro',
     '"' + usuario + '"' + ' (' + nombre + ', cat. ' + categoria + ')' + (email ? ' (' + email + ')' : '') + ' quiere crear una cuenta.', 'registro', { usuario: usuario, email: email });
   return { pendiente: true };
@@ -496,6 +500,7 @@ function perfilEscribir_(usuario, nombre, imagen) {
   });
 }
 function miPerfilGuardar_(u, nombre, imagen) {
+  if (nombre && u.rol !== 'admin') throw new Error('El nombre lo cambia el administrador');
   const n = nombre ? validarNombreApellido_(nombre) : null, im = imagen ? validarImagen_(imagen) : null;
   if (n === null && im === null) throw new Error('No hay nada para guardar');
   perfilEscribir_(u.usuario, n, im);
@@ -665,7 +670,7 @@ function adminListar_() {
       return {
         usuario: u.usuario, rol: u.rol, activo: u.activo, estado: u.estado, ultimo: u.ultimo,
         planilla: urlPlanilla_(u.ssId), email: u.email, nombre: u.nombre, imagen: u.imagen,
-        categoria: u.categoria, ingreso: u.ingreso,
+        categoria: u.categoria, ingreso: u.ingreso, categoriasVistas: u.vistas || [],
         visto: visto, online: visto > 0 && Date.now() - visto <= LATIDO_MS
       };
     })
@@ -676,7 +681,7 @@ function adminCrear_(o) {
   const nombre = validarNombreApellido_(o && o.nombre), imagen = o && o.imagen ? validarImagen_(o.imagen) : '', cat = validarCategoria_(o && o.categoria);
   establecerUsuario_(o && o.usuario, o && o.clave, o && o.rol === 'admin' ? 'admin' : 'usuario', o && o.email, true);
   perfilEscribir_(normUsuario_(o.usuario), nombre, imagen || null);
-  categoriaEscribir_(normUsuario_(o.usuario), cat);
+  categoriaEscribir_(normUsuario_(o.usuario), cat, true);
   const u = leerUsuarios_().find(x => x.usuario === normUsuario_(o.usuario));
   asegurarPlanilla_(u);
   return 'ok';
@@ -727,7 +732,7 @@ var PUSH_ACUM_ = { ok: 0, mal: 0, det: '' };
 /** A qué pantalla lleva el toque en la notificación (claves de las pantallas de la app). */
 function irDeAviso_(tipo, titulo, datos) {
   if (datos && datos.ir) return datos.ir;
-  const m = { registro: 'usuarios', paritaria: 'aumentos', recordatorio: 'cargar', recibo: 'recibo', feriado: 'calendario', deuda: 'deuda' };
+  const m = { registro: 'usuarios', paritaria: 'aumentos', recordatorio: 'cargar', recibo: 'recibo', feriado: 'calendario', deuda: 'deuda', cobro: 'recibo' };
   if (m[tipo]) return m[tipo];
   return 'notificaciones';
 }
@@ -1284,13 +1289,55 @@ function validarCategoria_(c) {
   if (CATEGORIAS.indexOf(c) < 0) throw new Error('Elegí tu categoría (IV a XII)');
   return c;
 }
-function categoriaEscribir_(usuario, cat) {
+/** Cambia la categoría. habilitar: también la suma a las categorías cuyos valores puede ver (alta, admin o recibo que la confirma). */
+function categoriaEscribir_(usuario, cat, habilitar) {
   conLock_(() => {
     invalidarUsuarios_();
     const u = leerUsuarios_().find(x => x.usuario === usuario); if (!u) return;
-    hojaUsuarios_(true).getRange(u.fila, 14).setValue(cat);
+    const sh = hojaUsuarios_(true);
+    sh.getRange(u.fila, 14).setValue(cat);
+    if (habilitar && (u.vistas || []).indexOf(cat) < 0) sh.getRange(u.fila, 16).setValue((u.vistas || []).concat([cat]).join(','));
+    else if (!String(sh.getRange(u.fila, 16).getValue() || '') && u.vistas && u.vistas.length) sh.getRange(u.fila, 16).setValue(u.vistas.join(','));   // fija la categoría original antes de cambiarla
     invalidarUsuarios_();
   });
+}
+function vistasEscribir_(usuario, lista) {
+  conLock_(() => {
+    invalidarUsuarios_();
+    const u = leerUsuarios_().find(x => x.usuario === usuario); if (!u) return;
+    hojaUsuarios_(true).getRange(u.fila, 16).setValue(lista.filter(x => CATEGORIAS.indexOf(x) >= 0).join(','));
+    invalidarUsuarios_();
+  });
+}
+/** Configuración que ve cada usuario: la escala y los bonos solo de las categorías habilitadas para él. El administrador ve todo. */
+function configPara_(u) {
+  const c = config_();
+  if (u && u.rol === 'admin') return c;
+  const vistas = (u && u.vistas) || [];
+  const out = JSON.parse(JSON.stringify(c));
+  out.escala = c.escala.filter(x => vistas.indexOf(x.cat) >= 0);
+  out.valores = c.valores.filter(x => !/^bonoProd_/.test(x.clave) || vistas.indexOf(x.clave.slice(9)) >= 0);
+  out.categoriasVistas = vistas;
+  return out;
+}
+/** El recibo de otra categoría (leído en el celular) habilita sus valores si el básico coincide con la escala de ese mes. */
+function desbloquearCategoria_(u, cat, periodo, basico) {
+  cat = validarCategoria_(cat);
+  if ((u.vistas || []).indexOf(cat) >= 0) return { ok: true, categoria: cat, ya: true };
+  if (!/^\d{4}-\d{2}$/.test(String(periodo))) throw new Error('Falta el período del recibo');
+  basico = num_(basico, 1, 1e10);
+  const c = config_();
+  const esperado = SSMotor.sueldoDe(periodo, cat, c, {}).basico;
+  if (!esperado) return { ok: false, motivo: 'Todavía no hay valores cargados para la categoría ' + cat + '. Avisale al administrador.' };
+  if (Math.abs(basico - esperado) / esperado > 0.02) return { ok: false, motivo: 'El básico del recibo no coincide con la escala de la categoría ' + cat + ' para ese mes. Si es correcto, pedile al administrador que te la habilite.' };
+  vistasEscribir_(u.usuario, (u.vistas || []).concat([cat]));
+  return { ok: true, categoria: cat };
+}
+function adminVistas_(usuario, lista) {
+  usuario = normUsuario_(usuario);
+  if (!leerUsuarios_().some(x => x.usuario === usuario)) throw new Error('El usuario no existe');
+  vistasEscribir_(usuario, (Array.isArray(lista) ? lista : []).map(x => String(x).toUpperCase()));
+  return 'ok';
 }
 function cambiarMiCategoria_(u, cat, ingreso) {
   cat = validarCategoria_(cat);
@@ -1304,7 +1351,7 @@ function cambiarMiCategoria_(u, cat, ingreso) {
 function adminCategoria_(usuario, cat) {
   usuario = normUsuario_(usuario);
   if (!leerUsuarios_().some(x => x.usuario === usuario)) throw new Error('El usuario no existe');
-  categoriaEscribir_(usuario, validarCategoria_(cat));
+  categoriaEscribir_(usuario, validarCategoria_(cat), true);
   return 'ok';
 }
 
@@ -1374,7 +1421,7 @@ function inicio_(u) {
   return {
     usuario: infoUsuario_(u),
     perfil: perfilLeer_(),
-    config: config_(),
+    config: configPara_(u),
     diagrama: diagramaLeer_(),
     dias: diasLeer_(ymd_(d0), ymd_(d1)),
     francos: francosLeer_(),
@@ -1580,6 +1627,10 @@ function borrarVacaciones_(u, id) { return borrarPorId_('Vacaciones', id, vacaci
 const PERFIL_CLAVES = {
   antiguedadAnios: v => num_(v, 0, 60), lugar: v => texto_(v, 60), alojamiento: v => ALOJ.indexOf(v) >= 0 ? v : 'casa',
   recordatorio: v => /^([01]\d|2[0-3]):00$/.test(String(v)) || v === '' ? String(v) : '21:00',
+  pago: v => v === 'mismo' ? 'mismo' : 'vencido',
+  avisoSubida: v => v === false || v === 'false' || v === 'no' ? 'no' : 'si',
+  avisoCobro: v => v === false || v === 'false' || v === 'no' ? 'no' : 'si',
+  cobro: v => { v = v || {}; const d = x => Math.min(31, Math.max(1, Math.round(Number(x) || 1))); return { modo: ['dia', 'dos', 'habil'].indexOf(v.modo) >= 0 ? v.modo : 'dia', dia: d(v.dia || 5), dia2: d(v.dia2 || 20), hora: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v.hora)) ? String(v.hora) : '09:00' }; },
   aumentos: v => (Array.isArray(v) ? v : []).slice(0, 30).map(a => ({ id: Number(a.id) || 0, pct: num_(a.pct, 0, 200), desde: /^\d{4}-\d{2}$/.test(a.desde) ? a.desde : '', hasta: /^\d{4}-\d{2}$/.test(a.hasta) ? a.hasta : '',
     rem: !!a.rem, pasaAlBasico: !!a.pasaAlBasico, items: (Array.isArray(a.items) ? a.items : []).filter(x => ['basico', 'adicionales', 'viandas'].indexOf(x) >= 0), nota: texto_(a.nota, 80) })).filter(a => a.desde && a.pct > 0),
   vacAnios: v => { const o = {}; Object.keys(v || {}).forEach(y => { if (!/^(19[89]\d|20\d\d)$/.test(y)) return; const x = v[y] || {}; if (x.estado === 'tomadas') o[y] = { estado: 'tomadas' }; else if (x.estado === 'pendientes') o[y] = { estado: 'pendientes', dias: num_(x.dias, 0, 60) }; }); return o; },
@@ -1766,6 +1817,12 @@ function desactivarAvisosProgramados() {
  * Cada hora: a quien tenga el recordatorio a esta hora y le toque trabajar hoy según su diagrama, si no cargó el día, le llega
  * "Cargá tus horas de hoy". Además, el día anterior a la subida: "Mañana subís".
  */
+/** ¿Hoy (AAAA-MM-DD) es día de cobro según el contador del usuario? Último día hábil, un día o dos días del mes. */
+function esDiaDeCobro_(hoy, c) {
+  const [y, m, d] = hoy.split('-').map(Number), ult = new Date(y, m, 0).getDate();
+  if (c.modo === 'habil') { const f = new Date(y, m - 1, ult); while (f.getDay() === 0 || f.getDay() === 6) f.setDate(f.getDate() - 1); return f.getDate() === d; }
+  return Math.min(c.dia, ult) === d || (c.modo === 'dos' && Math.min(c.dia2, ult) === d);
+}
 function recordatoriosDiarios() {
   const ahora = new Date(), hora = Utilities.formatDate(ahora, TZ_AR, 'HH') + ':00', hoy = ymd_(ahora);
   const manana = ymd_(new Date(ahora.getTime() + 864e5));
@@ -1773,15 +1830,19 @@ function recordatoriosDiarios() {
     try {
       SS_ACTUAL_ = SpreadsheetApp.openById(u.ssId);
       const p = perfilLeer_();
-      const rec = p.recordatorio === undefined ? '21:00' : String(p.recordatorio);
-      if (!rec || rec !== hora) return;
+      // día de cobro: a la hora del contador de cobro (se puede apagar)
+      if (p.avisoCobro !== 'no' && p.cobro && typeof p.cobro === 'object' && String(p.cobro.hora || '09:00').slice(0, 2) + ':00' === hora && esDiaDeCobro_(hoy, p.cobro)) {
+        agregarAviso_(u.usuario, '', 'Hoy cobrás', 'Es tu día de cobro. Cuando te llegue el recibo, subilo a la app para controlar que te hayan pagado bien.', 'cobro');
+      }
+      const rec = p.recordatorio === undefined ? '21:00' : String(p.recordatorio), subida = p.avisoSubida !== 'no';
+      if ((rec || '21:00') !== hora || (!rec && !subida)) return;   // el aviso de subida usa la misma hora (21:00 si el recordatorio está apagado)
       const hist = diagramaLeer_();
       if (!hist.length) return;
       const tipoHoy = SSMotor.tipoDelDia(hoy, hist), tipoMan = SSMotor.tipoDelDia(manana, hist);
-      if (tipoHoy && tipoHoy.tipo === 'trabajo' && !diasLeer_(hoy, hoy).length) {
+      if (rec && tipoHoy && tipoHoy.tipo === 'trabajo' && !diasLeer_(hoy, hoy).length) {
         agregarAviso_(u.usuario, '', 'Cargá tus horas de hoy', 'Todavía no registraste el ' + hoy.split('-').reverse().join('/') + '.', 'recordatorio');
       }
-      if (tipoHoy && tipoHoy.tipo === 'franco' && tipoMan && tipoMan.tipo === 'trabajo') {
+      if (subida && tipoHoy && tipoHoy.tipo === 'franco' && tipoMan && tipoMan.tipo === 'trabajo') {
         agregarAviso_(u.usuario, '', 'Mañana subís', 'Empieza tu bloque de ' + (tipoMan.turno === 'noche' ? 'noche' : tipoMan.turno === 'base' ? 'base' : 'día') + '. ¡Buen viaje!', 'recordatorio');
       }
     } catch (e) { console.error('recordatorio ' + u.usuario + ': ' + ((e && e.message) || e)); }

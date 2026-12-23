@@ -1,10 +1,10 @@
 /* Spartan Salary · Inicio y configuración del contador. */
 (function () {
   'use strict';
-  /** Fecha en que se cobran las horas de un mes: el primer cobro después de que termina ese mes (mes vencido), según el contador. */
+  /** Fecha en que se cobran las horas de un mes: el primer cobro después de que termina ese mes (mes vencido) o desde que empieza (mismo mes), según el contador. */
   function fechaCobroDe(mes) {
     const c = Object.assign({ modo: 'habil', hora: '09:00' }, (window.SS.pref || {}).contador || {});
-    const [y, m] = mes.split('-').map(Number), fin = new Date(y, m, 0, 23, 59);
+    const [y, m] = mes.split('-').map(Number), fin = window.SS.desfasePago() ? new Date(y, m, 0, 23, 59) : new Date(y, m - 1, 1, 0, 0);
     const d = window.SS.proximoCobro(c, fin); if (!d) return '';
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
@@ -104,7 +104,7 @@
       <div class="hero-g">
         <a href="#francos"><small>Francos a favor</small><b class="h" style="color:var(--c100)">${pend}</b></a>
         <a href="#deuda"><small>Te deben</small><b class="h" style="color:${totDeuda > 0 ? 'var(--fer)' : 'var(--tx)'}">${totDeuda > 0 ? fmtPesos(totDeuda) : '$ 0'}</b></a>
-        <a href="#recibo?m=${mes}"><small>Recibo ${esc(SS.MESES[Number(SS.masMeses(mes, 1).slice(5)) - 1].toLowerCase())}</small><b class="h" style="color:${rec ? (rec.resumen.bruto - L.bruto < -1 ? 'var(--bad)' : 'var(--acc)') : 'var(--tx3)'}">${rec ? (rec.resumen.bruto - L.bruto < -1 ? 'Revisar' : 'OK') : 'Subir'}</b></a>
+        <a href="#recibo?m=${mes}"><small>Recibo ${esc(SS.MESES[Number(SS.masMeses(mes, SS.desfasePago()).slice(5)) - 1].toLowerCase())}</small><b class="h" style="color:${rec ? (rec.resumen.bruto - L.bruto < -1 ? 'var(--bad)' : 'var(--acc)') : 'var(--tx3)'}">${rec ? (rec.resumen.bruto - L.bruto < -1 ? 'Revisar' : 'OK') : 'Subir'}</b></a>
       </div>
     </section>
     <section class="c g4 col" aria-labelledby="tHor">
@@ -191,7 +191,7 @@
         const q = n => h.querySelector(`[name=${n}]`).value;
         const dia = Math.min(31, Math.max(1, Number(q('dia')) || 1)), dia2 = Math.min(31, Math.max(1, Number(q('dia2')) || 1));
         SS.guardarPref({ contador: { activo: true, nombre: q('nombre').trim() || 'Próximo cobro', modo, dia, dia2, hora: q('hora') || '09:00' } });
-        cerrar(); SS.ir(); SS.toast('Contador guardado');
+        cerrar(); SS.sincronizarCobro(); SS.ir(); SS.toast('Contador guardado');
       }
     });
   };
