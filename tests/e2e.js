@@ -238,11 +238,18 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await w.goto(B + '#avisos'); await w.waitForSelector('.nt-seg'); await w.waitForTimeout(400); await foto(w, '36-web-avisos');
   });
   await paso('admin web', async () => {
+    // datos de ejemplo para el mapa: recorrido de juan y un lugar de trabajo con coordenadas
+    const sh = G.__.hojaUbi_(), z = n => String(n).padStart(2, '0'), f = d => { const x = new Date(Date.now() - d * 864e5); return x.getFullYear() + '-' + z(x.getMonth() + 1) + '-' + z(x.getDate()) + ' 07:3' + (d % 10); };
+    [[6, 'Neuquén', -38.95, -68.06], [4, 'Añelo', -38.35, -68.79], [2, 'Rincón de los Sauces', -37.39, -68.93], [1, 'Añelo', -38.36, -68.78]].forEach(([d, c, la, lo]) => sh.appendRow(['juan', f(d), c, 'Neuquén', 'Argentina', la, lo, 'Android']));
+    G.__.hojaCfg_('Lugares').appendRow(['Loma Campana', 'hotel', -38.27, -68.75, 'Sí']); G.__.invalidarConfig_();
     const x = await nuevo({ width: 1440, height: 1000 });
     await x.goto(B); await x.fill('[name=usuario]', 'admin'); await x.fill('[name=clave]', 'claveSegura1'); await x.click('button[type=submit]');
     await x.waitForSelector('#pSi'); await x.click('#pSi'); await x.waitForSelector('#ini .grilla');
-    await x.evaluate(() => { SS.estado.mesCmp = '2026-12'; }); await x.goto(B + '#admin-comparar'); await x.waitForTimeout(900); await foto(x, '33-admin-comparar');
-    await x.goto(B + '#admin-ubicaciones'); await x.waitForTimeout(900); await foto(x, '34-admin-ubicaciones');
+    await x.goto(B + '#admin-comparar'); await x.waitForSelector('.cu-chip'); await x.waitForTimeout(400); await foto(x, '33-admin-comparar');
+    await x.evaluate(() => { SS.estado.mesCmp = '2026-12'; }); await x.click('[data-m=sueldo]'); await x.waitForSelector('.cu-m'); await x.waitForTimeout(400); await foto(x, '33b-admin-comparar-sueldos');
+    await x.goto(B + '#admin-ubicaciones'); await x.waitForSelector('#ubPanel .ub-perfil'); await x.waitForTimeout(1200); await foto(x, '34-admin-ubicaciones');
+    await x.click('.ub-fila:has-text("admin")'); await x.waitForTimeout(300);
+    if (!/admin/.test(await x.textContent('#ubKSel'))) throw new Error('no cambió el usuario seleccionado');
     await x.goto(B + '#admin-usuarios'); await x.waitForSelector('.us-c'); await x.waitForTimeout(500); await foto(x, '35-admin-usuarios-web');
     // cobro mensual: el admin le cobra a juan, juan ve el bloqueo, avisa la transferencia y el admin confirma
     await x.click('.us-c:has-text("juan") [data-ua=cobrar]'); await x.fill('.hoja [name=monto]', '5000'); await x.fill('.hoja [name=destino]', 'alias.ejemplo'); await x.waitForTimeout(500);

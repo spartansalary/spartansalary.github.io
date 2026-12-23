@@ -1,4 +1,4 @@
-/* Spartan Salary · administración: usuarios, sueldos y paritarias, ubicaciones y uso, comparativa entre compañeros, notificaciones. */
+/* Spartan Salary · administración: usuarios y cobro, sueldos y paritarias, dónde se usa, comparar usuarios. */
 (function () {
   'use strict';
   const SS = window.SS, { esc, fmtPesos, nombreMes, MES_C } = SS;
@@ -222,36 +222,215 @@
     });
   };
 
-  // ================= UBICACIONES Y USO =================
-  SS.pantallas['admin-ubicaciones'] = async () => {
-    const dias = SS.estado.diasUbi || 30;
-    const v = SS.pintar('admin-ubicaciones', 'Ubicaciones y uso', 'Últimos ' + dias + ' días', `<div class="chips" style="margin-bottom:12px">${[7, 30, 90, 365].map(d => `<button class="chip${d === dias ? ' on' : ''}" data-d="${d}">${d === 365 ? '1 año' : d + ' días'}</button>`).join('')}</div><div id="ub"><div class="esqueleto"></div></div>`);
-    v.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) { SS.estado.diasUbi = Number(b.dataset.d); SS.ir(); } });
-    let U, uso;
-    try { [U, uso] = await Promise.all([SS.api('adminUbicaciones', dias), SS.api('adminUso', [], dias)]); } catch (e) { SS.toast(e.message, true); return; }
-    const cont = document.getElementById('ub'); if (!cont) return;
-    const min = s => s.reduce((t, x) => t + Math.max(1, Math.round((x[1] - x[0]) / 60000) + 1), 0);
-    cont.innerHTML = `<div class="grilla"><section class="c g6"><div class="tit"><h3>Ciudades</h3></div>
-      ${U.ciudades.map(c => `<div class="fila"><span><b>${esc(c.ciudad)}</b>${c.provincia ? ', ' + esc(c.provincia) : ''}<br><small class="sub">${c.usuarios.map(esc).join(', ')}</small></span><span class="tag">${c.visitas} ${c.visitas === 1 ? 'ingreso' : 'ingresos'}</span></div>`).join('') || '<p class="vacio">Sin datos de ubicación.</p>'}</section>
-      <section class="c g6"><div class="tit"><h3>Usuarios</h3></div>
-      ${U.usuarios.map(u => `<div class="fila"><span><b>@${esc(u.usuario)}</b> ${u.online ? '<span class="tag v">En línea</span>' : ''}<br><small class="sub">${u.sinUbic ? 'Sin ubicación' : esc(u.ciudad) + ' · ' + esc(u.fecha)}${u.dispositivo ? ' · ' + esc(u.dispositivo) : ''}</small></span>
-        <span class="sub num">${uso[u.usuario] ? min(uso[u.usuario]) + ' min · ' + uso[u.usuario].length + ' sesiones' : '—'}</span></div>`).join('')}</section></div>`;
+  // ================= DÓNDE SE USA (como Finance: mapa con panel por usuario) =================
+  const COL_U = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23'];   // orden fijo (paleta validada)
+  const volverUsu = '<a class="us-b" href="#admin-usuarios">' + SS.ic.izq + ' Usuarios</a>';
+  function cargarLeaflet() {
+    if (window.L && window.L.map) return Promise.resolve(true);
+    return new Promise(ok => {
+      if (!document.getElementById('lfCss')) { const l = document.createElement('link'); l.id = 'lfCss'; l.rel = 'stylesheet'; l.href = 'vendor/leaflet/leaflet.css'; document.head.appendChild(l); }
+      let sc = document.getElementById('lfJs');
+      if (!sc) { sc = document.createElement('script'); sc.id = 'lfJs'; sc.src = 'vendor/leaflet/leaflet.js'; document.head.appendChild(sc); }
+      sc.addEventListener('load', () => ok(!!(window.L && window.L.map))); sc.addEventListener('error', () => ok(false));
+    });
+  }
+  const UI = {
+    tgt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>',
+    vivo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>',
+    todos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>',
+    cel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>',
+    obra: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L4 22h16L12 2z"/><path d="M8 14h8"/></svg>'
   };
+  SS.pantallas['admin-ubicaciones'] = async () => {
+    const dias = SS.estado.diasUbi || 90;
+    const v = SS.pintar('admin-ubicaciones', 'Dónde se usa la app', 'Última ubicación de cada usuario · aproximada (≈1 km) · se registra cada vez que entran',
+      `<div class="ub-top">${volverUsu}<div class="chips">${[7, 30, 90, 365].map(d => `<button class="chip${d === dias ? ' on' : ''}" data-d="${d}">${d === 365 ? '1 año' : d + ' días'}</button>`).join('')}</div><span class="esp"></span><button class="us-b" data-ref>${SS.ic.diagrama} Actualizar</button></div><div id="ub"><div class="esqueleto"></div></div>`);
+    v.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) { SS.estado.diasUbi = Number(b.dataset.d); SS.ir(); } if (e.target.closest('[data-ref]')) SS.ir(); });
+    let R, Lu;
+    try { [R, Lu] = await Promise.all([SS.api('adminUbicaciones', dias), SS.api('adminListar')]); } catch (e) { SS.toast(e.message, true); return; }
+    const cont = document.getElementById('ub'); if (!cont) return;
+    const info = {}; (Lu.usuarios || []).forEach(u => { info[u.usuario] = u; });
+    const U = (R.usuarios || []).slice(), P = R.puntos || [], C = R.ciudades || [], ahora = R.ahora || Date.now();
+    if (!U.length) { cont.innerHTML = '<section class="c"><p class="vacio">Todavía no hay ubicaciones. Aparecen cuando los usuarios abren la app y aceptan el permiso de ubicación.</p></section>'; return; }
+    const conC = x => isFinite(x.lat) && isFinite(x.lon) && (x.lat || x.lon);
+    const fU = f => String(f || '').split(' ')[0].split('-').reverse().join('/'), hU = f => String(f || '').split(' ')[1] || '';
+    const haceU = ms => { if (!(ms > 0)) return 'Sin registro'; const m = Math.max(0, Math.round((ahora - ms) / 60000)); if (m < 2) return 'Hace instantes'; if (m < 60) return 'Hace ' + m + ' min'; const h = Math.round(m / 60); if (h < 24) return 'Hace ' + h + ' h'; const d = Math.round(h / 24); return 'Hace ' + d + (d === 1 ? ' día' : ' días'); };
+    const activo = x => !!x.online;
+    const av = (n, px) => { const i = info[n]; return i ? SS.avatar(i.imagen, px) : `<span class="ub-ini" style="width:${px}px;height:${px}px">${esc(String(n).charAt(0).toUpperCase())}</span>`; };
+    const lugares = ((SS.D().config || {}).lugares || []).filter(l => l.lat && l.lon && l.activo !== false);
+    const nAct = U.filter(activo).length, nC = U.filter(conC).length;
+    let sel = (U.find(conC) || U[0]).usuario, mapa = null, capa = null, base = null, sat = false;
+    cont.innerHTML = `<div class="grilla">
+      <section class="c g3 us-k az"><div class="us-kh"><i>${SS.ic.mapa}</i><span>Con ubicación</span></div><b class="num">${nC}</b><small>de ${U.length} ${U.length === 1 ? 'usuario' : 'usuarios'}</small></section>
+      <section class="c g3 us-k vi"><div class="us-kh"><i>${SS.ic.perfil}</i><span>Seleccionado</span></div><b class="ub-txt" id="ubKSel">—</b><small id="ubKSel2"></small></section>
+      <section class="c g3 us-k ve"><div class="us-kh"><i>${SS.ic.reloj}</i><span>Última señal</span></div><b class="ub-txt" id="ubKSen">—</b><small id="ubKSen2"></small></section>
+      <section class="c g3 us-k ro"><div class="us-kh"><i>${UI.vivo}</i><span>En línea ahora</span></div><b class="num">${nAct}</b><small>${Math.round(nAct / U.length * 100)}% de los usuarios</small></section>
+      <section class="c g8 ub-mapc"><div class="ub-barra"><div class="segs ub-seg"><button class="on" data-cap="m">Mapa</button><button data-cap="s">Satélite</button></div>
+          <div class="ub-busca"><input class="in" id="ubBus" type="search" placeholder="Buscar usuario o ciudad" autocomplete="off"><div class="ub-res" id="ubRes" hidden></div></div>
+          <button class="us-b" data-todos>${UI.todos} Ver todos</button></div>
+        <div class="ub-map" id="ubMapa"></div>
+        <div class="ub-ley"><span><i class="ub-pt act"></i> En línea</span><span><i class="ub-pt"></i> Usuario</span><span><i class="ub-pt sel"></i> Seleccionado</span>${lugares.length ? '<span><i class="ub-lug"></i> Lugar de trabajo</span>' : ''}</div></section>
+      <section class="c g4 ub-panel" id="ubPanel"></section>
+      <section class="c g4"><div class="tit"><h3>Usuarios</h3></div><div id="ubLista"></div></section>
+      <section class="c g4"><div class="tit"><h3>Dónde más se usa</h3></div><div id="ubCiu"></div></section>
+      <section class="c g4"><div class="tit"><h3>Actividad · últimos 14 días</h3></div><div id="ubAct"></div><div class="tit" style="margin-top:16px"><h3>Dispositivos</h3></div><div id="ubDis"></div></section></div>`;
+    const q = x => cont.querySelector(x);
+    function panel() {
+      const x = U.find(u => u.usuario === sel) || U[0], mis = P.filter(z => z.u === x.usuario).sort((a, b) => a.ms - b.ms), i = U.indexOf(x), inf = info[x.usuario] || {};
+      q('#ubKSel').textContent = x.usuario; q('#ubKSel2').textContent = (x.ciudad || 'Sin ubicación') + (x.provincia ? ' · ' + x.provincia : '');
+      q('#ubKSen').textContent = x.online ? 'En línea' : haceU(x.ms); q('#ubKSen2').textContent = x.fecha ? fU(x.fecha) + ' ' + hU(x.fecha) : '';
+      const ok = conC(x), coord = ok ? Number(x.lat).toFixed(2).replace('.', ',') + ', ' + Number(x.lon).toFixed(2).replace('.', ',') : '';
+      const cerca = ok && lugares.length ? lugares.map(l => ({ l, d: distKm(x.lat, x.lon, l.lat, l.lon) })).sort((a, b) => a.d - b.d)[0] : null;
+      q('#ubPanel').innerHTML = `<div class="ub-ph"><h3>Usuario seleccionado</h3><div class="ub-nav"><button data-n="-1" aria-label="Anterior">${SS.ic.izq}</button><span>${i + 1} / ${U.length}</span><button data-n="1" aria-label="Siguiente">${SS.ic.der}</button></div></div>
+        <div class="ub-perfil">${av(x.usuario, 42)}<span class="us-n"><b>${esc(x.usuario)}</b><small>${esc(inf.nombre || '')}${inf.categoria ? ' · Cat. ' + esc(inf.categoria) : ''}</small></span>${activo(x) ? '<em class="us-bdg ve">● En línea</em>' : '<em class="us-bdg">Inactivo</em>'}</div>
+        <div class="ub-filas">
+          <div><span>${SS.ic.reloj}Última señal</span><b>${x.online ? 'En línea ahora' : haceU(x.ms)} <small>${esc(hU(x.fecha))}</small></b></div>
+          <div><span>${UI.cel}Dispositivo</span><b>${esc(x.dispositivo || '—')}</b></div>
+          <div><span>${SS.ic.mapa}Ubicación</span><b>${esc(x.ciudad || 'Sin identificar')}${x.provincia ? ' · ' + esc(x.provincia) : ''}</b></div>
+          ${cerca ? `<div><span>${UI.obra}Lugar más cerca</span><b>${esc(cerca.l.nombre)} <small>a ${cerca.d < 1 ? 'menos de 1' : Math.round(cerca.d)} km</small></b></div>` : ''}
+          <div><span>${UI.tgt}Coordenadas</span><b>${ok ? coord : 'Sin coordenadas'}</b></div>
+          <div><span>${UI.vivo}Registros</span><b>${mis.length} <small>en ${R.dias} días</small></b></div></div>
+        <h3 class="ub-h">Historial reciente</h3>
+        <div class="ub-tl">${mis.length ? mis.slice(-6).reverse().map((z, k) => `<button data-ir="${z.la},${z.lo}"><i class="${k ? '' : 'on'}"></i><span><b>${esc(z.c || 'Sin identificar')}</b><em>${esc(fU(z.t))} · ${esc(hU(z.t))}</em></span></button>`).join('') : '<p class="sub">Sin registros todavía.</p>'}</div>
+        <div class="ub-acc"><button class="btn" data-cen ${ok ? '' : 'disabled'}>${UI.tgt} Centrar</button>${ok ? `<a class="us-b" href="https://www.google.com/maps/search/?api=1&query=${x.lat}%2C${x.lon}" target="_blank" rel="noopener">${SS.ic.mapa} Google Maps</a>` : ''}</div>`;
+      q('#ubLista').innerHTML = U.map(u => `<button class="ub-fila${u.usuario === sel ? ' on' : ''}" data-uu="${esc(u.usuario)}">${av(u.usuario, 34)}<span class="us-n"><b>${esc(u.usuario)}</b><small>${esc(u.ciudad || 'Sin ubicación')}${u.provincia ? ' · ' + esc(u.provincia) : ''}</small></span>${activo(u) ? '<em class="us-bdg ve">● En línea</em>' : `<small class="sub">${haceU(u.ms)}</small>`}</button>`).join('');
+    }
+    function marcas() {
+      if (!mapa) return;
+      if (capa) capa.clearLayers(); else capa = window.L.layerGroup().addTo(mapa);
+      const Lf = window.L, mis = P.filter(z => z.u === sel).sort((a, b) => a.ms - b.ms);
+      lugares.forEach(l => Lf.marker([l.lat, l.lon], { icon: Lf.divIcon({ className: 'ub-ic', html: '<span class="ub-lug"></span>', iconSize: [16, 16], iconAnchor: [8, 8] }) }).addTo(capa).bindTooltip(esc(l.nombre)));
+      if (mis.length > 1) Lf.polyline(mis.map(z => [z.la, z.lo]), { color: '#33FF1A', weight: 2.5, opacity: .7, dashArray: '6 6' }).addTo(capa);
+      mis.slice(0, -1).forEach(z => Lf.circleMarker([z.la, z.lo], { radius: 4, color: '#fff', weight: 1, fillColor: '#33FF1A', fillOpacity: .7 }).addTo(capa).bindTooltip(esc(fU(z.t)) + ' ' + esc(hU(z.t))));
+      U.filter(conC).forEach(x => {
+        const es = x.usuario === sel;
+        const m = Lf.marker([x.lat, x.lon], { icon: Lf.divIcon({ className: 'ub-ic', html: '<span class="ub-pt' + (es ? ' sel' : '') + (activo(x) ? ' act' : '') + '"></span>', iconSize: [30, 30], iconAnchor: [15, 15] }), zIndexOffset: es ? 1000 : 0, title: x.usuario }).addTo(capa);
+        m.on('click', () => elegir(x.usuario, true));
+        if (es) m.bindTooltip('<b>' + esc(x.usuario) + '</b><br>' + esc(x.ciudad || '') + ' · ' + (x.online ? 'En línea' : haceU(x.ms)), { permanent: true, direction: 'top', offset: [0, -14], className: 'ub-etq' });
+      });
+    }
+    const centrar = z => { const x = U.find(u => u.usuario === sel); if (mapa && x && conC(x)) mapa.flyTo([x.lat, x.lon], z || 12, { duration: .8 }); };
+    const verTodos = () => { if (!mapa) return; const pts = U.filter(conC).map(x => [x.lat, x.lon]).concat(lugares.map(l => [l.lat, l.lon])); if (pts.length) try { mapa.fitBounds(pts, { padding: [50, 50], maxZoom: 11 }); } catch (_) { } };
+    const elegir = (n, volar) => { sel = n; panel(); marcas(); if (volar) centrar(12); };
+    const capaBase = () => {
+      if (!mapa) return; if (base) mapa.removeLayer(base);
+      base = sat ? window.L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18, attribution: 'Imágenes © Esri' })
+        : window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' });
+      base.addTo(mapa); base.bringToBack();
+    };
+    // estadísticas
+    const maxC = Math.max(1, ...C.map(x => x.visitas));
+    q('#ubCiu').innerHTML = C.slice(0, 8).map(x => `<div class="ub-ci"><div><b>${esc(x.ciudad)}</b>${x.provincia ? ' <small>· ' + esc(x.provincia) + '</small>' : ''}<span>${x.visitas} ${x.visitas === 1 ? 'uso' : 'usos'}</span></div><div class="ub-bar"><i style="width:${Math.max(4, Math.round(x.visitas / maxC * 100))}%"></i></div><small>${x.usuarios.map(esc).join(', ')} · último: ${fU(x.ultima)}</small></div>`).join('') || '<p class="sub">Sin datos.</p>';
+    const d14 = []; for (let i = 13; i >= 0; i--) { const d = new Date(ahora - i * 864e5); d14.push({ k: d.getFullYear() + '-' + SS.pad(d.getMonth() + 1) + '-' + SS.pad(d.getDate()), n: 0, d: d.getDate() }); }
+    P.forEach(z => { const o = d14.find(d => d.k === String(z.t || '').split(' ')[0]); if (o) o.n++; });
+    const mx = Math.max(1, ...d14.map(d => d.n));
+    q('#ubAct').innerHTML = '<div class="ub-col">' + d14.map(d => `<div data-tip="${esc('<b>' + fU(d.k) + '</b><div>' + d.n + ' registros</div>')}"><i style="height:${d.n ? Math.max(8, Math.round(d.n / mx * 100)) : 3}%" class="${d.n ? '' : 'z'}"></i><span>${d.d}</span></div>`).join('') + '</div>';
+    const dv = {}; U.forEach(u => { const k = String(u.dispositivo || 'Sin dato').split(' ')[0] || 'Sin dato'; dv[k] = (dv[k] || 0) + 1; });
+    q('#ubDis').innerHTML = Object.keys(dv).sort((a, b) => dv[b] - dv[a]).map(k => `<div class="fila"><span>${esc(k)}</span><b class="num">${dv[k]}</b></div>`).join('');
+    // eventos
+    cont.addEventListener('click', e => {
+      const t = e.target; let b;
+      if ((b = t.closest('[data-uu]'))) return elegir(b.dataset.uu, true);
+      if ((b = t.closest('[data-n]'))) { const i = U.findIndex(u => u.usuario === sel); return elegir(U[(i + Number(b.dataset.n) + U.length) % U.length].usuario, true); }
+      if ((b = t.closest('[data-ir]'))) { const [la, lo] = b.dataset.ir.split(',').map(Number); if (mapa) mapa.flyTo([la, lo], 14, { duration: .8 }); return; }
+      if (t.closest('[data-cen]')) return centrar(14);
+      if (t.closest('[data-todos]')) return verTodos();
+      if ((b = t.closest('[data-cap]'))) { sat = b.dataset.cap === 's'; cont.querySelectorAll('[data-cap]').forEach(z => z.classList.toggle('on', z === b)); return capaBase(); }
+      if ((b = t.closest('[data-rs]'))) { q('#ubRes').hidden = true; q('#ubBus').value = ''; return elegir(b.dataset.rs, true); }
+    });
+    const bus = q('#ubBus'), res = q('#ubRes');
+    bus.addEventListener('input', () => {
+      const t = bus.value.trim().toLowerCase(); if (!t) { res.hidden = true; return; }
+      const f = U.filter(u => (u.usuario + ' ' + (u.ciudad || '') + ' ' + (u.provincia || '') + ' ' + ((info[u.usuario] || {}).nombre || '')).toLowerCase().includes(t)).slice(0, 6);
+      res.innerHTML = f.length ? f.map(u => `<button data-rs="${esc(u.usuario)}"><b>${esc(u.usuario)}</b><span>${esc(u.ciudad || '')}</span></button>`).join('') : '<p>Sin resultados</p>'; res.hidden = false;
+    });
+    bus.addEventListener('keydown', e => { if (e.key === 'Enter') { const x = res.querySelector('[data-rs]'); if (x) x.click(); } });
+    panel();
+    const el = q('#ubMapa');
+    if (!await cargarLeaflet() || !el.isConnected) { if (el.isConnected) el.innerHTML = '<p class="vacio">No se pudo cargar el mapa. Revisá tu conexión.</p>'; return; }
+    mapa = window.L.map(el, { zoomControl: true, worldCopyJump: true }).setView([-38.9, -68.6], 6);
+    capaBase(); marcas(); verTodos();
+    [60, 400, 900].forEach(t => setTimeout(() => { try { mapa.invalidateSize(); } catch (_) { } }, t));
+  };
+  function distKm(a, b, c, d) { const r = x => x * Math.PI / 180, R = 6371, dl = r(c - a), dn = r(d - b); const h = Math.sin(dl / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
 
-  // ================= COMPARAR COMPAÑEROS (solo administrador) =================
+  // ================= COMPARAR USUARIOS (como Finance: uso de la app; y además horas y sueldos) =================
+  const fDur = m => { m = Math.round(m); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : ''); };
+  const fEje = n => SS.fmtN(n, n > 0 && n < 10 && n % 1 ? 1 : 0);
+  const franja = h => h < 0 ? '—' : SS.pad(h) + '–' + SS.pad((h + 1) % 24) + ' h';
+  function analizarUso(segs, dias, ahora) {
+    const hoy0 = new Date(ahora); hoy0.setHours(0, 0, 0, 0);
+    const desde = hoy0.getTime() - (dias - 1) * 864e5, anual = dias > 90;
+    const nB = anual ? 12 : dias, serie = new Array(nB).fill(0), porHora = new Array(24).fill(0), activos = new Set();
+    let total = 0, ses = 0, mayor = 0;
+    const idx = t => { if (!anual) return Math.floor((t - desde) / 864e5); const d = new Date(t), h = new Date(ahora); return 11 - ((h.getFullYear() - d.getFullYear()) * 12 + h.getMonth() - d.getMonth()); };
+    segs.forEach(s => {
+      const a = Math.max(s[0], desde), b = s[1] + 60000; if (b <= a) return;
+      const min = (b - a) / 60000; total += min; ses++; mayor = Math.max(mayor, min);
+      for (let t = a; t < b; t += 60000) { const d = new Date(t); porHora[d.getHours()]++; const i = idx(t); if (i >= 0 && i < nB) serie[i]++; activos.add(d.toDateString()); }
+    });
+    const pico = porHora.some(x => x) ? porHora.indexOf(Math.max(...porHora)) : -1;
+    return { total, ses, mayor, serie, porHora, activos: activos.size, prom: total / dias, pico };
+  }
   SS.pantallas['admin-comparar'] = async () => {
-    const mes = SS.estado.mesCmp || SS.masMeses(SS.mesISO(), -1);
-    const v = SS.pintar('admin-comparar', 'Comparar compañeros', nombreMes(mes), SS.mesbarHTML(mes) + '<div id="cc"><div class="esqueleto"></div></div>');
-    SS.conectarMesbar(v, () => mes, m => { SS.estado.mesCmp = m; SS.ir(); });
-    let R; try { R = await SS.api('adminComparar', mes, mes); } catch (e) { SS.toast(e.message, true); return; }
+    const modo = SS.estado.cmpUModo || 'uso', dias = SS.estado.cmpUDias || 30, mes = SS.estado.mesCmp || SS.masMeses(SS.mesISO(), -1);
+    const v = SS.pintar('admin-comparar', 'Comparar usuarios', modo === 'uso' ? 'Tiempo de uso y horarios entre los usuarios que elijas' : 'Horas y sueldo de cada uno · ' + nombreMes(mes),
+      `<div class="ub-top">${volverUsu}<div class="segs ub-seg"><button data-m="uso" class="${modo === 'uso' ? 'on' : ''}">Uso de la app</button><button data-m="sueldo" class="${modo === 'sueldo' ? 'on' : ''}">Horas y sueldos</button></div><span class="esp"></span>
+        ${modo === 'uso' ? `<div class="chips">${[7, 30, 90, 365].map(d => `<button class="chip${d === dias ? ' on' : ''}" data-d="${d}">${d === 365 ? '1 año' : d + ' días'}</button>`).join('')}</div>` : SS.mesbarHTML(mes)}</div><div id="cc"><div class="esqueleto"></div></div>`);
+    if (modo === 'sueldo') SS.conectarMesbar(v, () => mes, m => { SS.estado.mesCmp = m; SS.ir(); });
+    v.addEventListener('click', e => {
+      const b = e.target.closest('[data-m],[data-d]'); if (!b || !v.querySelector('.ub-top').contains(b)) return;
+      if (b.dataset.m) SS.estado.cmpUModo = b.dataset.m; else SS.estado.cmpUDias = Number(b.dataset.d); SS.ir();
+    });
+    let Lu, uso, R;
+    try { [Lu, uso, R] = await Promise.all([SS.api('adminListar'), modo === 'uso' ? SS.api('adminUso', [], dias) : null, modo === 'sueldo' ? SS.api('adminComparar', mes, mes) : null]); } catch (e) { SS.toast(e.message, true); return; }
     const cont = document.getElementById('cc'); if (!cont) return;
-    const filas = R.filas.sort((a, b) => b.horas - a.horas);
-    const prom = k => filas.length ? filas.reduce((s, f) => s + f[k], 0) / filas.length : 0;
-    cont.innerHTML = `<section class="c"><p class="sub" style="margin-top:0">Se ve el resumen que cada uno guarda al comparar su recibo. Solo lo ve el administrador.</p>
-      ${filas.length ? `<div class="scrollx"><table class="tabla"><thead><tr><th>Usuario</th><th>Cat.</th><th class="d">Horas</th><th class="d">50%</th><th class="d">100%</th><th class="d">Noct.</th><th class="d">Bruto app</th><th class="d">Bruto recibo</th><th class="d">Dif.</th></tr></thead><tbody>
-        ${filas.map(f => { const u = R.usuarios[f.usuario] || {}; return `<tr><td>${esc(u.nombre || f.usuario)}</td><td>${esc(f.categoria)}</td><td class="d">${SS.fmtN(f.horas, 0)}</td><td class="d">${SS.fmtN(f.e50, 0)}</td><td class="d">${SS.fmtN(f.e100, 0)}</td><td class="d">${SS.fmtN(f.nocturnas, 0)}</td><td class="d">${fmtPesos(f.brutoApp)}</td><td class="d">${fmtPesos(f.brutoRecibo)}</td><td class="d ${f.diferencia < -1 ? 'neg' : 'pos'}">${fmtPesos(f.diferencia)}</td></tr>`; }).join('')}
-        <tr><td><b>Promedio</b></td><td></td><td class="d"><b>${SS.fmtN(prom('horas'), 0)}</b></td><td class="d">${SS.fmtN(prom('e50'), 0)}</td><td class="d">${SS.fmtN(prom('e100'), 0)}</td><td class="d">${SS.fmtN(prom('nocturnas'), 0)}</td><td class="d">${fmtPesos(prom('brutoApp'))}</td><td class="d">${fmtPesos(prom('brutoRecibo'))}</td><td></td></tr></tbody></table></div>`
-        : '<p class="vacio">Nadie guardó recibo de este mes todavía.</p>'}</section>`;
+    const lista = Lu.usuarios.filter(u => u.estado !== 'pendiente');
+    const col = n => COL_U[Math.max(0, lista.findIndex(u => u.usuario === n)) % COL_U.length];
+    if (!SS.estado.cmpSel) SS.estado.cmpSel = lista.slice(0, 3).map(u => u.usuario);
+    const pintar = () => {
+      const selN = SS.estado.cmpSel.filter(n => lista.some(u => u.usuario === n));
+      const chips = lista.map(u => { const on = selN.indexOf(u.usuario) >= 0, c = col(u.usuario); return `<button class="cu-chip${on ? ' on' : ''}" data-cu="${esc(u.usuario)}" style="--c:${c}"><i>${on ? SS.ic.check : ''}</i>${SS.avatar(u.imagen, 22)}${esc(u.usuario)}<small>${esc(u.categoria || '')}</small></button>`; }).join('');
+      const ley = selN.map(n => `<span class="cu-ley"><i style="background:${col(n)}"></i>${esc(n)}</span>`).join('');
+      const elegir = `<section class="c g12"><div class="tit"><h3>Elegí los usuarios a comparar</h3><small class="sub">hasta 6</small></div><div class="cu-chips">${chips}</div></section>`;
+      const metrica = (t, filas) => { const mx = Math.max(1, ...filas.map(f => f.n || 0)); return `<section class="c g4"><div class="tit"><h3>${t}</h3></div>${filas.map(f => `<div class="cu-m"><div><span style="color:${col(f.u)}">${esc(f.u)}</span><b class="num">${f.txt}</b></div>${f.n != null ? `<div class="ub-bar"><i style="width:${Math.max(2, Math.round((f.n || 0) / mx * 100))}%;background:${col(f.u)}"></i></div>` : ''}</div>`).join('')}</section>`; };
+      if (!selN.length) { cont.innerHTML = `<div class="grilla">${elegir}</div>`; return; }
+      if (modo === 'uso') {
+        const ahora = Date.now(), D = selN.map(n => ({ u: n, R: analizarUso(uso[n] || [], dias, ahora) })), anual = dias > 90;
+        const etq = [], nom = [];
+        if (anual) for (let i = 11; i >= 0; i--) { const m = SS.masMeses(SS.mesISO(), -i); etq.push(MES_C[Number(m.slice(5)) - 1].charAt(0).toUpperCase()); nom.push(nombreMes(m)); }
+        else for (let i = dias - 1; i >= 0; i--) { const d = new Date(ahora - i * 864e5); etq.push(dias <= 7 || d.getDate() % (dias <= 30 ? 5 : 15) === 1 || i === 0 ? String(d.getDate()) : ''); nom.push(SS.fechaCorta ? SS.fechaCorta(d.getFullYear() + '-' + SS.pad(d.getMonth() + 1) + '-' + SS.pad(d.getDate())) : d.toDateString()); }
+        const g1 = SS.lineas(etq, D.map(d => ({ n: d.u, c: col(d.u), v: d.R.serie })), { ancho: 760, alto: 260, titulo: 'Minutos de uso', nombres: nom, fmt: fEje, fmtTip: fDur });
+        const g2 = SS.lineas([...Array(24).keys()].map(h => h % 3 ? '' : SS.pad(h)), D.map(d => ({ n: d.u, c: col(d.u), v: d.R.porHora })), { ancho: 540, alto: 260, titulo: 'Horarios de uso', nombres: [...Array(24).keys()].map(franja), fmt: fEje, fmtTip: fDur });
+        cont.innerHTML = `<div class="grilla">${elegir}
+          <section class="c g7"><div class="tit"><h3>${anual ? 'Minutos por mes' : 'Minutos por día'}</h3></div><div class="cu-leys">${ley}</div>${g1}</section>
+          <section class="c g5"><div class="tit"><h3>Horarios de uso</h3><small class="sub">a qué hora entra cada uno</small></div><div class="cu-leys">${ley}</div>${g2}</section>
+          ${metrica('Tiempo total', D.map(d => ({ u: d.u, n: d.R.total, txt: fDur(d.R.total) })))}
+          ${metrica('Promedio por día', D.map(d => ({ u: d.u, n: d.R.prom, txt: fDur(d.R.prom) })))}
+          ${metrica('Días activos', D.map(d => ({ u: d.u, n: d.R.activos, txt: d.R.activos + ' de ' + dias })))}
+          ${metrica('Sesiones', D.map(d => ({ u: d.u, n: d.R.ses, txt: String(d.R.ses) })))}
+          ${metrica('Sesión más larga', D.map(d => ({ u: d.u, n: d.R.mayor, txt: fDur(d.R.mayor) })))}
+          ${metrica('Franja más activa', D.map(d => ({ u: d.u, txt: franja(d.R.pico) })))}</div>`;
+      } else {
+        const F = {}; (R.filas || []).forEach(f => { F[f.usuario] = f; });
+        const D = selN.map(n => ({ u: n, f: F[n] }));
+        const m = (t, k, fmt) => metrica(t, D.map(d => ({ u: d.u, n: d.f ? d.f[k] : null, txt: d.f ? fmt(d.f[k]) : 'Sin recibo' })));
+        const todas = (R.filas || []).slice().sort((a, b) => b.horas - a.horas);
+        cont.innerHTML = `<div class="grilla">${elegir}
+          ${m('Horas trabajadas', 'horas', x => SS.fmtN(x, 0) + ' h')}${m('Extras al 50%', 'e50', x => SS.fmtN(x, 0) + ' h')}${m('Extras al 100%', 'e100', x => SS.fmtN(x, 0) + ' h')}
+          ${m('Horas nocturnas', 'nocturnas', x => SS.fmtN(x, 0) + ' h')}${m('Bruto del recibo', 'brutoRecibo', fmtPesos)}${metrica('Diferencia recibo vs app', D.map(d => ({ u: d.u, txt: d.f ? `<span class="${d.f.diferencia < -1 ? 'neg' : 'pos'}">${fmtPesos(d.f.diferencia)}</span>` : 'Sin recibo' })))}
+          <section class="c g12"><div class="tit"><h3>Todos los que guardaron su recibo</h3><small class="sub">Solo lo ve el administrador</small></div>
+          ${todas.length ? `<div class="scrollx"><table class="tabla"><thead><tr><th>Usuario</th><th>Cat.</th><th class="d">Horas</th><th class="d">50%</th><th class="d">100%</th><th class="d">Noct.</th><th class="d">Bruto app</th><th class="d">Bruto recibo</th><th class="d">Dif.</th></tr></thead><tbody>
+            ${todas.map(f => `<tr><td>${esc(f.usuario)}</td><td>${esc(f.categoria)}</td><td class="d">${SS.fmtN(f.horas, 0)}</td><td class="d">${SS.fmtN(f.e50, 0)}</td><td class="d">${SS.fmtN(f.e100, 0)}</td><td class="d">${SS.fmtN(f.nocturnas, 0)}</td><td class="d">${fmtPesos(f.brutoApp)}</td><td class="d">${fmtPesos(f.brutoRecibo)}</td><td class="d ${f.diferencia < -1 ? 'neg' : 'pos'}">${fmtPesos(f.diferencia)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vacio">Nadie guardó recibo de este mes todavía.</p>'}</section></div>`;
+      }
+    };
+    pintar();
+    cont.addEventListener('click', e => {
+      const b = e.target.closest('[data-cu]'); if (!b) return;
+      const s = SS.estado.cmpSel, n = b.dataset.cu, i = s.indexOf(n);
+      if (i >= 0) { if (s.length > 1) s.splice(i, 1); } else if (s.length < 6) s.push(n); else SS.toast('Podés comparar hasta 6 usuarios', true);
+      pintar();
+    });
   };
 
   // ================= ENVIAR NOTIFICACIÓN =================
