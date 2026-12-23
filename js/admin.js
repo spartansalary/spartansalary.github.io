@@ -44,11 +44,11 @@
           <button type="button" class="us-mas" data-ua="editar" data-i="${i}" title="Gmail, categoría y categorías que ve" aria-label="Editar">+</button></section>`;
       };
       cont._us = us;
-      cont.innerHTML = `<div class="grilla">
+      cont.innerHTML = `<div class="grilla"><div class="us-ks">
         ${k(icK.usuarios, 'az', 'Usuarios', T.length, act.length + (act.length === 1 ? ' activo' : ' activos') + ' · ' + T.filter(u => u.online).length + ' en línea')}
         ${k(icK.pend, 'am', 'Pendientes', pend.length, 'Esperan aprobación')}
         ${k(icK.conf, 've', 'Pagos a confirmar', rev.length, 'Transferencias')}
-        ${k(icK.plata, 'vi', 'Ingresos por suscripción', fmtPesos(ingreso), 'Este mes' + (aCobrar ? ' · de ' + fmtPesos(aCobrar) : ''))}
+        ${k(icK.plata, 'vi', 'Ingresos por suscripción', fmtPesos(ingreso), 'Este mes' + (aCobrar ? ' · de ' + fmtPesos(aCobrar) : ''))}</div>
         <section class="c g12 us-reg"><div class="us-rt"><b>${L.registroAbierto ? 'Registro abierto' : 'Registro cerrado'}</b><small>${L.registroAbierto ? 'Cualquiera puede pedir una cuenta y vos la aprobás' : 'Solo vos podés crear cuentas'}</small></div>
           <div class="us-rb"><button type="button" class="us-b" data-crear>${SS.ic.mas} Nuevo usuario</button><a class="us-b" href="#admin-comparar">${SS.ic.est} Comparar usuarios</a><a class="us-b" href="#admin-ubicaciones">${SS.ic.mapa} Dónde se usa</a></div>
           <input type="checkbox" class="sw" data-reg-ab ${L.registroAbierto ? 'checked' : ''} aria-label="Registro abierto"></section>
