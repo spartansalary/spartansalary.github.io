@@ -14,45 +14,88 @@
       const c = SS.calcularMes(m, dias), L = c.liquidacion, H = L.horas;
       const hay = L.diasTrabajados > 0;   // un mes sin días cargados no se estima (si no, sumaría solo el básico)
       return { mes: m, etiqueta: nombreMes(m), corto: MES_C[Number(m.slice(5)) - 1], normales: H.normales, e50: H.e50 + H.e50n, e100: H.e100 + H.e100n, noct: L.nocturnas,
-        dias: L.diasTrabajados, bruto: hay ? L.bruto : 0, rem: hay ? L.remunerativo : 0, recibo: recibos[m] ? recibos[m].resumen.bruto : null, valorHora: L.valorHora };
+        dias: L.diasTrabajados, bruto: hay ? L.bruto : 0, rem: hay ? L.remunerativo : 0, recibo: recibos[m] ? recibos[m].resumen.bruto : null, valorHora: L.valorHora,
+        total: c.dias.reduce((t, d) => t + (d.total || 0), 0), viaje: c.dias.reduce((t, d) => t + (d.viaje || 0), 0),
+        viandas: c.dias.reduce((t, d) => t + Object.values(d.viandas || {}).reduce((a, x) => a + x, 0), 0),
+        trailer: c.dias.filter(d => d.alojamiento === 'trailer').length, hotel: c.dias.filter(d => d.alojamiento === 'hotel').length, diasC: c.dias };
     });
   }
   SS.resumenMeses = meses;
 
   // ================= ESTADÍSTICAS =================
   SS.pantallas.estadisticas = async () => {
-    const anio = SS.estado.anioEst || String(new Date().getFullYear());
-    const v = SS.pintar('estadisticas', 'Estadísticas', 'Año ' + anio, SS.mesbarHTML(anio + '-01', true) + '<div id="es"><div class="esqueleto" style="height:260px"></div><div class="esqueleto"></div></div>');
-    SS.conectarMesbar(v, () => anio + '-01', m => { SS.estado.anioEst = m.slice(0, 4); SS.ir(); }, true);
-    let M;
-    try { M = await meses(anio + '-01', 12); } catch (e) { SS.toast(e.message, true); return; }
+    const anio = SS.estado.anioEst || String(new Date().getFullYear()), hoy = SS.hoyISO();
+    const v = SS.pintar('estadisticas', 'Estadísticas', 'Tu año en horas, días y francos', `<div class="rc-barra"><div class="mesbar es-anio"><button class="fl" data-ea="-1" aria-label="Año anterior">${SS.ic.izq}</button><span class="mes">${anio} · todo el año</span><button class="fl" data-ea="1" aria-label="Año siguiente">${SS.ic.der}</button></div></div><div id="es"><div class="esqueleto" style="height:260px"></div><div class="esqueleto"></div></div>`);
+    v.querySelectorAll('[data-ea]').forEach(b => b.onclick = () => { SS.estado.anioEst = String(Number(anio) + Number(b.dataset.ea)); SS.ir(); });
+    let M, P = null;
+    try { [M, P] = await Promise.all([meses(anio + '-01', 12), meses((Number(anio) - 1) + '-01', 12).catch(() => null)]); } catch (e) { SS.toast(e.message, true); return; }
     const cont = document.getElementById('es'); if (!cont) return;
-    const con = M.filter(m => m.dias > 0);
-    const sum = k => M.reduce((s, m) => s + (m[k] || 0), 0);
-    const totH = sum('normales') + sum('e50') + sum('e100');
-    const mejor = con.slice().sort((a, b) => b.bruto - a.bruto)[0];
-    const prom = con.length ? sum('bruto') / con.length : 0;
-    const anchoG = Math.min(820, Math.max(340, (cont.clientWidth || 360) - 30));
+    const D = SS.D(), hist = D.diagrama || [];
+    const sum = (L, k) => L.reduce((t, m) => t + (m[k] || 0), 0);
+    const totH = sum(M, 'total'), totP = P ? sum(P, 'total') : 0, dias = sum(M, 'dias');
+    const vs = totP > 0 && totH > 0 ? Math.round((totH / totP - 1) * 100) : null;
+    // días del año: lo cargado manda; si no hay nada cargado se usa el diagrama
+    const cargado = {}; M.forEach(m => m.diasC.forEach(d => cargado[d.fecha] = d));
+    const hasta = anio === hoy.slice(0, 4) ? hoy : anio + '-12-31';
+    const catDe = f => {
+      const d = cargado[f];
+      if (d) return d.clase === 'franco_trabajado' ? 'ft' : d.clase === 'feriado' ? 'fer' : d.turno === 'noche' ? 'noche' : 'dia';
+      if (SS.vacacionesEn(f)) return 'vac';
+      const t = SSMotor.tipoDelDia(f, hist); if (!t) return 'nada';
+      return t.tipo === 'franco' ? 'franco' : t.turno === 'noche' ? 'noche' : 'dia';
+    };
+    let nFranco = 0, nVac = 0;
+    for (let f = anio + '-01-01'; f <= hasta; f = SS.masDias(f, 1)) { const k = catDe(f); if (k === 'franco') nFranco++; else if (k === 'vac') nVac++; }
+    const descanso = Math.max(0, dias * 24 - totH), libre = (nFranco + nVac) * 24, tot3 = totH + descanso + libre || 1;
+    const pc = x => Math.round(x / tot3 * 100);
+    const fuerte = M.slice().sort((a, b) => b.total - a.total)[0];
+    const frs = (D.francos || []).filter(f => f.fecha.slice(0, 4) === anio), frComp = frs.filter(f => f.estado === 'compensado' || f.compensada).length;
+    const SER = [{ k: 'e50', n: 'Al 50%', c: '#2EB82E' }, { k: 'normales', n: 'Normales', c: '#5B8DEF' }, { k: 'e100', n: 'Al 100%', c: '#E07B2C' }];
+    const anchoG = Math.min(900, Math.max(340, Math.round((cont.clientWidth || 360) * (matchMedia('(min-width:1024px)').matches ? 0.64 : 1)) - 40));
+    // año de un vistazo: una fila por mes, una celda por día
+    const CAT_K = { dia: 'k-dia', noche: 'k-noche', franco: 'k-franco', fer: 'k-fer', vac: 'k-vac', ft: 'k-ft', nada: 'k-nada' };
+    const vistazo = MES_C.map((mc, i) => {
+      const m = anio + '-' + SS.pad(i + 1), n = SS.diasDelMes(m);
+      let celdas = '';
+      for (let d = 1; d <= 31; d++) {
+        if (d > n) { celdas += '<i class="va-x"></i>'; continue; }
+        const f = m + '-' + SS.pad(d), k = catDe(f);
+        celdas += `<a href="#calendario" data-f="${f}" class="${CAT_K[k]}${f > hoy ? ' fut' : ''}${f === hoy ? ' hoy' : ''}" title="${esc(SS.fechaLarga(f))}"></a>`;
+      }
+      return `<b>${mc.charAt(0).toUpperCase()}</b>${celdas}`;
+    }).join('');
     cont.innerHTML = `<div class="grilla">
-      <section class="c g12"><div class="mini" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">
-        <div><b class="num">${fmtPesos(sum('bruto'))}</b><small>Bruto estimado del año</small></div>
-        <div><b class="num">${fmtPesos(prom)}</b><small>Promedio por mes trabajado</small></div>
-        <div><b class="num">${SS.fmtN(totH, 0)} h</b><small>Horas trabajadas</small></div>
-        <div><b class="num">${SS.fmtN(sum('e50') + sum('e100'), 0)} h</b><small>Horas extra</small></div>
-        <div><b class="num">${SS.fmtN(sum('dias'), 0)}</b><small>Días trabajados</small></div>
-        <div><b class="num">${mejor ? esc(mejor.corto) : '—'}</b><small>Mejor mes</small></div></div></section>
-      <section class="c g8"><div class="tit"><h3>Horas por mes</h3><button class="chip" data-tabla>Ver tabla</button></div>
-        ${SS.barras(M, SERIES_H, { ancho: anchoG, titulo: 'Horas por mes', fmt: v => SS.fmtN(v, 0) })}
-        <div class="leyenda">${SERIES_H.map(s => `<span><i class="pt" style="background:${s.c}"></i>${s.n}</span>`).join('')}</div>
-        <div class="scrollx oculto" data-t><table class="tabla"><thead><tr><th>Mes</th><th class="d">Normales</th><th class="d">50%</th><th class="d">100%</th><th class="d">Noct.</th><th class="d">Días</th></tr></thead>
-        <tbody>${M.map(m => `<tr><td>${m.corto}</td><td class="d">${SS.fmtN(m.normales)}</td><td class="d">${SS.fmtN(m.e50)}</td><td class="d">${SS.fmtN(m.e100)}</td><td class="d">${SS.fmtN(m.noct)}</td><td class="d">${m.dias}</td></tr>`).join('')}</tbody></table></div></section>
-      <section class="c g4"><div class="tit"><h3>Reparto de horas</h3></div>
-        ${SERIES_H.map(s => { const val = sum(s.k); const p = totH ? Math.round(val / totH * 100) : 0; return `<div style="margin-bottom:12px"><div class="fila" style="border:0;padding:0 0 4px"><span><i class="pt" style="background:${s.c}"></i> ${s.n}</span><b class="num">${SS.fmtN(val, 0)} h · ${p}%</b></div><div class="barra-h"><i style="width:${p}%;background:${s.c}"></i></div></div>`; }).join('')}
-        <div class="fila"><span>Nocturnas</span><b class="num">${SS.fmtN(sum('noct'), 0)} h</b></div></section>
-      <section class="c g12"><div class="tit"><h3>Bruto estimado por mes</h3></div><p class="sub" style="margin-top:-4px">Solo los meses con días cargados.</p>
-        ${SS.barras(M.map(m => Object.assign({}, m, { b: m.bruto })), [{ k: 'b', n: 'Bruto estimado', c: 'var(--acc)' }], { ancho: Math.min(1180, anchoG * 1.4), titulo: 'Bruto por mes', fmt: v => v >= 1e6 ? '$' + SS.fmtN(v / 1e6, 1) + 'M' : fmtPesos(v) })}</section></div>`;
+      <section class="c g6 hero col es-hero"><span class="k">Horas trabajadas en ${anio}</span>
+        <div class="es-tot"><span class="big num">${SS.fmtN(totH, 0)} h</span>${vs != null ? `<span class="es-vs ${vs >= 0 ? 'pos' : 'neg'}">${vs >= 0 ? '▲' : '▼'} ${Math.abs(vs)}% vs ${Number(anio) - 1}</span>` : ''}</div>
+        <p class="sub al-pie">${dias} ${dias === 1 ? 'día' : 'días'} de turno${dias ? ' · promedio ' + SS.fmtN(totH / dias, 1) + ' h por jornada' : ''} · incluye viaje</p></section>
+      <section class="c g2 col es-k"><b class="num">${SS.fmtN(sum(M, 'e50'), 0)} h</b><span>Al 50%</span><small class="al-pie">trabajo + viaje</small></section>
+      <section class="c g2 col es-k"><b class="num">${SS.fmtN(sum(M, 'e100'), 0)} h</b><span>Al 100%</span><small class="al-pie">feriados y francos</small></section>
+      <section class="c g2 col es-k"><b class="num">${nFranco}</b><span>Días de franco</span><small class="al-pie">${nVac ? '+ ' + nVac + ' de vacaciones' : anio === hoy.slice(0, 4) ? 'hasta hoy' : 'en el año'}</small></section>
+      <section class="c g8 col"><div class="tit"><span class="k">Horas por mes</span><span style="display:flex;gap:10px;align-items:center"><span class="sub">Pasá el mouse por una barra</span><button class="chip chico" data-tabla>Ver tabla</button></span></div>
+        <div class="ley-w" style="margin-bottom:6px">${SER.map(x => `<span><i class="lc" style="--kc:${x.c}"></i>${x.n}</span>`).join('')}</div>
+        ${SS.barras(M, SER, { ancho: anchoG, alto: 260, titulo: 'Horas por mes', fmt: x => SS.fmtN(x, 0) })}
+        <div class="scrollx oculto" data-t><table class="tabla"><thead><tr><th>Mes</th><th class="d">Normales</th><th class="d">50%</th><th class="d">100%</th><th class="d">Viaje</th><th class="d">Días</th></tr></thead>
+        <tbody>${M.map(m => `<tr><td>${m.corto}</td><td class="d">${SS.fmtN(m.normales)}</td><td class="d">${SS.fmtN(m.e50)}</td><td class="d">${SS.fmtN(m.e100)}</td><td class="d">${SS.fmtN(m.viaje)}</td><td class="d">${m.dias}</td></tr>`).join('')}</tbody></table></div>
+        <p class="sub al-pie" style="margin:10px 0 0">${fuerte && fuerte.total ? `Tu mes más fuerte fue <b>${esc(fuerte.etiqueta.split(' ')[0])}</b> con <b>${SS.fmtN(fuerte.total, 0)} h</b>.` : 'Todavía no hay días cargados en este año.'}</p></section>
+      <div class="g4 pila">
+        <section class="c col"><div class="tit"><span class="k">Trabajo y descanso en el año</span></div>
+          <div class="es-rep"><i class="t" style="flex:${totH}">${pc(totH)}%</i><i class="d" style="flex:${descanso}">${pc(descanso)}%</i><i class="f" style="flex:${libre}">${pc(libre)}%</i></div>
+          <div class="es-rep-l"><div><span><i class="lc" style="--kc:#2EB82E"></i>Trabajadas</span><b class="num">${SS.fmtN(totH, 0)} h</b></div><div><span><i class="lc" style="--kc:#55635B"></i>Descanso en turno</span><b class="num">${SS.fmtN(descanso, 0)} h</b></div><div><span><i class="lc" style="--kc:#8C99A5"></i>Franco y vac.</span><b class="num">${SS.fmtN(libre, 0)} h</b></div></div></section>
+        <section class="c col es-otros">
+          <div class="fila"><span>Horas de viaje</span><b class="num">${SS.fmtN(sum(M, 'viaje'), 0)} h</b></div>
+          <div class="fila"><span>Viandas cobradas</span><b class="num">${SS.fmtN(sum(M, 'viandas'), 0)}</b></div>
+          <div class="fila"><span>Noches en tráiler · hotel</span><b class="num">${sum(M, 'trailer')} · ${sum(M, 'hotel')}</b></div>
+          <div class="fila"><span>Francos trabajados</span><b class="num">${frs.length}${frs.length ? ' · ' + frComp + (frComp === 1 ? ' compensado' : ' compensados') : ''}</b></div></section>
+      </div>
+      <section class="c g12"><div class="tit"><span class="k">Tu año de un vistazo</span><a href="#calendario">Abrir calendario</a></div>
+        <div class="es-vis">${vistazo}</div>
+        <div class="ley-w" style="margin-top:12px"><span><i class="lc k-dia"></i>Día</span><span><i class="lc k-noche"></i>Noche</span><span><i class="lc k-franco"></i>Franco</span><span><i class="lc k-fer"></i>Feriado</span><span><i class="lc k-vac"></i>Vacaciones</span><span><i class="lc k-ft"></i>Franco trab.</span><span class="sub">Los días sin cargar salen de tu diagrama y se ven más claros</span></div></section>
+    </div>`;
     cont.querySelector('[data-tabla]').onclick = e => { const t = cont.querySelector('[data-t]'); t.classList.toggle('oculto'); e.target.textContent = t.classList.contains('oculto') ? 'Ver tabla' : 'Ocultar tabla'; };
+
+    cont.querySelector('.es-vis').addEventListener('click', e => { const c = e.target.closest('[data-f]'); if (c) { SS.estado.mes = c.dataset.f.slice(0, 7); SS.estado.diaSel = c.dataset.f; } });
   };
+
 
   // ================= COMPARATIVAS =================
   SS.pantallas.comparativas = async () => {
