@@ -183,6 +183,19 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await w.waitForTimeout(300); await foto(w, '45c-web-calendario-copiado');
     await w.goto(B + '#deuda'); await w.waitForSelector('.deuda-hero'); await w.waitForTimeout(300); await foto(w, '44-web-deuda'); await w.evaluate(() => document.documentElement.setAttribute('data-tema', 'noche')); await foto(w, '44b-web-deuda-noche');
     for (const [n, h] of [['46-web-diagrama', 'diagrama'], ['47-web-francos', 'francos'], ['48-web-vacaciones', 'vacaciones']]) { await w.goto(B + '#' + h); await w.waitForTimeout(900); await w.evaluate(() => document.documentElement.setAttribute('data-tema', 'noche')); await foto(w, n); }
+    await w.goto(B + '#vacaciones'); await w.waitForSelector('[data-sug]');
+    for (const y of ['2019', '2020', '2021', '2022']) { await w.click(`[data-va-tom="${y}"]`); await w.waitForTimeout(250); }
+    await w.click('[data-va-pend="2025"]'); await w.waitForTimeout(250);
+    await w.click('[data-va-ed="2024"]'); await w.waitForSelector('.hoja [data-est="pendientes"]'); await w.click('.hoja [data-est="pendientes"]'); await w.fill('.hoja [name=vadias]', '10'); await w.click('.hoja [data-ok]'); await w.waitForTimeout(500);
+    const vcfg = await w.evaluate(() => JSON.parse(localStorage.getItem('ss-vacanios') || '{}'));
+    if (vcfg['2024'].dias !== 10 || vcfg['2019'].estado !== 'tomadas' || vcfg['2025'].estado !== 'pendientes') throw new Error('años de vacaciones mal guardados ' + JSON.stringify(vcfg));
+    await w.click('[data-sug]');
+    const vdes = await w.evaluate(() => document.querySelector('.va-sel').textContent);
+    await w.evaluate(() => window.scrollTo(0, 0)); await w.waitForTimeout(200);
+    if (!/2024: 10 días/.test(vdes) || !/2025: 4 días/.test(vdes)) throw new Error('no consume primero las más viejas: ' + vdes); await w.waitForTimeout(200); await foto(w, '48b-web-vacaciones-sugerencia');
+    await w.click('[data-guardar-vac]'); await w.waitForTimeout(800);
+    if (!(await w.evaluate(() => (SS.D().vacaciones || []).length))) throw new Error('no se guardaron las vacaciones');
+    await w.evaluate(() => { SS.estado.vacMes = ''; }); await w.goto(B + '#inicio'); await w.goto(B + '#vacaciones'); await w.waitForSelector('.v-cal'); await w.waitForTimeout(300); await foto(w, '48c-web-vacaciones-guardadas');
     await w.goto(B + '#diagrama'); await w.waitForSelector('[data-hor="dia.sale"]');
     await w.fill('[data-hor="dia.sale"]', '4'); await w.press('[data-hor="dia.sale"]', 'Tab'); await w.waitForTimeout(150);
     await w.click('[data-guardar]'); await w.waitForTimeout(1200);

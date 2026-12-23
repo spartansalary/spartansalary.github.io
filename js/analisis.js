@@ -101,35 +101,142 @@
   // ================= VACACIONES Y AGUINALDO =================
   function antiguedadAnios() { const u = SS.sesion || {}, p = SS.D().perfil || {}; if (u.ingreso) { const d = new Date(u.ingreso + 'T12:00:00'); return Math.max(0, (new Date() - d) / (365.25 * 864e5)); } return Number(p.antiguedadAnios) || 0; }
   SS.pantallas.vacaciones = async () => {
-    const D = SS.D(), vac = D.vacaciones || [], anio = new Date().getFullYear();
-    const ant = antiguedadAnios();
-    const corresp = ant < 5 ? 14 : ant < 10 ? 21 : ant < 20 ? 28 : 35;
-    const usados = vac.filter(v => v.desde.slice(0, 4) === String(anio)).reduce((s, v) => s + v.dias, 0);
-    const v = SS.pintar('vacaciones', 'Vacaciones y aguinaldo', 'Año ' + anio, '<div id="va"></div>');
+    const D = SS.D(), vac = (D.vacaciones || []).slice().sort((a, b) => b.desde.localeCompare(a.desde)), anio = new Date().getFullYear(), hoy = SS.hoyISO();
+    const ant = antiguedadAnios(), ingreso = (SS.sesion || {}).ingreso || '';
+    const tramo = ant < 5 ? 0 : ant < 10 ? 1 : ant < 20 ? 2 : 3, corresp = [14, 21, 28, 35][tramo];
+    // Períodos: las vacaciones del año Y se habilitan en octubre de Y y se pueden tomar después. Se consumen de la más vieja a la más nueva.
+    const ingY = ingreso ? Number(ingreso.slice(0, 4)) : 0;
+    const habDe = f => Number(f.slice(5, 7)) >= 10 ? Number(f.slice(0, 4)) : Number(f.slice(0, 4)) - 1;
+    const anioHab = habDe(hoy);
+    const diasDe = Y => {
+      if (!ingreso) return corresp;
+      const fin = new Date(Y + '-12-31T12:00:00'), ini = new Date(ingreso + 'T12:00:00'), a = (fin - ini) / (365.25 * 864e5);
+      if (Y === ingY) { const trab = Math.round((fin - ini) / 864e5) + 1; if (trab < 183) return Math.floor(trab / 20); }
+      return a < 5 ? 14 : a < 10 ? 21 : a < 20 ? 28 : 35;
+    };
+    let cfg = {}; try { cfg = JSON.parse(localStorage.getItem('ss-vacanios') || '{}'); } catch (_) { }
+    if ((D.perfil || {}).vacAnios && Object.keys(D.perfil.vacAnios).length) cfg = D.perfil.vacAnios;
+    const anios = () => { const st = new Set(); for (let y = Math.max(ingY || anioHab, anioHab - 9); y <= anioHab; y++) st.add(y); Object.keys(cfg).forEach(y => st.add(Number(y))); return [...st].sort((a, b) => a - b); };
+    const estadoDe = Y => cfg[Y] ? cfg[Y].estado : Y === anioHab ? 'pendientes' : 'revisar';
+    const totalDe = Y => estadoDe(Y) === 'pendientes' ? (cfg[Y] && cfg[Y].dias != null ? Number(cfg[Y].dias) : diasDe(Y)) : 0;
+    const asignar = recs => {
+      const saldo = {}, uso = {}, porRec = {}, A = anios();
+      A.forEach(Y => { saldo[Y] = totalDe(Y); uso[Y] = { tom: 0, plan: 0 }; });
+      recs.slice().sort((a, b) => a.desde.localeCompare(b.desde)).forEach(r => {
+        let falta = r.dias; const a = {};
+        A.forEach(Y => { if (falta <= 0 || Y > habDe(r.desde) || saldo[Y] <= 0) return; const t = Math.min(falta, saldo[Y]); saldo[Y] -= t; falta -= t; a[Y] = t; uso[Y][r.hasta < hoy ? 'tom' : 'plan'] += t; });
+        porRec[r.id] = { a, exceso: falta };
+      });
+      return { saldo, uso, porRec };
+    };
+    const txtAsig = x => Object.entries(x.a).map(([Y, d]) => `<span class="va-de">${Y}: ${d} ${d === 1 ? 'día' : 'días'}</span>`).join('') + (x.exceso ? `<span class="va-de exc">${x.exceso} sin período</span>` : '');
+    const guardarCfg = async () => {
+      localStorage.setItem('ss-vacanios', JSON.stringify(cfg));
+      try { const pf = await SS.api('guardarPerfil', { vacAnios: cfg }); SS.D().perfil = Object.assign({}, pf, pf && pf.vacAnios ? {} : { vacAnios: cfg }); } catch (_) { SS.D().perfil = Object.assign({}, SS.D().perfil, { vacAnios: cfg }); }
+    };
+    const antTxt = (() => { const a = Math.floor(ant), m = Math.floor((ant - a) * 12); return a + (a === 1 ? ' año' : ' años') + (m ? ' y ' + m + (m === 1 ? ' mes' : ' meses') : ''); })();
+    const v = SS.pintar('vacaciones', 'Vacaciones y aguinaldo', 'Antigüedad: ' + antTxt + (ingreso ? ' (ingreso ' + ingreso.slice(5, 7) + '/' + ingreso.slice(0, 4) + ')' : ''), '<div id="va"><div class="esqueleto" style="height:300px"></div></div>');
     const cont = v.querySelector('#va');
-    // aguinaldo: 50% de la mejor remuneración mensual del semestre (estimada con los días cargados)
-    const sem = new Date().getMonth() < 6 ? 1 : 2, desde = anio + (sem === 1 ? '-01' : '-07');
-    let ag = null;
-    try { const M = await meses(desde, 6); const mejor = M.slice().sort((a, b) => b.rem - a.rem)[0]; ag = { monto: mejor.rem / 2, mes: mejor }; } catch (_) { }
-    cont.innerHTML = `<div class="grilla">
-      <section class="c g4"><span class="k">Vacaciones ${anio}</span><div class="big">${Math.max(0, corresp - usados)} <small class="sub" style="font-size:14px">días disponibles</small></div>
-        <div class="fila"><span>Te corresponden</span><b>${corresp} días</b></div><div class="fila"><span>Usados</span><b>${usados} días</b></div>
-        <div class="fila"><span>Antigüedad</span><b>${SS.fmtN(ant, 1)} años</b></div>
-        <p class="sub">Según la Ley de Contrato de Trabajo: 14 días hasta 5 años, 21 hasta 10, 28 hasta 20 y 35 desde 20 años. ${(SS.sesion || {}).ingreso ? '' : '<a href="#perfil">Cargá tu fecha de ingreso</a> para calcularlo bien.'}</p>
-        <button class="btn ancho" data-nueva>Registrar vacaciones</button></section>
-      <section class="c g4"><span class="k">Aguinaldo ${sem === 1 ? 'junio' : 'diciembre'}</span><div class="big num">${ag ? fmtPesos(ag.monto) : '—'}</div>
-        <p class="sub">${ag && ag.mes.rem ? 'Estimado: 50% de la mejor remuneración del semestre (' + esc(ag.mes.etiqueta) + ', ' + fmtPesos(ag.mes.rem) + ').' : 'Cargá tus días para estimarlo.'}</p></section>
-      <section class="c g4"><div class="tit"><h3>Períodos</h3></div>
-        ${vac.length ? vac.map(x => `<div class="fila"><span>${fechaCorta(x.desde)} → ${fechaCorta(x.hasta)}<br><small class="sub">${x.dias} días${x.nota ? ' · ' + esc(x.nota) : ''}</small></span><button class="btn-ic" data-borrar="${x.id}" aria-label="Borrar">${SS.ic.basura}</button></div>`).join('') : '<p class="vacio">No registraste vacaciones.</p>'}
-        <p class="sub">Si las vacaciones duran más que tu bloque de trabajo, se superponen con el franco.</p></section></div>`;
-    cont.addEventListener('click', async e => {
-      if (e.target.closest('[data-nueva]')) {
-        const { h, cerrar } = SS.hoja(`<h2>Registrar vacaciones</h2><div class="segs"><label class="campo" style="flex:1"><span>Desde</span><input class="in" type="date" name="d" value="${SS.hoyISO()}"></label><label class="campo" style="flex:1"><span>Hasta</span><input class="in" type="date" name="h" value="${SS.masDias(SS.hoyISO(), corresp - 1)}"></label></div>
-          <label class="campo"><span>Nota</span><input class="in" name="n" maxlength="200"></label><div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Guardar</button></div>`);
-        h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => { SS.D().vacaciones = await SS.api('guardarVacaciones', { desde: h.querySelector('[name=d]').value, hasta: h.querySelector('[name=h]').value, nota: h.querySelector('[name=n]').value }); cerrar(); SS.toast('Vacaciones guardadas'); SS.ir(); });
+    // aguinaldo: 50% de la mejor remuneración mensual del semestre; vacaciones: (fijo + promedio de extras) / 25 por día
+    const sem = new Date().getMonth() < 6 ? 1 : 2, desdeSem = anio + (sem === 1 ? '-01' : '-07');
+    let ag = null, M6 = [];
+    try { const M = await meses(desdeSem, 6); const mejor = M.slice().sort((a, b) => b.rem - a.rem)[0]; ag = { monto: mejor.rem / 2, mes: mejor }; } catch (_) { }
+    try { M6 = (await meses(masMeses(SS.mesISO(), -5), 6)).filter(m => m.dias > 0); } catch (_) { }
+    const sueldo = SSMotor.sueldoDe(SS.mesISO(), (SS.sesion || {}).categoria, D.config, SS.perfilCalc());
+    const fijo = SSMotor.valorHora(sueldo) * 180;
+    const promExtras = M6.length ? M6.reduce((s, m) => s + Math.max(0, m.rem - fijo), 0) / M6.length : 0;
+    // estado del selector
+    let vista = SS.estado.vacMes || SS.mesISO(), selA = '', selB = '';
+    const D2 = SS.D(), hist = D2.diagrama || [];
+    const tipo = f => SSMotor.tipoDelDia(f, hist);
+    const enVac = f => vac.find(x => f >= x.desde && f <= x.hasta);
+    // sugerencia: el próximo bloque de trabajo entero, desde hoy
+    let sug = null;
+    for (let i = 1; i < 120 && !sug; i++) { const f = SS.masDias(hoy, i), t = tipo(f); if (t && t.tipo === 'trabajo' && t.primero && !vac.some(x => x.hasta >= f && x.desde <= SS.masDias(f, t.largo - 1))) sug = { a: f, b: SS.masDias(f, t.largo - 1), turno: t.turno, largo: t.largo }; }
+    if (sug) { let antes = 0, desp = 0; while (antes < 60 && (tipo(SS.masDias(sug.a, -antes - 1)) || {}).tipo === 'franco') antes++; while (desp < 60 && (tipo(SS.masDias(sug.b, desp + 1)) || {}).tipo === 'franco') desp++; sug.total = antes + sug.largo + desp; }
+    const nDias = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5) + 1;
+    const pintar = () => {
+      const n = SS.diasDelMes(vista), dow = (new Date(vista + '-01T12:00:00').getDay() + 6) % 7;
+      let celdas = '<b>L</b><b>M</b><b>M</b><b>J</b><b>V</b><b>S</b><b>D</b>' + '<span class="v-vacio"></span>'.repeat(dow);
+      for (let d = 1; d <= n; d++) {
+        const f = vista + '-' + SS.pad(d), t = tipo(f), ya = enVac(f);
+        const inSel = selA && (selB ? f >= selA && f <= selB : f === selA);
+        const k = inSel ? 'k-sel' : ya ? 'k-vacy' : !t ? 'k-nada' : t.tipo === 'franco' ? 'k-franco' : t.turno === 'noche' ? 'k-noche' : 'k-dia';
+        celdas += `<button type="button" class="${k}${f === hoy ? ' hoy' : ''}" data-vd="${f}" aria-pressed="${!!inSel}" aria-label="${esc(SS.fechaLarga(f))}">${d}</button>`;
       }
+      const dSel = selA ? nDias(selA, selB || selA) : 0;
+      const R = asignar(vac), quedan = anios().reduce((t, Y) => t + R.saldo[Y], 0);
+      const Rs = dSel ? asignar(vac.concat([{ id: 'nuevo', desde: selA, hasta: selB || selA, dias: dSel }])).porRec.nuevo : null;
+      const revisar = anios().filter(Y => estadoDe(Y) === 'revisar');
+      const filaAnio = Y => {
+        const e = estadoDe(Y), tot = totalDe(Y), u = R.uso[Y], sal = R.saldo[Y], base = Math.max(diasDe(Y), tot);
+        const usado = e === 'tomadas' || (tot > 0 && sal === 0 && !u.plan) || (tot === 0 && e === 'pendientes');
+        const pct = n => base ? Math.min(100, n / base * 100).toFixed(1) : 0;
+        const barra = e === 'revisar' ? '' : e === 'tomadas' ? `<i class="u" style="width:100%"></i>` : `<i class="u" style="width:${pct(base - tot + u.tom)}%"></i><i class="p" style="width:${pct(u.plan)}%"></i>`;
+        const txt = e === 'revisar' ? `<span class="va-rev">¿Te las tomaste?</span><span class="va-bts"><button class="btn chico sec" data-va-tom="${Y}">Sí, ya me las tomé</button><button class="btn chico" data-va-pend="${Y}">No, las tengo pendientes</button></span>`
+          : usado ? `<span class="va-usada">Utilizadas${e === 'tomadas' ? '' : ' · ' + (u.tom || base) + ' días'}</span>`
+          : `<span>${base - tot + u.tom ? `<b class="va-u">Usadas ${base - tot + u.tom}</b> · ` : ''}${u.plan ? `<b class="va-p">Planificadas ${u.plan}</b> · ` : ''}<b class="va-q">Quedan ${sal}</b></span>`;
+        return `<div class="va-anio${usado ? ' rojo' : ''}${e === 'revisar' ? ' rev' : ''}"><div class="va-y"><b>${Y}</b><small>${diasDe(Y)} días</small></div>
+          ${e === 'revisar' ? '' : `<div class="va-barra">${barra}</div>`}<div class="va-txt">${txt}</div>
+          <button class="btn-ic" data-va-ed="${Y}" aria-label="Editar vacaciones ${Y}">${SS.ic.lapiz}</button></div>`;
+      };
+      cont.innerHTML = `<div class="grilla">
+        <div class="g12 esc-vac">${[['14', 'hasta 5 años'], ['21', '5 a 10'], ['28', '10 a 20'], ['35', 'más de 20']].map(([d, t], i) => `<div class="${i === tramo ? 'on' : ''}"><b class="h">${d}</b><small>${t}</small></div>`).join('')}
+          <div class="disp"><small class="k">Te quedan para tomar</small><b class="h">${quedan} ${quedan === 1 ? 'día' : 'días'}</b><small>${revisar.length ? `Revisá ${revisar.length === 1 ? 'el año ' + revisar[0] : revisar.length + ' años'} abajo` : 'Se habilitan cada octubre'}</small></div></div>
+        <section class="c g6 col"><div class="tit"><span class="k">Elegí tus vacaciones</span>${dSel ? `<span class="chip chico ch-vac">${dSel} días corridos</span>` : '<span class="sub">Tocá el primer y el último día</span>'}</div>
+          <div class="mesbar v-mes"><button class="fl" data-vm="-1" aria-label="Mes anterior">${SS.ic.izq}</button><span class="mes">${esc(nombreMes(vista))}</span><button class="fl" data-vm="1" aria-label="Mes siguiente">${SS.ic.der}</button></div>
+          <div class="v-cal">${celdas}</div>
+          <div class="ley-w" style="margin-top:10px"><span><i class="lc k-sel"></i>Vacaciones</span><span><i class="lc k-vacy"></i>Ya cargadas</span><span><i class="lc k-franco"></i>Franco</span><span><i class="lc k-dia"></i>Turno día</span><span><i class="lc k-noche"></i>Turno noche</span></div>
+          ${sug ? `<button type="button" class="sugerencia" data-sug><b>Sugerencia:</b> del ${fechaCorta(sug.a)} al ${fechaCorta(sug.b)} cubre tu turno ${sug.turno === 'noche' ? 'noche' : 'día'} entero. Con los francos de antes y después quedan <b>${sug.total} días seguidos</b> sin trabajar. <u>Usar estas fechas</u></button>` : ''}
+          ${Rs ? `<div class="va-sel${Rs.exceso ? ' exc' : ''}"><span>Se descuentan de</span><span class="va-des">${txtAsig(Rs)}</span>${Rs.exceso ? `<small>Te pasás por ${Rs.exceso} ${Rs.exceso === 1 ? 'día' : 'días'} de lo disponible. Si tenés días de años anteriores, marcalos en "Tus vacaciones por año".</small>` : ''}</div>` : ''}
+          <label class="campo" style="margin-top:12px"><span>Nota (opcional)</span><input class="in" name="vnota" maxlength="200"></label>
+          <button class="btn ancho al-pie" data-guardar-vac ${dSel ? '' : 'disabled'}>Guardar fechas</button></section>
+        <div class="g6 pila">
+          <section class="c col"><div class="tit"><span class="k">Cómo se pagan</span><span class="sub">${dSel ? dSel + ' días' : 'Estimado por cada 14 días'}</span></div>
+            ${(() => { const d = dSel || 14, vv = (fijo + promExtras) / 25 * d, de = fijo / 30 * d; return `
+            <div class="fila"><span>Vacaciones: (fijo + promedio de extras) ÷ 25 × ${d}</span><b class="num">${fmtPesos(vv)}</b></div>
+            <div class="fila"><span>Descuento por días no trabajados: fijo ÷ 30 × ${d}</span><b class="num neg">− ${fmtPesos(de)}</b></div>
+            <div class="fila"><span><b>A favor por vacaciones</b></span><b class="num pos">${fmtPesos(vv - de)}</b></div>
+            <p class="sub" style="margin:8px 0 0">Fijo ${fmtPesos(fijo)} (básico, antigüedad, paz social y adicional). ${M6.length ? 'Promedio de extras de los últimos ' + M6.length + (M6.length === 1 ? ' mes cargado' : ' meses cargados') + ': ' + fmtPesos(promExtras) + '.' : 'Todavía no hay meses cargados para promediar las extras.'}</p>`; })()}</section>
+          <section class="c col"><div class="tit"><span class="k">Aguinaldo ${sem === 1 ? 'junio' : 'diciembre'}</span></div><div class="big num">${ag ? fmtPesos(ag.monto) : '—'}</div>
+            <p class="sub al-pie" style="margin:6px 0 0">${ag && ag.mes.rem ? 'Estimado: 50% de la mejor remuneración del semestre (' + esc(ag.mes.etiqueta) + ', ' + fmtPesos(ag.mes.rem) + ').' : 'Cargá tus días para estimarlo.'}</p></section>
+        </div>
+        <section class="c g12"><div class="tit"><span class="k">Tus vacaciones por año</span><span class="ley-w"><span><i class="lc va-lu"></i>Utilizadas</span><span><i class="lc k-sel"></i>Planificadas</span><span><i class="lc va-lq"></i>Disponibles</span></span></div>
+          <p class="sub" style="margin:0 0 6px">Las de cada año se habilitan en octubre. Cuando cargás fechas se usan primero los días más viejos.</p>
+          <div class="va-anios">${anios().slice().reverse().map(filaAnio).join('')}</div></section>
+        <section class="c g12"><div class="tit"><span class="k">Períodos</span><span class="sub">${ingreso ? 'Días según la Ley de Contrato de Trabajo' : '<a href="#perfil">Cargá tu fecha de ingreso</a> para calcular bien los días'}</span></div>
+          ${vac.length ? vac.map(x => `<div class="fila"><span><b>${fechaCorta(x.desde)} al ${fechaCorta(x.hasta)}</b> · ${x.dias} días${x.nota ? ' · ' + esc(x.nota) : ''}<span class="va-des">${R.porRec[x.id] ? txtAsig(R.porRec[x.id]) : ''}</span></span><span style="display:flex;gap:10px;align-items:center">${x.hasta < hoy ? '<span class="pill p-vig">Tomadas</span>' : '<span class="pill p-pend">Planificadas</span>'}<button class="btn-ic" data-borrar="${x.id}" aria-label="Borrar">${SS.ic.basura}</button></span></div>`).join('') : '<p class="vacio">Todavía no registraste vacaciones.</p>'}</section></div>`;
+    };
+    pintar();
+    cont.addEventListener('click', async e => {
+      const vm = e.target.closest('[data-vm]'); if (vm) { vista = masMeses(vista, Number(vm.dataset.vm)); SS.estado.vacMes = vista; pintar(); return; }
+      const vd = e.target.closest('[data-vd]');
+      if (vd) { const f = vd.dataset.vd; if (!selA || selB) { selA = f; selB = ''; } else if (f < selA) { selB = selA; selA = f; } else selB = f; pintar(); return; }
+      if (e.target.closest('[data-sug]') && sug) { selA = sug.a; selB = sug.b; vista = sug.a.slice(0, 7); pintar(); return; }
+      const tom = e.target.closest('[data-va-tom]'); if (tom) { cfg[tom.dataset.vaTom] = { estado: 'tomadas' }; await guardarCfg(); pintar(); return; }
+      const pe = e.target.closest('[data-va-pend]'); if (pe) { cfg[pe.dataset.vaPend] = { estado: 'pendientes', dias: diasDe(Number(pe.dataset.vaPend)) }; await guardarCfg(); pintar(); return; }
+      const ed = e.target.closest('[data-va-ed]');
+      if (ed) {
+        const Y = Number(ed.dataset.vaEd); let est = estadoDe(Y) === 'tomadas' ? 'tomadas' : 'pendientes';
+        const { h, cerrar } = SS.hoja(`<h2>Vacaciones ${Y}</h2><p class="sub">Se habilitaron en octubre de ${Y}. Te corresponden ${diasDe(Y)} días.</p>
+          <div class="arreglos va-arr"><button type="button" class="arr" data-est="tomadas"><i></i><span><b>Ya me las tomé</b><small>Antes de usar la app o sin cargarlas acá</small></span></button>
+          <button type="button" class="arr" data-est="pendientes"><i></i><span><b>Las tengo pendientes</b><small>Las fechas que cargues acá se descuentan de estos días</small></span></button></div>
+          <label class="campo va-cuantos"><span>¿Cuántos días te quedaban de ${Y}, sin contar los que cargues acá?</span><input class="in" type="number" min="0" max="60" name="vadias" value="${cfg[Y] && cfg[Y].dias != null ? cfg[Y].dias : diasDe(Y)}"></label>
+          <div class="acciones">${cfg[Y] ? '<button class="btn sec" data-va-reset>Sin revisar</button>' : '<button class="btn sec" data-cerrar>Cancelar</button>'}<button class="btn" data-ok>Guardar</button></div>`);
+        const marcar = () => { h.querySelectorAll('[data-est]').forEach(b => b.classList.toggle('on', b.dataset.est === est)); h.querySelector('.va-cuantos').hidden = est !== 'pendientes'; };
+        marcar(); h.querySelectorAll('[data-est]').forEach(b => b.onclick = () => { est = b.dataset.est; marcar(); });
+        const rs = h.querySelector('[data-va-reset]'); if (rs) rs.onclick = ev => SS.conBoton(ev.currentTarget, async () => { delete cfg[Y]; await guardarCfg(); cerrar(); pintar(); });
+        h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => {
+          cfg[Y] = est === 'tomadas' ? { estado: 'tomadas' } : { estado: 'pendientes', dias: Math.max(0, Math.min(60, Math.round(Number(h.querySelector('[name=vadias]').value) || 0))) };
+          await guardarCfg(); cerrar(); SS.toast('Vacaciones ' + Y + ' guardadas'); pintar();
+        });
+        return;
+      }
+      const g = e.target.closest('[data-guardar-vac]');
+      if (g && selA) return SS.conBoton(g, async () => { SS.D().vacaciones = await SS.api('guardarVacaciones', { desde: selA, hasta: selB || selA, nota: (cont.querySelector('[name=vnota]') || {}).value || '' }); SS.toast('Vacaciones guardadas'); SS.ir(); });
       const b = e.target.closest('[data-borrar]');
       if (b && await SS.confirmar('Borrar vacaciones', 'Se borra este período.', 'Borrar', true)) await SS.conBoton(b, async () => { SS.D().vacaciones = await SS.api('borrarVacaciones', b.dataset.borrar); SS.ir(); });
     });
   };
+
 })();
