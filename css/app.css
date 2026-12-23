@@ -1169,3 +1169,14 @@ select.lg-in { appearance: auto; }
 .cajon .cajon-yo { width: 100%; margin: 12px 0 4px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--s1); color: var(--tx); font: inherit; text-align: left; cursor: pointer; }
 .cajon .cajon-yo b { font-size: 15px; font-family: var(--font); font-weight: 700; }
 .cajon .cajon-yo small { font-size: 12px; }
+
+/* ===== Celular: Inicio ===== */
+.mc-c { display: none; }
+@media (max-width: 560px) {
+  .mc-l { display: none; } .mc-c { display: inline; }
+  .mc { height: 46px; padding: 5px 6px; } .mc small { font-size: 10.5px; }
+  .hero-m { flex-wrap: nowrap; gap: 14px; justify-content: space-between; }
+  .hero-m .big { font-size: 23px; letter-spacing: -.5px; }
+  .hero-g { gap: 8px; } .hero-g a { padding: 9px 10px; } .hero-g small { font-size: 11px; }
+  .tira { gap: 3px; }
+}

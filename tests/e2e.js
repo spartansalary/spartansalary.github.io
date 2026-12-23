@@ -9,7 +9,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   const errores = [];
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const nuevo = async (vp) => {
-    const ctx = await browser.newContext({ viewport: vp || { width: 390, height: 844 }, deviceScaleFactor: 1, permissions: ['geolocation', 'notifications'], geolocation: { latitude: -38.35, longitude: -68.79 }, locale: 'es-AR', timezoneId: 'America/Argentina/Buenos_Aires' });
+    const ctx = await browser.newContext({ viewport: vp || { width: 390, height: 844 }, deviceScaleFactor: vp ? 1 : Number(process.env.DPR || 1), permissions: ['geolocation', 'notifications'], geolocation: { latitude: -38.35, longitude: -68.79 }, locale: 'es-AR', timezoneId: 'America/Argentina/Buenos_Aires' });
     const p = await ctx.newPage();
     p.on('pageerror', e => errores.push('pageerror: ' + e.message));
     p.on('console', m => { if (m.type() === 'error' && !/fonts|favicon|net::ERR/.test(m.text())) errores.push('console: ' + m.text()); });

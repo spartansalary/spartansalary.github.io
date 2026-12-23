@@ -80,7 +80,8 @@
       else if (x && x.tipo === 'franco') { cls += ' mc-franco'; et = 'Franco'; }
       else if (x) { cls += (x.turno === 'noche' ? ' mc-noche' : ' mc-dia') + ' mc-plan'; et = x.turno === 'noche' ? 'Noche' : 'Día'; }
       if (f === hoy) cls += ' mc-hoy';
-      celdas += `<a href="#calendario" data-dsel="${f}" class="${cls}" title="${esc(fechaLarga(f))}"><b>${d}</b><small>${esc(et)}</small></a>`;
+      const corto = { Subida: 'Sub', Bajada: 'Baj', Feriado: 'Fer', 'F. trab.': 'FT', Franco: 'Fco', Noche: 'Noc' }[et];
+      celdas += `<a href="#calendario" data-dsel="${f}" class="${cls}" title="${esc(fechaLarga(f))}"><b>${d}</b><small>${corto ? `<span class="mc-l">${esc(et)}</span><span class="mc-c">${corto}</span>` : esc(et)}</small></a>`;
     }
 
     // últimos días cargados
@@ -162,7 +163,7 @@
       const M = await SS.resumenMeses(SS.masMeses(mes, -11), 12);
       if (!document.getElementById('graf-anio')) return;
       const tot = M.reduce((s, m) => s + m.normales + m.e50 + m.e100, 0), mejor = M.slice().sort((a, b) => (b.normales + b.e50 + b.e100) - (a.normales + a.e50 + a.e100))[0];
-      el.innerHTML = SS.barras(M, [{ k: 'normales', n: 'Normales', c: 'var(--norm)' }, { k: 'e50', n: 'Al 50%', c: 'var(--ok)' }, { k: 'e100', n: 'Al 100%', c: 'var(--c100)' }], { ancho: 760, alto: 300, titulo: 'Horas por mes', fmt: v => SS.fmtN(v, 0) + ' h' })
+      el.innerHTML = SS.barras(M, [{ k: 'normales', n: 'Normales', c: 'var(--norm)' }, { k: 'e50', n: 'Al 50%', c: 'var(--ok)' }, { k: 'e100', n: 'Al 100%', c: 'var(--c100)' }], { ancho: innerWidth < 700 ? 400 : 760, alto: innerWidth < 700 ? 280 : 300, titulo: 'Horas por mes', fmt: v => SS.fmtN(v, 0) + ' h' })
         + `<p class="sub" style="margin:6px 0 0">${SS.fmtN(tot, 0)} h en 12 meses${mejor && tot ? ' · tu mes más fuerte fue ' + esc(mejor.etiqueta.toLowerCase()) + ' con ' + SS.fmtN(mejor.normales + mejor.e50 + mejor.e100, 0) + ' h' : ''}.</p>`;
     } catch (e) { el.innerHTML = '<p class="sub">No se pudo cargar el gráfico.</p>'; }
   }
