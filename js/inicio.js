@@ -191,7 +191,7 @@
         const q = n => h.querySelector(`[name=${n}]`).value;
         const dia = Math.min(31, Math.max(1, Number(q('dia')) || 1)), dia2 = Math.min(31, Math.max(1, Number(q('dia2')) || 1));
         SS.guardarPref({ contador: { activo: true, nombre: q('nombre').trim() || 'Próximo cobro', modo, dia, dia2, hora: q('hora') || '09:00' } });
-        cerrar(); SS.ir(); SS.toast('Contador guardado');
+        cerrar(); SS.sincronizarCobro(); SS.ir(); SS.toast('Contador guardado');
       }
     });
   };

@@ -732,7 +732,7 @@ var PUSH_ACUM_ = { ok: 0, mal: 0, det: '' };
 /** A qué pantalla lleva el toque en la notificación (claves de las pantallas de la app). */
 function irDeAviso_(tipo, titulo, datos) {
   if (datos && datos.ir) return datos.ir;
-  const m = { registro: 'usuarios', paritaria: 'aumentos', recordatorio: 'cargar', recibo: 'recibo', feriado: 'calendario', deuda: 'deuda' };
+  const m = { registro: 'usuarios', paritaria: 'aumentos', recordatorio: 'cargar', recibo: 'recibo', feriado: 'calendario', deuda: 'deuda', cobro: 'recibo' };
   if (m[tipo]) return m[tipo];
   return 'notificaciones';
 }
@@ -1628,6 +1628,9 @@ const PERFIL_CLAVES = {
   antiguedadAnios: v => num_(v, 0, 60), lugar: v => texto_(v, 60), alojamiento: v => ALOJ.indexOf(v) >= 0 ? v : 'casa',
   recordatorio: v => /^([01]\d|2[0-3]):00$/.test(String(v)) || v === '' ? String(v) : '21:00',
   pago: v => v === 'mismo' ? 'mismo' : 'vencido',
+  avisoSubida: v => v === false || v === 'false' || v === 'no' ? 'no' : 'si',
+  avisoCobro: v => v === false || v === 'false' || v === 'no' ? 'no' : 'si',
+  cobro: v => { v = v || {}; const d = x => Math.min(31, Math.max(1, Math.round(Number(x) || 1))); return { modo: ['dia', 'dos', 'habil'].indexOf(v.modo) >= 0 ? v.modo : 'dia', dia: d(v.dia || 5), dia2: d(v.dia2 || 20), hora: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v.hora)) ? String(v.hora) : '09:00' }; },
   aumentos: v => (Array.isArray(v) ? v : []).slice(0, 30).map(a => ({ id: Number(a.id) || 0, pct: num_(a.pct, 0, 200), desde: /^\d{4}-\d{2}$/.test(a.desde) ? a.desde : '', hasta: /^\d{4}-\d{2}$/.test(a.hasta) ? a.hasta : '',
     rem: !!a.rem, pasaAlBasico: !!a.pasaAlBasico, items: (Array.isArray(a.items) ? a.items : []).filter(x => ['basico', 'adicionales', 'viandas'].indexOf(x) >= 0), nota: texto_(a.nota, 80) })).filter(a => a.desde && a.pct > 0),
   vacAnios: v => { const o = {}; Object.keys(v || {}).forEach(y => { if (!/^(19[89]\d|20\d\d)$/.test(y)) return; const x = v[y] || {}; if (x.estado === 'tomadas') o[y] = { estado: 'tomadas' }; else if (x.estado === 'pendientes') o[y] = { estado: 'pendientes', dias: num_(x.dias, 0, 60) }; }); return o; },
@@ -1814,6 +1817,12 @@ function desactivarAvisosProgramados() {
  * Cada hora: a quien tenga el recordatorio a esta hora y le toque trabajar hoy según su diagrama, si no cargó el día, le llega
  * "Cargá tus horas de hoy". Además, el día anterior a la subida: "Mañana subís".
  */
+/** ¿Hoy (AAAA-MM-DD) es día de cobro según el contador del usuario? Último día hábil, un día o dos días del mes. */
+function esDiaDeCobro_(hoy, c) {
+  const [y, m, d] = hoy.split('-').map(Number), ult = new Date(y, m, 0).getDate();
+  if (c.modo === 'habil') { const f = new Date(y, m - 1, ult); while (f.getDay() === 0 || f.getDay() === 6) f.setDate(f.getDate() - 1); return f.getDate() === d; }
+  return Math.min(c.dia, ult) === d || (c.modo === 'dos' && Math.min(c.dia2, ult) === d);
+}
 function recordatoriosDiarios() {
   const ahora = new Date(), hora = Utilities.formatDate(ahora, TZ_AR, 'HH') + ':00', hoy = ymd_(ahora);
   const manana = ymd_(new Date(ahora.getTime() + 864e5));
@@ -1821,15 +1830,19 @@ function recordatoriosDiarios() {
     try {
       SS_ACTUAL_ = SpreadsheetApp.openById(u.ssId);
       const p = perfilLeer_();
-      const rec = p.recordatorio === undefined ? '21:00' : String(p.recordatorio);
-      if (!rec || rec !== hora) return;
+      // día de cobro: a la hora del contador de cobro (se puede apagar)
+      if (p.avisoCobro !== 'no' && p.cobro && typeof p.cobro === 'object' && String(p.cobro.hora || '09:00').slice(0, 2) + ':00' === hora && esDiaDeCobro_(hoy, p.cobro)) {
+        agregarAviso_(u.usuario, '', 'Hoy cobrás', 'Es tu día de cobro. Cuando te llegue el recibo, subilo a la app para controlar que te hayan pagado bien.', 'cobro');
+      }
+      const rec = p.recordatorio === undefined ? '21:00' : String(p.recordatorio), subida = p.avisoSubida !== 'no';
+      if ((rec || '21:00') !== hora || (!rec && !subida)) return;   // el aviso de subida usa la misma hora (21:00 si el recordatorio está apagado)
       const hist = diagramaLeer_();
       if (!hist.length) return;
       const tipoHoy = SSMotor.tipoDelDia(hoy, hist), tipoMan = SSMotor.tipoDelDia(manana, hist);
-      if (tipoHoy && tipoHoy.tipo === 'trabajo' && !diasLeer_(hoy, hoy).length) {
+      if (rec && tipoHoy && tipoHoy.tipo === 'trabajo' && !diasLeer_(hoy, hoy).length) {
         agregarAviso_(u.usuario, '', 'Cargá tus horas de hoy', 'Todavía no registraste el ' + hoy.split('-').reverse().join('/') + '.', 'recordatorio');
       }
-      if (tipoHoy && tipoHoy.tipo === 'franco' && tipoMan && tipoMan.tipo === 'trabajo') {
+      if (subida && tipoHoy && tipoHoy.tipo === 'franco' && tipoMan && tipoMan.tipo === 'trabajo') {
         agregarAviso_(u.usuario, '', 'Mañana subís', 'Empieza tu bloque de ' + (tipoMan.turno === 'noche' ? 'noche' : tipoMan.turno === 'base' ? 'base' : 'día') + '. ¡Buen viaje!', 'recordatorio');
       }
     } catch (e) { console.error('recordatorio ' + u.usuario + ': ' + ((e && e.message) || e)); }

@@ -168,6 +168,7 @@
     ['🚚', 'Subida al campo', 'El día antes de subir según tu diagrama'],
     ['📈', 'Paritarias y escalas', 'Cuando el administrador carga una paritaria o valores nuevos'],
     ['📅', 'Feriados', 'Cuando se carga un feriado: si trabajás ese día, va al 100%'],
+    ['💰', 'Día de cobro', 'El día que cobrás, a la hora de tu contador de cobro'],
     ['📣', 'Mensajes del administrador', 'Novedades y avisos importantes para vos']
   ];
   const ICO_AV = { registro: '🙋', paritaria: '📈', recordatorio: '⏰', feriado: '📅', bienvenida: '🎉', info: '📣', cobro: '💰' };

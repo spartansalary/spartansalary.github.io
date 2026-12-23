@@ -208,6 +208,13 @@
     return cand.filter(d => d > ahora).sort((a, b) => a - b)[0];
   }
   SS.proximoCobro = proximoCobro;
+  /** El servidor usa el contador de cobro para mandar el aviso "Hoy cobrás": se copia al perfil cuando cambia. */
+  SS.sincronizarCobro = () => {
+    const c = SS.pref.contador || {}, pf = (SS.D() || {}).perfil; if (!pf || !SS.sesion) return;
+    const q = { modo: c.modo || 'dia', dia: Number(c.dia) || 5, dia2: Number(c.dia2) || 20, hora: c.hora || '09:00' }, a = pf.cobro || {};
+    if (a.modo === q.modo && a.dia === q.dia && a.dia2 === q.dia2 && a.hora === q.hora) return;
+    SS.api('guardarPerfil', { cobro: q }).then(r => { if (r && SS.D().perfil) SS.D().perfil.cobro = r.cobro || q; }).catch(() => { });
+  };
   let cuentaT = 0, ultVals = [];
   SS.contadorHTML = () => {
     const c = SS.pref.contador || {};
@@ -350,6 +357,7 @@
     SS.estado.datos = d;
     if (d.usuario) { Object.assign(SS.sesion, d.usuario); SS.guardarSesion(SS.sesion, !!localStorage.getItem('ss_ses')); }
     SS.estado.mesesCargados = {};
+    SS.sincronizarCobro();
     return d;
   };
   SS.D = () => SS.estado.datos || {};

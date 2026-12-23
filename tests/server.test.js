@@ -100,6 +100,16 @@ t('recordatorio diario si no cargó el día', () => {
   G.recordatoriosDiarios(); // sin recordatorio: no debe fallar ni avisar
   assert.ok(!ok(G.llamar('api', mati.token, 'avisos', [])).some(a => a.tipo === 'recordatorio'));
 });
+t('aviso del día de cobro según el contador', () => {
+  assert.equal(G.esDiaDeCobro_('2026-12-05', { modo: 'dia', dia: 5 }), true);
+  assert.equal(G.esDiaDeCobro_('2026-02-28', { modo: 'dia', dia: 31 }), true);
+  assert.equal(G.esDiaDeCobro_('2026-12-20', { modo: 'dos', dia: 5, dia2: 20 }), true);
+  assert.equal(G.esDiaDeCobro_('2026-12-06', { modo: 'dos', dia: 5, dia2: 20 }), false);
+  assert.equal(G.esDiaDeCobro_('2026-10-30', { modo: 'habil' }), true);   // el 31/10/2026 es sábado
+  assert.equal(G.esDiaDeCobro_('2026-10-31', { modo: 'habil' }), false);
+  const pf = ok(G.llamar('api', mati.token, 'guardarPerfil', [{ cobro: { modo: 'raro', dia: 99, hora: 'x' }, avisoCobro: false }]));
+  assert.deepEqual(pf.cobro, { modo: 'dia', dia: 31, dia2: 20, hora: '09:00' }); assert.equal(pf.avisoCobro, 'no');
+});
 t('cambiar de categoría no muestra sus valores hasta subir un recibo que coincida', () => {
   ok(G.llamar('api', mati.token, 'cambiarMiCategoria', ['IX']));
   let r = ok(G.llamar('api', mati.token, 'inicio', []));
