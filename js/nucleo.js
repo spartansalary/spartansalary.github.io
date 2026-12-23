@@ -352,6 +352,8 @@
   };
   SS.D = () => SS.estado.datos || {};
   /** Perfil para los cálculos: suma la fecha de ingreso (la antigüedad se cuenta sola mes a mes). */
+  /** 1 = cobra a mes vencido (en enero, las horas de diciembre); 0 = cobra en el mismo mes. */
+  SS.desfasePago = () => { const p = (SS.D().perfil || {}).pago || localStorage.getItem('ss-pago') || 'vencido'; return p === 'mismo' ? 0 : 1; };
   SS.aumentosPropios = () => { const p = SS.D().perfil || {}; if (Array.isArray(p.aumentos)) return p.aumentos; try { return JSON.parse(localStorage.getItem('ss-aumentos') || '[]'); } catch (_) { return []; } };
   SS.perfilCalc = () => Object.assign({}, SS.D().perfil || {}, { ingreso: (SS.sesion || {}).ingreso || '', aumentos: SS.aumentosPropios() });
   /** Días registrados de un mes (los trae del servidor si no están). */

@@ -214,6 +214,15 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await w.click('[data-rem="0"]'); await w.waitForTimeout(150); await w.evaluate(() => window.scrollTo(0, 0)); await foto(w, '34-web-aumentos');
     await w.click('[data-borrar-aum]'); await w.click('.hoja [data-r="1"]'); await w.waitForTimeout(600);
     if (await w.evaluate(() => SS.aumentosPropios().length)) throw new Error('no se borró el aumento propio');
+    await w.goto(B + '#perfil'); await w.waitForSelector('[data-pago="mismo"]');
+    await w.click('[data-pago="mismo"]'); await w.click('[data-guardar]'); await w.waitForTimeout(700);
+    if (await w.evaluate(() => SS.desfasePago()) !== 0) throw new Error('no guardó "mismo mes"');
+    await w.goto(B + '#recibo'); await w.waitForTimeout(600);
+    if (!(await w.evaluate(() => document.body.innerText.includes('Recibo de ' + SS.nombreMes(SS.mesISO()).toLowerCase())))) throw new Error('con "mismo mes" el recibo no es el del mes');
+    await w.evaluate(() => { SS.estado.mesRecibo = ''; });
+    await w.goto(B + '#perfil'); await w.waitForSelector('[data-pago="vencido"]'); await w.click('[data-pago="vencido"]'); await w.click('[data-guardar]'); await w.waitForTimeout(700);
+    if (await w.evaluate(() => SS.desfasePago()) !== 1) throw new Error('no volvió a mes vencido');
+    await w.evaluate(() => window.scrollTo(0, 0)); await foto(w, '35-web-perfil');
   });
   await paso('admin web', async () => {
     const x = await nuevo({ width: 1440, height: 1000 });

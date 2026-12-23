@@ -1580,6 +1580,7 @@ function borrarVacaciones_(u, id) { return borrarPorId_('Vacaciones', id, vacaci
 const PERFIL_CLAVES = {
   antiguedadAnios: v => num_(v, 0, 60), lugar: v => texto_(v, 60), alojamiento: v => ALOJ.indexOf(v) >= 0 ? v : 'casa',
   recordatorio: v => /^([01]\d|2[0-3]):00$/.test(String(v)) || v === '' ? String(v) : '21:00',
+  pago: v => v === 'mismo' ? 'mismo' : 'vencido',
   aumentos: v => (Array.isArray(v) ? v : []).slice(0, 30).map(a => ({ id: Number(a.id) || 0, pct: num_(a.pct, 0, 200), desde: /^\d{4}-\d{2}$/.test(a.desde) ? a.desde : '', hasta: /^\d{4}-\d{2}$/.test(a.hasta) ? a.hasta : '',
     rem: !!a.rem, pasaAlBasico: !!a.pasaAlBasico, items: (Array.isArray(a.items) ? a.items : []).filter(x => ['basico', 'adicionales', 'viandas'].indexOf(x) >= 0), nota: texto_(a.nota, 80) })).filter(a => a.desde && a.pct > 0),
   vacAnios: v => { const o = {}; Object.keys(v || {}).forEach(y => { if (!/^(19[89]\d|20\d\d)$/.test(y)) return; const x = v[y] || {}; if (x.estado === 'tomadas') o[y] = { estado: 'tomadas' }; else if (x.estado === 'pendientes') o[y] = { estado: 'pendientes', dias: num_(x.dias, 0, 60) }; }); return o; },

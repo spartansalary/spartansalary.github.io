@@ -69,10 +69,10 @@
 
   // ================= PANTALLA RECIBO =================
   SS.pantallas.recibo = async (p) => {
-    const mes = /^\d{4}-\d{2}$/.test(p.m || '') ? p.m : (SS.estado.mesRecibo || SS.masMeses(SS.mesISO(), -1));
+    const mes = /^\d{4}-\d{2}$/.test(p.m || '') ? p.m : (SS.estado.mesRecibo || SS.masMeses(SS.mesISO(), -SS.desfasePago()));
     SS.estado.mesRecibo = mes;
-    // mes = mes trabajado. Se cobra a mes vencido: el recibo del mes siguiente trae estas horas.
-    const mesRec = SS.masMeses(mes, 1);
+    // mes = mes trabajado. A mes vencido el recibo del mes siguiente trae estas horas; si cobra en el mismo mes, es el recibo de ese mes.
+    const mesRec = SS.masMeses(mes, SS.desfasePago());
     const v = SS.pintar('recibo', 'Control del recibo', 'Recibo de ' + nombreMes(mesRec).toLowerCase() + ' · horas de ' + nombreMes(mes).toLowerCase(), '<div id="rc"><div class="esqueleto" style="height:260px"></div></div>');
     SS.conectarMesbar(v, () => SS.estado.mesRecibo, m => { location.hash = 'recibo?m=' + m; });
     let guardado = null;
@@ -126,7 +126,7 @@
           ${filas.map(f => `<div class="cmp-t${f.total ? ' tot' : ''}"><span>${esc(f.n)}${f.nota ? `<small class="${f.ok === false ? 'mal' : ''}">${esc(f.nota)}</small>` : ''}</span><span>${f.app}</span><span class="${f.ok === false ? 'mal' : ''}">${f.rec}</span><span class="${f.ok === false ? 'x' : f.ok ? 'ok' : ''}">${f.ok === false ? '✕' : f.ok ? '✓' : '·'}</span></div>`).join('')}
           ${datos && datos.neto ? `<div class="cmp-t neto"><span>Neto<small>La diferencia incluye ganancias</small></span><span>${fmtPesos(L.neto)}</span><span>${fmtPesos(datos.neto)}</span><span></span></div>` : ''}</section>
         <section class="c g5 col"><div class="tit"><span class="k">${datos ? 'Lo que leyó del recibo' : 'Recibo de ' + esc(nombreMes(mesRec).toLowerCase())}</span><span class="sub">${datos ? 'Recibo de ' + esc(nombreMes(mesRec).toLowerCase()) : 'Horas de ' + esc(nombreMes(mes).toLowerCase())}</span></div>${leido}
-          <p class="sub" style="margin:12px 0 0">El recibo de <b>${esc(nombreMes(mesRec).toLowerCase())}</b> trae las horas de <b>${esc(nombreMes(mes).toLowerCase())}</b> (se cobra a mes vencido).</p></section></div>`;
+          <p class="sub" style="margin:12px 0 0">El recibo de <b>${esc(nombreMes(mesRec).toLowerCase())}</b> trae las horas de <b>${esc(nombreMes(mes).toLowerCase())}</b> (${SS.desfasePago() ? 'se cobra a mes vencido' : 'se cobra en el mismo mes'}).</p></section></div>`;
     };
     pintar();
     cont.addEventListener('change', async e => {
