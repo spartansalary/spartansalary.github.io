@@ -206,6 +206,14 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await w.goto(B + '#comparativas'); await w.waitForSelector('.cmp-kpis'); await w.waitForTimeout(300); await foto(w, '33-web-comparativas-anio');
     await w.click('[data-modo="mes"]'); await w.waitForSelector('[data-cambiar]'); await w.waitForSelector('.cmp-kpis'); await w.waitForTimeout(300); await foto(w, '33b-web-comparativas-mes');
     await w.click('[data-modo="anio"]'); await w.waitForSelector('.cmp-kpis');
+    await w.goto(B + '#aumentos'); await w.waitForSelector('[data-guardar-aum]');
+    const bAntes = await w.evaluate(() => SSMotor.sueldoDe(SS.mesISO(), SS.sesion.categoria, SS.D().config, SS.perfilCalc()).basico);
+    await w.fill('#au [name=pct]', '5'); await w.click('#au [data-guardar-aum]'); await w.waitForSelector('[data-borrar-aum]');
+    const bDesp = await w.evaluate(() => SSMotor.sueldoDe(SS.mesISO(), SS.sesion.categoria, SS.D().config, SS.perfilCalc()).basico);
+    if (Math.abs(bDesp - bAntes * 1.05) > 1) throw new Error('el aumento propio no subió el básico: ' + bAntes + ' -> ' + bDesp);
+    await w.click('[data-rem="0"]'); await w.waitForTimeout(150); await w.evaluate(() => window.scrollTo(0, 0)); await foto(w, '34-web-aumentos');
+    await w.click('[data-borrar-aum]'); await w.click('.hoja [data-r="1"]'); await w.waitForTimeout(600);
+    if (await w.evaluate(() => SS.aumentosPropios().length)) throw new Error('no se borró el aumento propio');
   });
   await paso('admin web', async () => {
     const x = await nuevo({ width: 1440, height: 1000 });

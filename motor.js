@@ -167,14 +167,26 @@
       if (!(p.mes > desdeEsc && p.mes <= periodo)) return;
       if (p.remunerativo || (p.pasaAlBasico && p.pasaAlBasico <= periodo)) pctRem += p.pct; else noRem += base * p.pct / 100;
     });
-    const basico = r2(base * (1 + pctRem / 100));
+    // aumentos propios que carga cada usuario: { pct, desde, hasta, rem, pasaAlBasico, items:['basico','adicionales','viandas'] }
+    let fBas = 1, fAdi = 1, fVia = 1, nrPct = { basico: 0, adicionales: 0 };
+    (perfil.aumentos || []).forEach(a => {
+      const pct = Number(a.pct) || 0, it = a.items || ['basico'];
+      if (!pct || !a.desde || a.desde > periodo) return;
+      const remAhora = a.rem || (a.pasaAlBasico && a.hasta && periodo > a.hasta);
+      if (remAhora) { if (it.indexOf('basico') >= 0) fBas *= 1 + pct / 100; if (it.indexOf('adicionales') >= 0) fAdi *= 1 + pct / 100; }
+      else if (!a.hasta || periodo <= a.hasta) { if (it.indexOf('basico') >= 0) nrPct.basico += pct; if (it.indexOf('adicionales') >= 0) nrPct.adicionales += pct; }
+      if (it.indexOf('viandas') >= 0 && (remAhora || !a.hasta || periodo <= a.hasta)) fVia *= 1 + pct / 100;
+    });
+    const basico = r2(base * (1 + pctRem / 100) * fBas);
     const anios = perfil.ingreso ? aniosCumplidos(perfil.ingreso, periodo) : (Number(perfil.antiguedadAnios) || 0);
     const antiguedad = r2(basico * (val.antiguedadPct || 0) / 100 * anios);
     const bonos = (perfil.bonos || []).filter(b => b.mes === periodo).map(b => r2(b.cantidad * (b.tipo === 'productividad' ? (val['bonoProd_' + categoria] || val.bonoProductividad) : val.bonoDesmontaje) || 0));
+    const pazSocial = r2((val.pazSocial || 0) * fAdi), adicionalCampo = r2((val.adicionalCampo || 0) * fAdi);
+    noRem += basico * nrPct.basico / 100 + (pazSocial + adicionalCampo) * nrPct.adicionales / 100;
     return {
-      periodo, categoria, sinEscala: !esc, basico, antiguedad, pazSocial: val.pazSocial || 0, adicionalCampo: val.adicionalCampo || 0,
+      periodo, categoria, sinEscala: !esc, basico, antiguedad, pazSocial, adicionalCampo,
       presentismo: val.presentismo == null ? 0.06 : val.presentismo,
-      viandas: { v8: val.v8 || 0, v10: val.v10 || 0, desayuno: val.desayuno || 0, merienda: val.merienda || 0, v22: val.v22 || 0 },
+      viandas: { v8: r2((val.v8 || 0) * fVia), v10: r2((val.v10 || 0) * fVia), desayuno: r2((val.desayuno || 0) * fVia), merienda: r2((val.merienda || 0) * fVia), v22: r2((val.v22 || 0) * fVia) },
       noRemFijos: r2((val.asigVdaCompFija || 0) + (val.asigVacaMuerta || 0) + noRem), paritariaNoRem: r2(noRem), bonos,
       asigVacaMuerta: val.asigVacaMuerta || 0, topePrevisional: val.topePrevisional || 0,
       pctSindical: val.pctSindical == null ? 2 : val.pctSindical, pctSolidario: val.pctSolidario == null ? 2 : val.pctSolidario, pctMutual: val.pctMutual == null ? 3.8 : val.pctMutual

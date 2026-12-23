@@ -352,7 +352,8 @@
   };
   SS.D = () => SS.estado.datos || {};
   /** Perfil para los cálculos: suma la fecha de ingreso (la antigüedad se cuenta sola mes a mes). */
-  SS.perfilCalc = () => Object.assign({}, SS.D().perfil || {}, { ingreso: (SS.sesion || {}).ingreso || '' });
+  SS.aumentosPropios = () => { const p = SS.D().perfil || {}; if (Array.isArray(p.aumentos)) return p.aumentos; try { return JSON.parse(localStorage.getItem('ss-aumentos') || '[]'); } catch (_) { return []; } };
+  SS.perfilCalc = () => Object.assign({}, SS.D().perfil || {}, { ingreso: (SS.sesion || {}).ingreso || '', aumentos: SS.aumentosPropios() });
   /** Días registrados de un mes (los trae del servidor si no están). */
   SS.diasDeMeses = async meses => {
     const D = SS.D(); const ya = SS.estado.mesesCargados || (SS.estado.mesesCargados = {});

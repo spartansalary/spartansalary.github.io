@@ -75,4 +75,13 @@ t('mes completo: la noche del 31 pasa al mes siguiente', () => {
   const r = M.calcularMes('2026-12', regs, s, []);
   assert.deepEqual(r.dias.map(d => d.fecha), ['2026-12-30', '2026-12-31']); assert.equal(r.dias[0].total, 4); assert.equal(r.dias[1].total, 12);
   const e = M.calcularMes('2027-01', regs, s, [{ fecha: '2027-01-01' }]); assert.equal(e.dias[0].clase, 'feriado'); assert.equal(e.dias[0].e100n, 6); assert.equal(e.liquidacion.noRemunerativo, 500); });
+t('aumentos propios: remunerativo al básico, no remunerativo como suma y después pasa al básico', () => {
+  const cfg = { escala: [{ desde: '2026-01', cat: 'C', basico: 1000000 }], valores: [], claves: { pazSocial: 1, v8: 1 }, defecto: { pazSocial: 100000, v8: 1000 } };
+  const aum = [{ pct: 10, desde: '2026-06', rem: true, items: ['basico'] }, { pct: 5, desde: '2026-08', hasta: '2026-09', rem: false, pasaAlBasico: true, items: ['basico', 'adicionales', 'viandas'] }];
+  const s = p => M.sueldoDe(p, 'C', cfg, { aumentos: aum });
+  assert.equal(s('2026-05').basico, 1000000);
+  assert.equal(s('2026-06').basico, 1100000);
+  const ago = s('2026-08'); assert.equal(ago.basico, 1100000); assert.equal(ago.paritariaNoRem, 60000); assert.equal(ago.viandas.v8, 1050);
+  const oct = s('2026-10'); assert.equal(oct.basico, 1155000); assert.equal(oct.pazSocial, 105000); assert.equal(oct.paritariaNoRem, 0);
+});
 console.log(n + ' pruebas OK');
