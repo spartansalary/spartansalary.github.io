@@ -14,7 +14,7 @@
 
   SS.pantallas.inicio = async () => {
     const mes = SS.estado.mes || SS.mesISO();
-    const v = SS.pintar('inicio', 'Inicio', 'Hola, ' + SS.primerNombre(), SS.mesbarHTML(mes) + '<div id="ini"><div class="esqueleto"></div><div class="esqueleto"></div></div>');
+    const v = SS.pintar('inicio', 'Inicio', 'Hola, ' + SS.primerNombre(), '<div class="solo-cel">' + SS.mesbarHTML(mes) + '</div><div id="ini"><div class="esqueleto"></div><div class="esqueleto"></div></div>');
     SS.conectarMesbar(v, () => SS.estado.mes || SS.mesISO(), m => { SS.estado.mes = m; SS.ir(); });
     try { await SS.diasDeMeses([mes, SS.masMeses(mes, -1)]); } catch (e) { SS.toast(e.message, true); }
     if (!document.getElementById('ini')) return;
@@ -47,7 +47,7 @@
     const tira = Array.from({ length: 14 }, (_, i) => {
       const f = masDias(hoy, i), x = SS.tipoDia(f), d = new Date(f + 'T12:00:00');
       const cls = !x ? '' : x.tipo === 'franco' ? 'tf' : x.turno === 'noche' ? 'tn' : 'tr';
-      return `<span class="${cls}" title="${esc(fechaLarga(f))}"><small>${'DLMMJVS'[d.getDay()]}</small><b>${d.getDate()}</b></span>`;
+      return `<span class="${cls}${i === 0 ? ' hoy' : ''}"${i === 0 ? ' aria-current="date"' : ''} title="${esc(fechaLarga(f))}"><small>${'DLMMJVS'[d.getDay()]}</small><b>${d.getDate()}</b></span>`;
     }).join('');
 
     const dm = f => Number(f.slice(8)) + ' ' + MES_C[Number(f.slice(5, 7)) - 1].toLowerCase();
@@ -98,10 +98,11 @@
 
     return `<div class="grilla ini">
     <section class="c g4 hero col" aria-labelledby="tEst">
-      <div class="tit"><span class="k" id="tEst">Sueldo · horas de ${esc(mesL)}</span>${fc ? `<span class="chip chico">Cobro ${esc(dm(fc))}</span>` : ''}</div>
+      <div class="tit"><span class="k" id="tEst">Sueldo · horas de ${esc(mesL)}</span>${fc ? `<span class="hero-cobro">Cobro ${esc(dm(fc))}</span>` : ''}</div>
       ${S.sinEscala ? `<p class="sub" style="margin:6px 0">⚠️ Falta el básico de tu categoría. ${SS.esAdmin() ? '<a href="#admin-config">Cargalo acá</a>.' : 'El administrador lo tiene que cargar.'}</p>` : ''}
       <div class="hero-m"><div><small class="k">Bruto</small><div class="big num">${fmtPesos(L.bruto)}</div></div><div class="neto"><small class="k">Neto estimado</small><div class="big num">${fmtPesos(L.neto)}</div></div></div>
-      <p class="sub" style="margin:6px 0 0">Remunerativo ${fmtPesos(L.remunerativo)} · No rem. ${fmtPesos(L.noRemunerativo)} · Descuentos ${fmtPesos(L.descuentos.total)}</p>
+      <p class="sub hero-det"><span><small>Remunerativo</small><b class="num">${fmtPesos(L.remunerativo)}</b></span><i></i><span><small>No rem.</small><b class="num">${fmtPesos(L.noRemunerativo)}</b></span><i></i><span><small>Descuentos</small><b class="num">${fmtPesos(L.descuentos.total)}</b></span></p>
+      <div class="solo-web hero-mes">${SS.mesbarHTML(mes)}</div>
       <div class="hero-g">
         <a href="#francos"><small>Francos a favor</small><b class="h" style="color:var(--c100)">${pend}</b></a>
         <a href="#deuda"><small>Te deben</small><b class="h" style="color:${totDeuda > 0 ? 'var(--fer)' : 'var(--tx)'}">${totDeuda > 0 ? fmtPesos(totDeuda) : '$ 0'}</b></a>
