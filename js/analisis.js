@@ -200,23 +200,72 @@
 
 
   // ================= AUMENTOS Y PARITARIAS =================
+  const ITEMS_AUM = [['basico', 'Básico, antigüedad y horas', 'Sube el valor hora: extras y viaje incluidos'], ['adicionales', 'Paz social y adicional de campo', 'Los adicionales fijos'], ['viandas', 'Viandas y comidas', 'El valor de cada vianda']];
   SS.pantallas.aumentos = () => {
-    const D = SS.D(), cfg = D.config || {}, cat = (SS.sesion || {}).categoria;
-    const par = (cfg.paritarias || []).slice().sort((a, b) => b.mes.localeCompare(a.mes));
-    const hoy = SS.mesISO();
+    const D = SS.D(), cfg = D.config || {}, cat = (SS.sesion || {}).categoria, hoy = SS.mesISO();
+    const par = (cfg.paritarias || []).slice().sort((a, b) => a.mes.localeCompare(b.mes));
+    let propios = SS.aumentosPropios().slice();
+    const nuevo = SS.estado.aumNuevo || (SS.estado.aumNuevo = { pct: '', desde: hoy, hasta: '', rem: true, pasaAlBasico: false, items: ['basico'] });
+    const mc = m => m ? MES_C[Number(m.slice(5)) - 1].toLowerCase() + ' ' + m.slice(0, 4) : '';
+    const periodo = (desde, hasta) => hasta && hasta !== desde ? (desde.slice(0, 4) === hasta.slice(0, 4) ? MES_C[Number(desde.slice(5)) - 1] + ' a ' + mc(hasta) : mc(desde).replace(/^./, c => c.toUpperCase()) + ' a ' + mc(hasta)) : 'Desde ' + mc(desde);
+    const estadoPar = p => { const fin = p.remunerativo ? '' : p.pasaAlBasico ? masMeses(p.pasaAlBasico, -1) : ''; if (p.mes > hoy) return ['prox', 'Próximo']; if (p.remunerativo || (p.pasaAlBasico && p.pasaAlBasico <= hoy)) return ['ok', 'Aplicado']; return ['curso', 'En curso']; };
+    const totalPar = par.reduce((t, p) => t + p.pct, 0);
     const evol = Array.from({ length: 12 }, (_, i) => { const m = masMeses(hoy, i - 9); const s = SSMotor.sueldoDe(m, cat, cfg, SS.perfilCalc()); return { mes: m, etiqueta: nombreMes(m), corto: MES_C[Number(m.slice(5)) - 1], b: s.basico, nr: s.paritariaNoRem }; });
     const a = evol[0].b, z = evol[9].b;
-    SS.pintar('aumentos', 'Aumentos y paritarias', SS.CAT_LBL(cat), `<div class="grilla">
-      <section class="c g5"><span class="k">Básico de ${esc(SS.CAT_LBL(cat).toLowerCase())} hoy</span><div class="big num">${fmtPesos(z)}</div>
-        <p class="sub">${a && z ? `${z >= a ? '+' : ''}${Math.round((z / a - 1) * 1000) / 10}% en los últimos 9 meses` : 'Falta cargar la escala salarial.'}</p>
-        ${SS.esAdmin() ? '<a class="btn sec chico" href="#admin-config" style="margin-top:8px">Cargar paritaria o escala</a>' : ''}</section>
-      <section class="c g7"><div class="tit"><h3>Evolución del básico</h3></div>${SS.barras(evol, [{ k: 'b', n: 'Básico', c: 'var(--norm)' }, { k: 'nr', n: 'Suma no remunerativa', c: 'var(--c100)' }], { ancho: 620, titulo: 'Evolución del básico', fmt: v => v >= 1e6 ? '$' + SS.fmtN(v / 1e6, 2) + 'M' : fmtPesos(v) })}
-        <div class="leyenda"><span><i class="pt" style="background:var(--norm)"></i>Básico</span><span><i class="pt" style="background:var(--c100)"></i>Suma no remunerativa</span></div></section>
-      <section class="c g12"><div class="tit"><h3>Paritarias</h3></div>
-        ${par.length ? par.map(p => `<div class="fila"><span><b>${esc(p.nombre)}</b> · desde ${esc(nombreMes(p.mes))}${p.nota ? `<br><small class="sub">${esc(p.nota)}</small>` : ''}</span>
-          <span style="display:flex;gap:6px;align-items:center"><b class="num pos">+${SS.fmtN(p.pct)}%</b><span class="tag ${p.remunerativo ? 'v' : 'n'}">${p.remunerativo ? 'Remunerativo' : 'No remunerativo' + (p.pasaAlBasico ? ' hasta ' + MES_C[Number(p.pasaAlBasico.slice(5)) - 1].toLowerCase() : '')}</span></span></div>`).join('')
-        : '<p class="vacio">No hay paritarias cargadas.</p>'}</section></div>`);
+    const opcMes = (val, vacio) => (vacio ? `<option value="">Sin fecha de fin</option>` : '') + Array.from({ length: 31 }, (_, i) => masMeses(hoy, i - 18)).map(m => `<option value="${m}"${m === val ? ' selected' : ''}>${esc(nombreMes(m))}</option>`).join('');
+    const v = SS.pintar('aumentos', 'Aumentos y paritarias', 'Paritaria vigente · ' + SS.CAT_LBL(cat), '<div id="au"></div>');
+    const cont = v.querySelector('#au');
+    const pintar = () => {
+      cont.innerHTML = `<div class="grilla">
+      <section class="c g7 col"><div class="tit"><span class="k">Cargado por el administrador</span>${par.length ? `<span class="chip chico">Total ${SS.fmtN(totalPar)}%</span>` : ''}</div>
+        ${par.length ? `<div class="au-lista">${par.map(p => { const [k, t] = estadoPar(p); return `<div class="au-f ${k}"><b class="au-pct h">${SS.fmtN(p.pct)}%</b>
+          <div><b>${esc(periodo(p.mes, p.remunerativo ? '' : p.pasaAlBasico ? masMeses(p.pasaAlBasico, -1) : ''))}</b><small>${p.remunerativo ? 'Al básico y adicionales · remunerativo' : 'Gratificación no rem.' + (p.pasaAlBasico ? ' · pasa al básico en ' + MES_C[Number(p.pasaAlBasico.slice(5)) - 1].toLowerCase() : '')}${p.nombre ? ' · ' + esc(p.nombre) : ''}</small></div>
+          <span class="au-est">${t}</span></div>`; }).join('')}</div>` : '<p class="vacio">El administrador todavía no cargó paritarias.</p>'}
+        ${SS.esAdmin() ? '<a class="btn sec chico al-pie" href="#admin-config" style="align-self:flex-start;margin-top:12px">Cargar paritaria o escala</a>' : ''}</section>
+      <section class="c g5 col"><span class="k">Básico de ${esc(SS.CAT_LBL(cat).toLowerCase())} hoy</span><div class="big num" style="margin-top:6px">${fmtPesos(z)}</div>
+        <p class="sub" style="margin:2px 0 10px">${a && z ? `${z >= a ? '+' : ''}${Math.round((z / a - 1) * 1000) / 10}% en los últimos 9 meses` : 'Falta cargar la escala salarial.'}</p>
+        ${SS.barras(evol, [{ k: 'b', n: 'Básico', c: '#5B8DEF' }, { k: 'nr', n: 'Suma no remunerativa', c: '#E07B2C' }], { ancho: 460, alto: 200, titulo: 'Evolución del básico', fmt: x => x >= 1e6 ? SS.fmtN(x / 1e6, 1) + ' M' : x ? SS.fmtN(x / 1e3, 0) + ' mil' : '0' })}
+        <div class="ley-w al-pie" style="margin-top:8px"><span><i class="lc" style="--kc:#5B8DEF"></i>Básico</span><span><i class="lc" style="--kc:#E07B2C"></i>Suma no remunerativa</span></div></section>
+      <section class="c g7 col au-form"><div class="tit"><span class="k">Nuevo aumento propio</span><span class="sub">Si tu empresa te dio algo aparte de la paritaria</span></div>
+        <div class="au-campos"><label class="campo"><span>Porcentaje</span><input class="in" name="pct" inputmode="decimal" placeholder="Ej. 3" value="${esc(String(nuevo.pct))}"></label>
+          <label class="campo"><span>Desde</span><select class="in" name="desde">${opcMes(nuevo.desde, false)}</select></label>
+          <label class="campo"${nuevo.rem ? ' hidden' : ''}><span>Hasta</span><select class="in" name="hasta">${opcMes(nuevo.hasta, true)}</select></label></div>
+        <div class="segs au-tipo"><button type="button" class="seg${nuevo.rem ? ' on' : ''}" data-rem="1">Remunerativo</button><button type="button" class="seg${nuevo.rem ? '' : ' on'}" data-rem="0">No remunerativo</button></div>
+        ${nuevo.rem ? '' : `<label class="chk au-pasa"><input type="checkbox" name="pasa" ${nuevo.pasaAlBasico ? 'checked' : ''}><span>Después del "hasta" pasa al básico</span></label>`}
+        <span class="k" style="margin:14px 0 8px">¿A qué ítems se aplica?</span>
+        <div class="au-items">${ITEMS_AUM.map(([k, n, d]) => `<label class="chk"><input type="checkbox" data-item="${k}" ${nuevo.items.includes(k) ? 'checked' : ''}><span><b>${n}</b><small>${d}</small></span></label>`).join('')}</div>
+        <button class="btn ancho al-pie" data-guardar-aum style="margin-top:16px">Guardar aumento</button></section>
+      <section class="c g5 col"><div class="tit"><span class="k">Tus aumentos</span><span class="sub">Se suman a la paritaria en todos los cálculos</span></div>
+        ${propios.length ? `<div class="au-lista">${propios.slice().sort((x, y) => y.desde.localeCompare(x.desde)).map(p => `<div class="au-f ${p.desde > hoy ? 'prox' : 'ok'}"><b class="au-pct h">${SS.fmtN(p.pct)}%</b>
+          <div><b>${esc(periodo(p.desde, p.rem ? '' : p.hasta))}</b><small>${p.rem ? 'Remunerativo' : 'No remunerativo' + (p.pasaAlBasico && p.hasta ? ' · pasa al básico en ' + MES_C[Number(masMeses(p.hasta, 1).slice(5)) - 1].toLowerCase() : '')} · ${(p.items || []).map(k => (ITEMS_AUM.find(x => x[0] === k) || [k, k])[1].split(',')[0].toLowerCase()).join(', ')}</small></div>
+          <button class="btn-ic" data-borrar-aum="${p.id}" aria-label="Borrar aumento">${SS.ic.basura}</button></div>`).join('')}</div>` : '<p class="vacio">Todavía no cargaste aumentos propios.</p>'}</section>
+      </div>`;
+    };
+    pintar();
+    const leer = () => { const q = n => cont.querySelector(`[name=${n}]`); nuevo.pct = q('pct').value; nuevo.desde = q('desde').value; nuevo.hasta = q('hasta').value; const pa = q('pasa'); if (pa) nuevo.pasaAlBasico = pa.checked; nuevo.items = [...cont.querySelectorAll('[data-item]:checked')].map(x => x.dataset.item); };
+    const guardar = async () => {
+      localStorage.setItem('ss-aumentos', JSON.stringify(propios));
+      try { const pf = await SS.api('guardarPerfil', { aumentos: propios }); SS.D().perfil = Object.assign({}, pf, pf && Array.isArray(pf.aumentos) ? {} : { aumentos: propios }); } catch (_) { SS.D().perfil = Object.assign({}, SS.D().perfil, { aumentos: propios }); }
+    };
+    cont.addEventListener('click', async e => {
+      const r = e.target.closest('[data-rem]'); if (r) { leer(); nuevo.rem = r.dataset.rem === '1'; pintar(); return; }
+      const g = e.target.closest('[data-guardar-aum]');
+      if (g) {
+        leer(); const pct = Number(String(nuevo.pct).replace(',', '.').replace('%', ''));
+        if (!(pct > 0 && pct <= 200)) return SS.toast('Poné un porcentaje válido', true);
+        if (!nuevo.desde) return SS.toast('Elegí desde qué mes', true);
+        if (!nuevo.rem && nuevo.hasta && nuevo.hasta < nuevo.desde) return SS.toast('El "hasta" es anterior al "desde"', true);
+        if (!nuevo.items.length) return SS.toast('Elegí al menos un ítem', true);
+        return SS.conBoton(g, async () => {
+          propios.push({ id: Date.now(), pct, desde: nuevo.desde, hasta: nuevo.rem ? '' : nuevo.hasta, rem: nuevo.rem, pasaAlBasico: !nuevo.rem && nuevo.pasaAlBasico, items: nuevo.items.slice() });
+          await guardar(); SS.estado.aumNuevo = null; SS.toast('Aumento guardado'); SS.ir();
+        });
+      }
+      const b = e.target.closest('[data-borrar-aum]');
+      if (b && await SS.confirmar('Borrar aumento', 'Se deja de sumar en los cálculos.', 'Borrar', true)) await SS.conBoton(b, async () => { propios = propios.filter(x => String(x.id) !== b.dataset.borrarAum); await guardar(); SS.ir(); });
+    });
   };
+
 
   // ================= VACACIONES Y AGUINALDO =================
   function antiguedadAnios() { const u = SS.sesion || {}, p = SS.D().perfil || {}; if (u.ingreso) { const d = new Date(u.ingreso + 'T12:00:00'); return Math.max(0, (new Date() - d) / (365.25 * 864e5)); } return Number(p.antiguedadAnios) || 0; }
