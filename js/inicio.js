@@ -67,6 +67,7 @@
     const regs = {}; (D.dias || []).forEach(r => regs[r.fecha] = r);
     const [yy, mm] = mes.split('-').map(Number), n = new Date(yy, mm, 0).getDate(), off = (new Date(yy, mm - 1, 1).getDay() + 6) % 7;
     let celdas = '<span></span>'.repeat(off);
+    const conteo = { dia: 0, noche: 0, franco: 0, ft: 0 };
     for (let d = 1; d <= n; d++) {
       const f = mes + '-' + String(d).padStart(2, '0'), x = SS.tipoDia(f), c = porFecha[f], r = regs[f], fe = SS.feriadoDe(f);
       let cat = '', et = '';
@@ -79,6 +80,8 @@
       else if (fe) { cat = 'fer'; et = 'Feriado'; }
       else if (x && x.tipo === 'franco') { cat = 'franco'; et = 'Franco'; }
       else if (x) { cat = x.turno === 'noche' ? 'noche' : 'dia'; et = x.turno === 'noche' ? 'Noche' : 'Día'; }
+      { const tq = r ? r.turno : c && c.total ? c.turno : x && x.tipo === 'trabajo' ? x.turno : null;
+        if (cat in conteo) conteo[cat]++; else if (cat === 'sub' || cat === 'baj' || cat === 'fer') { if (tq) conteo[tq === 'noche' ? 'noche' : 'dia']++; } }
       let cls = 'mc k-' + (cat || 'nada');
       if (f > hoy && !(c && c.total)) cls += ' fut';
       if (f === hoy) cls += ' mc-hoy';
@@ -122,7 +125,7 @@
         ${barra('Nocturnas', H.e50n + H.e100n, 'incluidas arriba', 'var(--vac)')}
         ${barra('Viaje', H.viaje, 'cuenta como extra', 'var(--franco)')}
       </div>
-      <p class="sub al-pie" style="margin:10px 0 0">${L.diasTrabajados} ${L.diasTrabajados === 1 ? 'día cargado' : 'días cargados'} · valor hora ${fmtPesos(vh, true)}</p>
+      <p class="sub al-pie reparto" style="margin:10px 0 0"><span>${L.diasTrabajados} ${L.diasTrabajados === 1 ? 'día cargado' : 'días cargados'}</span><i></i><span>valor hora ${fmtPesos(vh, true)}</span></p>
     </section>
     <section class="c g4 col estado ${t && t.tipo === 'franco' ? 'es-franco' : ''}" aria-labelledby="tHoy">
       <div class="estado-cab">${anillo}<div><span class="k">${t ? (t.tipo === 'franco' ? 'De franco' : 'Trabajando') : 'Hoy'}</span><b class="h" id="tHoy">${esc(hoyTxt)}</b><div class="sub">${hoySub}</div></div></div>
@@ -132,8 +135,9 @@
     </section>
     <section class="c g5" aria-labelledby="tCal">
       <div class="tit"><span class="k" id="tCal">${esc(nombreMes(mes))}</span><a href="#calendario" class="sub">Abrir calendario</a></div>
-      <div class="ley-w" style="margin:0 0 10px">${[['dia', 'Día'], ['noche', 'Noche'], ['franco', 'Franco'], ['fer', 'Feriado'], ['ft', 'Franco trab.'], ['sub', 'Subida'], ['baj', 'Bajada'], ['vac', 'Vacaciones']].map(([k, n]) => `<span><i class="lc k-${k}"></i>${n}</span>`).join('')}</div>
+      <div class="ley-w ley-rep" style="margin:0 0 10px">${[['dia', 'Día'], ['noche', 'Noche'], ['franco', 'Franco'], ['fer', 'Feriado'], ['ft', 'Franco trab.'], ['sub', 'Subida'], ['baj', 'Bajada'], ['vac', 'Vacaciones']].map(([k, n]) => `<span><i class="lc k-${k}"></i>${n}</span>`).join('')}</div>
       <div class="mcal"><span class="dn">L</span><span class="dn">M</span><span class="dn">M</span><span class="dn">J</span><span class="dn">V</span><span class="dn">S</span><span class="dn">D</span>${celdas}</div>
+      <div class="cal-cnt">${[['dia', 'turno día'], ['noche', 'turno noche'], ['franco', 'de franco'], ['ft', 'franco trab.']].map(([k, n]) => `<div class="k-${k}"><b class="h">${conteo[k]}</b><span>${n}</span></div>`).join('')}</div>
     </section>
     <section class="c g7 col" aria-labelledby="tAnio">
       <div class="tit"><span class="k" id="tAnio">Horas por mes · últimos 12 meses</span><a href="#estadisticas" class="sub">Estadísticas</a></div>
@@ -169,7 +173,7 @@
       if (!document.getElementById('graf-anio')) return;
       const tot = M.reduce((s, m) => s + m.normales + m.e50 + m.e100, 0), mejor = M.slice().sort((a, b) => (b.normales + b.e50 + b.e100) - (a.normales + a.e50 + a.e100))[0];
       el.innerHTML = SS.barras(M, [{ k: 'normales', n: 'Normales', c: 'var(--norm)' }, { k: 'e50', n: 'Al 50%', c: 'var(--ok)' }, { k: 'e100', n: 'Al 100%', c: 'var(--c100)' }], { ancho: innerWidth < 700 ? 400 : 760, alto: innerWidth < 700 ? 280 : 300, titulo: 'Horas por mes', fmt: v => SS.fmtN(v, 0) + ' h' })
-        + `<p class="sub" style="margin:6px 0 0">${SS.fmtN(tot, 0)} h en 12 meses${mejor && tot ? ' · tu mes más fuerte fue ' + esc(mejor.etiqueta.toLowerCase()) + ' con ' + SS.fmtN(mejor.normales + mejor.e50 + mejor.e100, 0) + ' h' : ''}.</p>`;
+        + `<p class="sub reparto" style="margin:6px 0 0"><span>${SS.fmtN(tot, 0)} h en 12 meses</span>${mejor && tot ? '<i></i><span>Mejor mes: ' + esc(mejor.etiqueta.slice(0, 3).toLowerCase() + '. ' + mejor.etiqueta.slice(-4)) + '</span><i class="solo-web"></i><span class="solo-web">' + SS.fmtN(mejor.normales + mejor.e50 + mejor.e100, 0) + ' h ese mes</span>' : ''}</p>`;
     } catch (e) { el.innerHTML = '<p class="sub">No se pudo cargar el gráfico.</p>'; }
   }
   const fila = (n, v) => `<div class="fila"><span>${n}</span><b class="num">${fmtPesos(v)}</b></div>`;
