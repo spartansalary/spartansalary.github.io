@@ -59,7 +59,7 @@
     const barra = (n, h, extra, color) => `<div class="hb"><div class="hb-t"><span>${n}</span><span><b>${fmtH(h)}</b> <span class="sub">· ${extra}</span></span></div><div class="hb-p"><i style="width:${pct(h, maxH)}%;background:${color}"></i></div></div>`;
 
     // anillo del bloque actual (día X de Y)
-    const anillo = t && !vac ? (() => { const r = 18, cir = 2 * Math.PI * r, fr = t.diaDelBloque / t.largo; const col = t.tipo === 'franco' ? 'var(--franco)' : t.turno === 'noche' ? 'var(--norm)' : 'var(--acc)';
+    const anillo = t && !vac ? (() => { const r = 18, cir = 2 * Math.PI * r, fr = t.diaDelBloque / t.largo; const col = fr < 0.5 ? 'var(--av-ok)' : fr < 0.8 ? 'var(--av-mid)' : 'var(--av-fin)';
       return `<svg class="anillo" width="64" height="64" viewBox="0 0 44 44" role="img" aria-label="Día ${t.diaDelBloque} de ${t.largo}"><circle cx="22" cy="22" r="${r}" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="22" cy="22" r="${r}" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(cir * fr).toFixed(1)} ${cir.toFixed(1)}" transform="rotate(-90 22 22)"/><text x="22" y="26" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">${t.diaDelBloque}/${t.largo}</text></svg>`; })() : '';
 
     // mini calendario del mes
@@ -69,19 +69,23 @@
     let celdas = '<span></span>'.repeat(off);
     for (let d = 1; d <= n; d++) {
       const f = mes + '-' + String(d).padStart(2, '0'), x = SS.tipoDia(f), c = porFecha[f], r = regs[f], fe = SS.feriadoDe(f);
-      let cls = 'mc', et = '';
-      if (SS.vacacionesEn(f)) { cls += ' mc-vac'; et = 'Vac'; }
-      else if (r && (r.clase === 'feriado' || fe)) { cls += ' mc-fer'; et = 'Feriado'; }
-      else if (r && r.clase === 'franco_trabajado') { cls += ' mc-ft'; et = 'F. trab.'; }
-      else if (r && r.clase === 'subida') { cls += ' mc-sub'; et = 'Subida'; }
-      else if (r && r.clase === 'bajada') { cls += ' mc-baj'; et = 'Bajada'; }
-      else if (c && c.total) { cls += r && r.turno === 'noche' ? ' mc-noche' : ' mc-dia'; et = fmtH(c.total).replace(' h', ' h'); }
-      else if (fe) { cls += ' mc-fer'; et = 'Feriado'; }
-      else if (x && x.tipo === 'franco') { cls += ' mc-franco'; et = 'Franco'; }
-      else if (x) { cls += (x.turno === 'noche' ? ' mc-noche' : ' mc-dia') + ' mc-plan'; et = x.turno === 'noche' ? 'Noche' : 'Día'; }
+      let cat = '', et = '';
+      if (SS.vacacionesEn(f)) { cat = 'vac'; et = 'Vac'; }
+      else if (r && (r.clase === 'feriado' || fe)) { cat = 'fer'; et = 'Feriado'; }
+      else if (r && r.clase === 'franco_trabajado') { cat = 'ft'; et = 'F. trab.'; }
+      else if (r && r.clase === 'subida') { cat = 'sub'; et = 'Subida'; }
+      else if (r && r.clase === 'bajada') { cat = 'baj'; et = 'Bajada'; }
+      else if (c && c.total) { cat = r && r.turno === 'noche' ? 'noche' : 'dia'; et = fmtH(c.total).replace(' h', ' h'); }
+      else if (fe) { cat = 'fer'; et = 'Feriado'; }
+      else if (x && x.tipo === 'franco') { cat = 'franco'; et = 'Franco'; }
+      else if (x) { cat = x.turno === 'noche' ? 'noche' : 'dia'; et = x.turno === 'noche' ? 'Noche' : 'Día'; }
+      let cls = 'mc k-' + (cat || 'nada');
+      if (f > hoy && !(c && c.total)) cls += ' fut';
       if (f === hoy) cls += ' mc-hoy';
+      const tu = r ? r.turno : c && c.total ? c.turno : x && x.tipo === 'trabajo' ? x.turno : null;
+      const ic = tu === 'noche' ? `<i class="ci noche">${SS.ic.luna}</i>` : tu ? `<i class="ci sol">${SS.ic.sol}</i>` : '';
       const corto = { Subida: 'Sub', Bajada: 'Baj', Feriado: 'Fer', 'F. trab.': 'FT', Franco: 'Fco', Noche: 'Noc' }[et];
-      celdas += `<a href="#calendario" data-dsel="${f}" class="${cls}" title="${esc(fechaLarga(f))}"><b>${d}</b><small>${corto ? `<span class="mc-l">${esc(et)}</span><span class="mc-c">${corto}</span>` : esc(et)}</small></a>`;
+      celdas += `<a href="#calendario" data-dsel="${f}" class="${cls}" title="${esc(fechaLarga(f))}"><b>${d}</b>${ic}<small>${corto ? `<span class="mc-l">${esc(et)}</span><span class="mc-c">${corto}</span>` : esc(et)}</small></a>`;
     }
 
     // últimos días cargados
@@ -128,7 +132,7 @@
     </section>
     <section class="c g5" aria-labelledby="tCal">
       <div class="tit"><span class="k" id="tCal">${esc(nombreMes(mes))}</span><a href="#calendario" class="sub">Abrir calendario</a></div>
-      <div class="leyenda" style="margin:0 0 10px"><span><i class="pt" style="background:var(--acc)"></i>Día</span><span><i class="pt" style="background:var(--norm)"></i>Noche</span><span><i class="pt" style="background:var(--franco)"></i>Franco</span><span><i class="pt" style="background:var(--fer)"></i>Feriado</span><span><i class="pt" style="background:var(--c100)"></i>Franco trab.</span><span><i class="pt" style="background:var(--vac)"></i>Subida/Bajada</span></div>
+      <div class="ley-w" style="margin:0 0 10px">${[['dia', 'Día'], ['noche', 'Noche'], ['franco', 'Franco'], ['fer', 'Feriado'], ['ft', 'Franco trab.'], ['sub', 'Subida'], ['baj', 'Bajada'], ['vac', 'Vacaciones']].map(([k, n]) => `<span><i class="lc k-${k}"></i>${n}</span>`).join('')}</div>
       <div class="mcal"><span class="dn">L</span><span class="dn">M</span><span class="dn">M</span><span class="dn">J</span><span class="dn">V</span><span class="dn">S</span><span class="dn">D</span>${celdas}</div>
     </section>
     <section class="c g7 col" aria-labelledby="tAnio">

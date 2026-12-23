@@ -1266,3 +1266,27 @@ select.lg-in { appearance: auto; }
   .bloque .paso { grid-area: p; justify-self: start; } .bloque > .sub { grid-area: p; justify-self: end; align-self: center; margin-right: 6px; }
   .sem6 span small { font-size: 9px; }
 }
+
+/* ===== Anillo del contador: verde al arrancar, amarillo a la mitad, rojo al final ===== */
+:root { --av-ok: #39D353; --av-mid: #FFC53D; --av-fin: #FF5A4A; }
+html[data-tema="dia"] { --av-ok: #1F9D0B; --av-mid: #C98A00; --av-fin: #D2401F; }
+
+/* ===== Mini calendario de Inicio: mismos colores e íconos que Calendario ===== */
+.mcal .mc { position: relative; background: color-mix(in srgb, var(--kc) 14%, var(--s1)); border: 1px solid color-mix(in srgb, var(--kc) 42%, transparent); color: var(--tx); opacity: 1; }
+.mcal .mc.k-nada { background: var(--s1); border-color: var(--line3); }
+.mcal .mc.k-franco { background: color-mix(in srgb, var(--kc) 16%, var(--s1)); }
+.mcal .mc.fut { opacity: .62; }
+.mcal .mc small { color: var(--kc); }
+.mcal .mc.k-franco small, .mcal .mc.k-nada small { color: var(--tx2); }
+.mcal .mc .ci { position: absolute; top: 6px; right: 6px; display: flex; }
+.mcal .mc .ci svg { width: 12px; height: 12px; }
+.mcal .mc .ci.sol { color: #FFD24A; } .mcal .mc .ci.noche { color: #B9C7FF; } .mcal .mc .ci.noche svg { fill: currentColor; }
+html[data-tema="dia"] .mcal .mc .ci.sol { color: #C98A00; } html[data-tema="dia"] .mcal .mc .ci.noche { color: #4A5BC4; }
+@media (max-width: 560px) { .mcal .mc .ci { top: 4px; right: 4px; } .mcal .mc .ci svg { width: 10px; height: 10px; } }
+
+/* ===== Día de hoy: el mismo borde remarcado en todos los calendarios ===== */
+.mcal .mc.mc-hoy, .cal .hoy, .cal-w .cal .hoy, .sem6 span.hoy {
+  outline: 0; border: 2px solid var(--acc) !important; opacity: 1;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--acc) 30%, transparent), 0 0 14px color-mix(in srgb, var(--acc) 35%, transparent);
+}
+.cal .hoy.sel, .cal-w .cal .hoy.sel { box-shadow: 0 0 0 2px color-mix(in srgb, var(--acc) 30%, transparent), 0 0 14px color-mix(in srgb, var(--acc) 35%, transparent), 0 0 0 4px var(--tx); }
