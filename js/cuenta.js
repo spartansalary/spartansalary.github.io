@@ -149,7 +149,7 @@
     const v = SS.pintar('ajustes', 'Configuraciones', 'Tema, colores, sonidos y avisos', `<div class="grilla">
       <section class="c g8 cf-yo"><button class="yo-img" data-yo-img aria-label="Cambiar imagen">${SS.avatar(yo.imagen, 56)}</button><span class="cf-t"><b>${esc(yo.nombre || yo.usuario || '')}</b><small>@${esc(yo.usuario || '')} · ${adm ? 'Administrador' : 'Usuario'}${yo.categoria ? ' · Cat. ' + esc(yo.categoria) : ''}</small></span>
         <button class="us-b ro" data-salir>${SS.ic.salir} Cerrar sesión</button></section>
-      ${adm ? `<a class="c g4 cf-tile" href="#admin-usuarios"><span class="pf-ic">${SS.ic.usuarios}</span><span class="cf-t"><b>Administrar usuarios</b><small>Altas, actividad y ubicaciones</small></span><i class="cf-go">${SS.ic.der}</i></a>`
+      ${adm ? `<a class="c g4 cf-tile" href="#admin-usuarios"><span class="pf-ic">${SS.ic.usuarios}</span><span class="cf-t"><b>Administrar usuarios</b><small>Altas, cobros, actividad y ubicaciones</small></span><i class="cf-go">${SS.ic.der}</i></a>`
         : `<a class="c g4 cf-tile" href="#perfil"><span class="pf-ic">${SS.ic.perfil}</span><span class="cf-t"><b>Mis datos</b><small>Categoría, ingreso y sueldo fijo</small></span><i class="cf-go">${SS.ic.der}</i></a>`}
       <button class="c g4 cf-tile" data-cf="usuario"><span class="pf-ic">${SS.ic.perfil}</span><span class="cf-t"><b>Cambiar nombre de usuario</b><small>Elegí otro nombre para ingresar</small></span><i class="cf-go">${SS.ic.der}</i></button>
       <button class="c g4 cf-tile" data-cf="clave"><span class="pf-ic">${SS.ic.candado}</span><span class="cf-t"><b>Cambiar contraseña</b><small>Actualizá tu clave de acceso</small></span><i class="cf-go">${SS.ic.der}</i></button>

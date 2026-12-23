@@ -128,7 +128,15 @@ const API_ = {
   adminBorrarParitaria: { fn: adminBorrarParitaria_, admin: true, sinPlanilla: true },
   adminGuardarLugar: { fn: adminGuardarLugar_, admin: true, sinPlanilla: true },
   adminBorrarLugar: { fn: adminBorrarLugar_, admin: true, sinPlanilla: true },
-  adminComparar: { fn: adminComparar_, admin: true, sinPlanilla: true }
+  adminComparar: { fn: adminComparar_, admin: true, sinPlanilla: true },
+  // cobro mensual (suscripción)
+  estadoPago: { fn: estadoPago_, ctx: true, sinPlanilla: true },
+  verificarPago: { fn: estadoPago_, ctx: true, sinPlanilla: true },
+  pagarMP: { fn: pagarMP_, ctx: true, sinPlanilla: true },
+  avisarTransferencia: { fn: avisarTransferencia_, ctx: true, sinPlanilla: true },
+  adminCobrar: { fn: adminCobrar_, admin: true, ctx: true, sinPlanilla: true },
+  adminConfirmarPago: { fn: adminConfirmarPago_, admin: true, ctx: true, sinPlanilla: true },
+  adminPagos: { fn: adminPagos_, admin: true, sinPlanilla: true }
 };
 
 /** Único punto de entrada para los datos: exige sesión válida y abre la planilla del usuario. */
@@ -671,9 +679,11 @@ function adminListar_() {
         usuario: u.usuario, rol: u.rol, activo: u.activo, estado: u.estado, ultimo: u.ultimo,
         planilla: urlPlanilla_(u.ssId), email: u.email, nombre: u.nombre, imagen: u.imagen,
         categoria: u.categoria, ingreso: u.ingreso, categoriasVistas: u.vistas || [],
-        visto: visto, online: visto > 0 && Date.now() - visto <= LATIDO_MS
+        visto: visto, online: visto > 0 && Date.now() - visto <= LATIDO_MS,
+        cobro: u.rol === 'admin' ? null : estadoCobro_(u.usuario)
       };
-    })
+    }),
+    destinoCobro: destinoCobro_()
   };
 }
 
@@ -682,7 +692,8 @@ function adminCrear_(o) {
   establecerUsuario_(o && o.usuario, o && o.clave, o && o.rol === 'admin' ? 'admin' : 'usuario', o && o.email, true);
   perfilEscribir_(normUsuario_(o.usuario), nombre, imagen || null);
   categoriaEscribir_(normUsuario_(o.usuario), cat, true);
-  const u = leerUsuarios_().find(x => x.usuario === normUsuario_(o.usuario));
+  let u = leerUsuarios_().find(x => x.usuario === normUsuario_(o.usuario));
+  if (o.ingreso) { const f = exigirFecha_(o.ingreso); conLock_(() => { hojaUsuarios_(true).getRange(u.fila, 15).setNumberFormat('@').setValue(f); invalidarUsuarios_(); }); }
   asegurarPlanilla_(u);
   return 'ok';
 }
@@ -710,6 +721,161 @@ function adminRestablecer_(usuario, clave) {
 function adminRegistro_(abierto) {
   PropertiesService.getScriptProperties().setProperty('REGISTRO_ABIERTO', abierto ? 'si' : 'no');
   return abierto;
+}
+
+// ---------- Cobro mensual (suscripción) ----------
+// El administrador le asigna a cada usuario un monto mensual. Se paga el día 1 de cada mes.
+// Formas de pago: Mercado Pago (propiedad del script MP_ACCESS_TOKEN) o transferencia (el administrador la confirma en Usuarios).
+// El CBU o alias donde cobrar NO va en el código (el repositorio es público): lo carga el administrador al cobrar
+// y queda guardado en la hoja Cobros y en la propiedad del script COBRO_DESTINO.
+const COBROS_HEADERS = ['Usuario', 'Monto', 'Activo', 'Desde', 'Actualizado', 'Destino'];
+const PAGOS_HEADERS = ['Fecha', 'Usuario', 'Periodo', 'Monto', 'Medio', 'Estado', 'Referencia', 'Id', 'Avisos'];
+const MAX_AVISOS_TRANSF = 2;   // veces que el usuario puede tocar "Ya transferí" en un mes
+
+function destinoCobro_() { return PropertiesService.getScriptProperties().getProperty('COBRO_DESTINO') || ''; }
+function hojaCobro_(nombre, headers, colTexto) {
+  const ss = ssMaestra_();
+  let sh = ss.getSheetByName(nombre);
+  if (!sh) {
+    sh = ss.insertSheet(nombre);
+    colTexto.forEach(c => sh.getRange(1, c, sh.getMaxRows ? sh.getMaxRows() : 1000, 1).setNumberFormat('@'));   // el periodo y el CBU quedan como texto
+    sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
+    sh.hideSheet();
+  }
+  return sh;
+}
+function periodoActual_() { return Utilities.formatDate(new Date(), TZ_AR, 'yyyy-MM'); }
+function pesosTxt_(n) { return '$' + String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+function cobroDe_(usuario) {
+  const sh = hojaCobro_('Cobros', COBROS_HEADERS, [4, 6]);
+  if (sh.getLastRow() < 2) return null;
+  const f = sh.getRange(2, 1, sh.getLastRow() - 1, COBROS_HEADERS.length).getValues();
+  for (let i = 0; i < f.length; i++) if (String(f[i][0]) === usuario) return { fila: i + 2, monto: Number(f[i][1]) || 0, activo: String(f[i][2]) === 'Sí', desde: String(f[i][3]), destino: String(f[i][5] || '').trim() || destinoCobro_() };
+  return null;
+}
+function pagoDe_(usuario, periodo) {
+  const sh = hojaCobro_('Pagos', PAGOS_HEADERS, [3]);
+  if (sh.getLastRow() < 2) return null;
+  const f = sh.getRange(2, 1, sh.getLastRow() - 1, PAGOS_HEADERS.length).getValues();
+  let res = null;
+  for (let i = 0; i < f.length; i++) {
+    if (String(f[i][1]) !== usuario || String(f[i][2]) !== periodo) continue;
+    const est = String(f[i][5]);
+    if (est === 'Aprobado') return { fila: i + 2, estado: est, avisos: Number(f[i][8]) || 0 };
+    res = { fila: i + 2, estado: est, avisos: Number(f[i][8]) || 0 };
+  }
+  return res;
+}
+function registrarPago_(usuario, periodo, monto, medio, estado, ref, id, avisos) {
+  return conLock_(() => {
+    const sh = hojaCobro_('Pagos', PAGOS_HEADERS, [3]), prev = pagoDe_(usuario, periodo);
+    if (prev && prev.estado === 'Aprobado') return false;
+    const av = avisos === undefined ? (prev ? prev.avisos : 0) : avisos;
+    const fila = [new Date(), usuario, periodo, monto, medio, estado, seguro_(ref || ''), id || '', av];
+    if (prev) sh.getRange(prev.fila, 1, 1, PAGOS_HEADERS.length).setValues([fila]); else sh.appendRow(fila);
+    return true;
+  });
+}
+/** Para la tarjeta del administrador: monto, destino y si este mes ya pagó. */
+function estadoCobro_(usuario) {
+  const c = cobroDe_(usuario);
+  if (!c || !c.activo || !(c.monto > 0)) return { monto: 0, estado: '', destino: c ? c.destino : destinoCobro_() };
+  const p = pagoDe_(usuario, periodoActual_());
+  return { monto: c.monto, destino: c.destino, estado: p ? (p.estado === 'Aprobado' ? 'pagado' : 'revision') : 'pendiente' };
+}
+/** Qué tiene que pagar este usuario ahora. Si hay Mercado Pago configurado, primero busca si ya pagó. */
+function estadoPago_(u) {
+  const base = { debe: false };
+  if (!u || u.rol === 'admin') return base;
+  const c = cobroDe_(u.usuario);
+  if (!c || !c.activo || !(c.monto > 0)) return base;
+  const per = periodoActual_(), p = pagoDe_(u.usuario, per);
+  if (p && p.estado === 'Aprobado') return base;
+  const mp = !!PropertiesService.getScriptProperties().getProperty('MP_ACCESS_TOKEN');
+  if (mp) { try { if (mpBuscarPago_(u.usuario, per, c.monto)) return base; } catch (e) {} }
+  return { debe: true, monto: c.monto, periodo: per, revision: !!p, alias: c.destino, mp: mp, avisos: p ? p.avisos : 0, avisosMax: MAX_AVISOS_TRANSF };
+}
+function mpToken_() {
+  const t = PropertiesService.getScriptProperties().getProperty('MP_ACCESS_TOKEN');
+  if (!t) throw new Error('Mercado Pago todavía no está configurado. Pagá por transferencia.');
+  return t;
+}
+function mpBuscarPago_(usuario, periodo, monto) {
+  const ref = 'SS|' + usuario + '|' + periodo;
+  const r = UrlFetchApp.fetch('https://api.mercadopago.com/v1/payments/search?sort=date_created&criteria=desc&external_reference=' + encodeURIComponent(ref),
+    { headers: { Authorization: 'Bearer ' + mpToken_() }, muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) return false;
+  const ok = (JSON.parse(r.getContentText()).results || []).find(x => x.status === 'approved' && Number(x.transaction_amount) >= Number(monto) - 0.01);
+  if (!ok) return false;
+  if (registrarPago_(usuario, periodo, Number(ok.transaction_amount), 'Mercado Pago', 'Aprobado', ref, String(ok.id)))
+    agregarAviso_('@admins', usuario, 'Pago recibido', usuario + ' pagó ' + pesosTxt_(ok.transaction_amount) + ' por Mercado Pago (cuota ' + periodo + '). Ya se desbloqueó solo.', 'info');
+  return true;
+}
+/** Crea el link de pago de Mercado Pago (tarjeta de crédito o débito, dinero en cuenta). */
+function pagarMP_(u) {
+  const e = estadoPago_(u);
+  if (!e.debe) return { ok: true, pagado: true };
+  const ref = 'SS|' + u.usuario + '|' + e.periodo, url = PropertiesService.getScriptProperties().getProperty('APP_URL') || 'https://spartansalary.github.io/';
+  const r = UrlFetchApp.fetch('https://api.mercadopago.com/checkout/preferences', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + mpToken_() },
+    payload: JSON.stringify({
+      items: [{ title: APP_NOMBRE + ' · cuota ' + e.periodo, quantity: 1, unit_price: e.monto, currency_id: 'ARS' }],
+      external_reference: ref, back_urls: { success: url, failure: url, pending: url }, auto_return: 'approved', statement_descriptor: 'SPARTAN SAL'
+    })
+  });
+  const d = JSON.parse(r.getContentText() || '{}');
+  if (r.getResponseCode() >= 300 || !d.init_point) throw new Error('No se pudo abrir Mercado Pago (' + r.getResponseCode() + '). Probá con la transferencia.');
+  return { ok: true, url: d.init_point };
+}
+/** El usuario avisa que transfirió: queda "en revisión" hasta que el administrador lo confirme. */
+function avisarTransferencia_(u) {
+  const e = estadoPago_(u);
+  if (!e.debe) return e;
+  if (e.avisos >= MAX_AVISOS_TRANSF) throw new Error('Ya avisaste ' + MAX_AVISOS_TRANSF + ' veces este mes. Esperá la confirmación del administrador.');
+  registrarPago_(u.usuario, e.periodo, e.monto, 'Transferencia', 'En revisión', e.alias, '', e.avisos + 1);
+  agregarAviso_('@admins', u.usuario, 'Transferencia para confirmar', u.usuario + (e.avisos ? ' avisó de nuevo' : ' avisa') + ' que transfirió ' + pesosTxt_(e.monto) + ' (cuota ' + e.periodo + '). Confirmalo en Usuarios.', 'info');
+  return estadoPago_(u);
+}
+/** Pagos aprobados de un usuario: [{periodo:'2026-12', monto, medio}] */
+function adminPagos_(usuario) {
+  usuario = normUsuario_(usuario);
+  const sh = hojaCobro_('Pagos', PAGOS_HEADERS, [3]), out = {};
+  if (sh.getLastRow() >= 2) sh.getRange(2, 1, sh.getLastRow() - 1, PAGOS_HEADERS.length).getValues().forEach(r => {
+    if (String(r[1]) !== usuario || String(r[5]) !== 'Aprobado') return;
+    const per = String(r[2]); out[per] = { periodo: per, monto: Number(r[3]) || 0, medio: String(r[4]) };
+  });
+  const c = cobroDe_(usuario);
+  return { pagos: Object.keys(out).sort().map(k => out[k]), cobro: c && c.activo ? c.monto : 0 };
+}
+/** Administrador: asigna el monto mensual (0 = dejar de cobrar), dónde recibirlo, y avisa al usuario. */
+function adminCobrar_(yo, usuario, monto, destino) {
+  usuario = normUsuario_(usuario);
+  const us = leerUsuarios_().find(x => x.usuario === usuario);
+  if (!us) throw new Error('El usuario no existe');
+  if (us.rol === 'admin') throw new Error('A un administrador no se le cobra');
+  monto = Math.round(Number(String(monto).replace(',', '.')) || 0);
+  if (monto < 0 || monto > 100000000) throw new Error('Monto inválido');
+  destino = String(destino || '').trim().replace(/\s+/g, '') || destinoCobro_();
+  if (monto > 0 && !destino) throw new Error('Escribí el CBU o alias donde querés recibir la transferencia');
+  if (destino && !/^\d{22}$/.test(destino) && !/^[A-Za-z0-9.\-]{6,20}$/.test(destino)) throw new Error('El CBU tiene 22 números; el alias, entre 6 y 20 letras, números, puntos o guiones');
+  conLock_(() => {
+    const sh = hojaCobro_('Cobros', COBROS_HEADERS, [4, 6]), c = cobroDe_(usuario);
+    const fila = [usuario, monto, monto > 0 ? 'Sí' : 'No', c && c.activo && c.desde ? c.desde : periodoActual_(), new Date(), destino];
+    if (c) sh.getRange(c.fila, 1, 1, COBROS_HEADERS.length).setValues([fila]); else sh.appendRow(fila);
+    if (destino) PropertiesService.getScriptProperties().setProperty('COBRO_DESTINO', destino);
+  });
+  if (monto > 0) agregarAviso_(usuario, yo.usuario, 'Pago mensual', 'Tenés un pago de ' + pesosTxt_(monto) + ' para seguir usando la app. Se paga el día 1 de cada mes. Entrá a la app para pagarlo con tarjeta, Mercado Pago o transferencia.', 'info');
+  else agregarAviso_(usuario, yo.usuario, 'Pago mensual', 'Ya no tenés un pago mensual pendiente.', 'info');
+  return 'ok';
+}
+/** Administrador: da por pagada la cuota del mes (por ejemplo, al ver llegar la transferencia). */
+function adminConfirmarPago_(yo, usuario) {
+  usuario = normUsuario_(usuario);
+  const c = cobroDe_(usuario);
+  if (!c || !c.activo) throw new Error('Ese usuario no tiene un cobro asignado');
+  registrarPago_(usuario, periodoActual_(), c.monto, 'Transferencia', 'Aprobado', c.destino, 'confirmado por ' + yo.usuario);
+  agregarAviso_(usuario, yo.usuario, 'Pago confirmado', 'Recibimos tu pago de ' + pesosTxt_(c.monto) + '. ¡Gracias!', 'info');
+  return 'ok';
 }
 
 // ---------- Avisos (campanita) ----------
@@ -1427,7 +1593,8 @@ function inicio_(u) {
     francos: francosLeer_(),
     deuda: deudaLeer_(),
     vacaciones: vacacionesLeer_(),
-    recibos: recibosLeer_(false)
+    recibos: recibosLeer_(false),
+    pago: estadoPago_(u)
   };
 }
 /** Días de un mes cualquiera (para el calendario y las estadísticas de meses viejos). */
