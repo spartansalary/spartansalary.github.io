@@ -236,6 +236,12 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await w.waitForSelector('.bonos-d [data-qbono]'); await w.evaluate(() => window.scrollTo(0, 0)); await w.waitForTimeout(200); await foto(w, '35d-web-bonos');
     await w.click('.bonos-d [data-qbono]'); await w.waitForTimeout(600);
     await w.goto(B + '#avisos'); await w.waitForSelector('.nt-seg'); await w.waitForTimeout(400); await foto(w, '36-web-avisos');
+    await w.goto(B + '#ajustes'); await w.waitForSelector('.cf-temas'); await w.click('[data-tono=pulso]'); await w.click('[data-sw=subida]'); await w.waitForTimeout(700);
+    if (await w.evaluate(() => SS.pref.tono) !== 'pulso') throw new Error('no guardó el tono');
+    if (await w.evaluate(() => SS.D().perfil.avisoSubida) !== 'no') throw new Error('no guardó el aviso de subida: ' + await w.evaluate(() => JSON.stringify(SS.D().perfil.avisoSubida)));
+    await w.click('[data-sw=subida]'); await w.waitForTimeout(700); await w.click('[data-acento=celeste]'); await w.waitForSelector('html[data-acento=celeste]');
+    await w.evaluate(() => window.scrollTo(0, 0)); await w.waitForTimeout(300); await foto(w, '37-web-ajustes-celeste');
+    await w.click('[data-acento=""]'); await w.click('[data-tono=casco]'); await w.waitForTimeout(300); await w.evaluate(() => window.scrollTo(0, 0)); await foto(w, '37-web-ajustes');
   });
   await paso('admin web', async () => {
     // datos de ejemplo para el mapa: recorrido de juan y un lugar de trabajo con coordenadas

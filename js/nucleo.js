@@ -43,21 +43,32 @@
     h.dataset.tema = t;
     if (SS.pref.acento) h.dataset.acento = SS.pref.acento; else delete h.dataset.acento;
     if (SS.pref.letra) h.dataset.letra = SS.pref.letra; else delete h.dataset.letra;
+    if (SS.pref.fuente) h.dataset.fuente = SS.pref.fuente; else delete h.dataset.fuente;
     const m = $('meta[name="theme-color"]'); if (m) m.content = t === 'dia' ? '#F3F6F4' : '#050807';
   };
   try { matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (SS.pref.tema === 'auto') SS.aplicarTema(); }); } catch (_) { }
 
   // sonidos cortos (sin archivos): confirmación, error y aviso
   let actx = null;
-  SS.sonar = tipo => {
-    if (!SS.pref.sonidos) return;
+  // tonos: casco (por defecto), sirena, pulso y silbato; el volumen y la vibración se eligen en Configuraciones
+  const TONOS = {
+    casco: { w: 'triangle', ok: [660, 880], mal: [300, 220], aviso: [880, 1175, 1568], d: .16 },
+    sirena: { w: 'sawtooth', ok: [520, 780], mal: [260, 200], aviso: [600, 900, 600, 900], d: .2 },
+    pulso: { w: 'sine', ok: [523, 659], mal: [330, 262], aviso: [659, 784, 988], d: .22 },
+    silbato: { w: 'square', ok: [1318, 1760], mal: [440, 330], aviso: [1568, 2093, 1568], d: .12 }
+  };
+  SS.sonar = (tipo, forzarTono) => {
+    if (SS.pref.vibrar && navigator.vibrate && !forzarTono) { try { navigator.vibrate(tipo === 'mal' ? [60, 40, 60] : 40); } catch (_) { } }
+    if (!SS.pref.sonidos && !forzarTono) return;
     try {
       actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-      const notas = { ok: [660, 880], mal: [300, 220], aviso: [880, 1175, 1568] }[tipo] || [660];
+      const T = TONOS[forzarTono || SS.pref.tono] || TONOS.casco, vol = Math.max(0, Math.min(1, (SS.pref.volumen ?? 70) / 100)) * 0.17;
+      if (vol <= 0) return;
+      const notas = T[tipo] || T.ok;
       notas.forEach((f, i) => {
-        const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + i * 0.09;
-        o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
-        o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.18);
+        const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + i * (T.d * 0.6);
+        o.type = T.w; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + T.d);
+        o.connect(g).connect(actx.destination); o.start(t); o.stop(t + T.d + 0.02);
       });
     } catch (_) { }
   };

@@ -1795,6 +1795,7 @@ const PERFIL_CLAVES = {
   antiguedadAnios: v => num_(v, 0, 60), lugar: v => texto_(v, 60), alojamiento: v => ALOJ.indexOf(v) >= 0 ? v : 'casa',
   recordatorio: v => /^([01]\d|2[0-3]):00$/.test(String(v)) || v === '' ? String(v) : '21:00',
   pago: v => v === 'mismo' ? 'mismo' : 'vencido',
+  avisoSubida: v => v === false || v === 'false' ? 'no' : 'si',
   aumentos: v => (Array.isArray(v) ? v : []).slice(0, 30).map(a => ({ id: Number(a.id) || 0, pct: num_(a.pct, 0, 200), desde: /^\d{4}-\d{2}$/.test(a.desde) ? a.desde : '', hasta: /^\d{4}-\d{2}$/.test(a.hasta) ? a.hasta : '',
     rem: !!a.rem, pasaAlBasico: !!a.pasaAlBasico, items: (Array.isArray(a.items) ? a.items : []).filter(x => ['basico', 'adicionales', 'viandas'].indexOf(x) >= 0), nota: texto_(a.nota, 80) })).filter(a => a.desde && a.pct > 0),
   vacAnios: v => { const o = {}; Object.keys(v || {}).forEach(y => { if (!/^(19[89]\d|20\d\d)$/.test(y)) return; const x = v[y] || {}; if (x.estado === 'tomadas') o[y] = { estado: 'tomadas' }; else if (x.estado === 'pendientes') o[y] = { estado: 'pendientes', dias: num_(x.dias, 0, 60) }; }); return o; },
@@ -1988,15 +1989,15 @@ function recordatoriosDiarios() {
     try {
       SS_ACTUAL_ = SpreadsheetApp.openById(u.ssId);
       const p = perfilLeer_();
-      const rec = p.recordatorio === undefined ? '21:00' : String(p.recordatorio);
-      if (!rec || rec !== hora) return;
+      const rec = p.recordatorio === undefined ? '21:00' : String(p.recordatorio), subida = p.avisoSubida !== 'no';
+      if ((rec || '21:00') !== hora || (!rec && !subida)) return;   // el aviso de subida usa la misma hora (21:00 si el recordatorio está apagado)
       const hist = diagramaLeer_();
       if (!hist.length) return;
       const tipoHoy = SSMotor.tipoDelDia(hoy, hist), tipoMan = SSMotor.tipoDelDia(manana, hist);
-      if (tipoHoy && tipoHoy.tipo === 'trabajo' && !diasLeer_(hoy, hoy).length) {
+      if (rec && tipoHoy && tipoHoy.tipo === 'trabajo' && !diasLeer_(hoy, hoy).length) {
         agregarAviso_(u.usuario, '', 'Cargá tus horas de hoy', 'Todavía no registraste el ' + hoy.split('-').reverse().join('/') + '.', 'recordatorio');
       }
-      if (tipoHoy && tipoHoy.tipo === 'franco' && tipoMan && tipoMan.tipo === 'trabajo') {
+      if (subida && tipoHoy && tipoHoy.tipo === 'franco' && tipoMan && tipoMan.tipo === 'trabajo') {
         agregarAviso_(u.usuario, '', 'Mañana subís', 'Empieza tu bloque de ' + (tipoMan.turno === 'noche' ? 'noche' : tipoMan.turno === 'base' ? 'base' : 'día') + '. ¡Buen viaje!', 'recordatorio');
       }
     } catch (e) { console.error('recordatorio ' + u.usuario + ': ' + ((e && e.message) || e)); }
