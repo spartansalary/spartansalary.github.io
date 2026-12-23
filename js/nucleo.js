@@ -267,7 +267,7 @@
     ['Análisis', [['estadisticas', 'Estadísticas', 'est'], ['comparativas', 'Comparativas', 'comp'], ['aumentos', 'Aumentos y paritarias', 'aumento']]],
     ['Cuenta', [['perfil', 'Mi perfil', 'perfil'], ['avisos', 'Notificaciones', 'campana']]]
   ];
-  const MENU_ADMIN = ['Administración', [['admin-usuarios', 'Usuarios', 'usuarios'], ['admin-config', 'Sueldos y paritarias', 'config'], ['admin-ubicaciones', 'Ubicaciones y uso', 'mapa'], ['admin-comparar', 'Comparar compañeros', 'comp'], ['admin-avisos', 'Enviar notificación', 'campana']]];
+  const MENU_ADMIN = ['Administración', [['admin-usuarios', 'Usuarios', 'usuarios'], ['admin-config', 'Sueldos y paritarias', 'config'], ['admin-ubicaciones', 'Ubicaciones y uso', 'mapa'], ['admin-comparar', 'Comparar compañeros', 'comp']]];
   const menuItems = actual => (SS.esAdmin() ? MENU.concat([MENU_ADMIN]) : MENU).map(([t, its]) => `<h6>${t}</h6>` + its.map(([k, n, ic]) =>
     `<a href="#${k}" class="it${actual === k ? ' on' : ''}">${SS.ic[ic].replace(/width="2\d"|height="2\d"/g, m => m.replace(/\d+/, '20'))}<span>${n}</span></a>`).join('')).join('');
 

@@ -797,3 +797,27 @@ html[data-tema="dia"] .pf-catnota.bloq { color: #8A4F00; }
 .chip-x { background: none; border: 0; padding: 0 0 0 4px; color: var(--tx3); cursor: pointer; display: inline-flex; } .chip-x svg { width: 13px; height: 13px; }
 .stepper { display: inline-flex; align-items: center; gap: 14px; } .stepper b { font-size: 22px; min-width: 32px; text-align: center; }
 @media (max-width: 1023px) { .pf-usa { grid-template-columns: 1fr; } }
+
+/* ===== Notificaciones (como Finance) ===== */
+.nt-hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding-top: 22px; padding-bottom: 18px; }
+.nt-bell { width: 64px; height: 64px; border-radius: 32px; display: flex; align-items: center; justify-content: center; color: var(--nc); background: color-mix(in srgb, var(--nc) 14%, transparent); border: 1px solid color-mix(in srgb, var(--nc) 45%, transparent); }
+.nt-bell svg { width: 30px; height: 30px; }
+.nt-pill { display: inline-block; padding: 5px 14px; border-radius: 999px; font-size: 13.5px; font-weight: 700; color: var(--nc); background: color-mix(in srgb, var(--nc) 14%, transparent); border: 1px solid color-mix(in srgb, var(--nc) 45%, transparent); }
+.nt-hero .sub { margin: 0; max-width: 30rem; } .nt-hero .acciones { justify-content: center; margin-top: 4px; }
+.nt-row { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line3); }
+.nt-row:nth-child(2) { border-top: 0; }
+.nt-row span:last-child { display: flex; flex-direction: column; gap: 2px; } .nt-row b { font-size: 14px; } .nt-row small { font-size: 12px; color: var(--tx3); }
+.nt-ic { width: 36px; height: 36px; flex: none; border-radius: 10px; background: var(--s1); border: 1px solid var(--line3); display: flex; align-items: center; justify-content: center; font-size: 17px; }
+.nt-cards { display: flex; flex-direction: column; gap: 12px; }
+.nt-card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border-radius: 16px; background: var(--s2); border: 1px solid var(--line); color: var(--tx); text-align: left; cursor: pointer; }
+.nt-card > span:nth-child(2) { flex: 1; display: flex; flex-direction: column; gap: 2px; } .nt-card b { font-size: 14.5px; } .nt-card small { font-size: 12.5px; color: var(--tx3); }
+.nt-card > svg { width: 18px; height: 18px; color: var(--tx3); }
+.nt-card.on { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 8%, var(--s2)); }
+.nt-cic { width: 42px; height: 42px; border-radius: 12px; background: color-mix(in srgb, var(--acc) 12%, var(--s1)); color: var(--acc); display: flex; align-items: center; justify-content: center; flex: none; }
+.nt-seg { margin-bottom: 12px; padding: 4px; border-radius: 14px; background: var(--s1); gap: 4px; } .nt-seg .seg { border: 0; min-height: 38px; background: transparent; }
+.nt-seg .seg.on { background: var(--acc); }
+.nt-av { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: 14px; background: var(--s1); border: 1px solid var(--line3); margin-bottom: 8px; }
+.nt-av.nuevo { border-color: color-mix(in srgb, var(--acc) 45%, transparent); }
+.nt-txt { flex: 1; min-width: 0; } .nt-txt b { font-size: 14px; } .nt-txt p { margin: 3px 0; font-size: 13px; color: var(--tx2); overflow-wrap: anywhere; } .nt-txt small { font-size: 11.5px; color: var(--tx3); }
+.nt-pap { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; } .nt-pap small.neg { color: #FF5A5F; }
+.nt-hero .acciones .btn { flex: none; }

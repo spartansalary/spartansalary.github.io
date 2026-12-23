@@ -235,6 +235,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     if (!bon.some(b => b.tipo === 'productividad' && b.cantidad === 2)) throw new Error('no se agregó el bono: ' + JSON.stringify(bon));
     await w.waitForSelector('.bonos-d [data-qbono]'); await w.evaluate(() => window.scrollTo(0, 0)); await w.waitForTimeout(200); await foto(w, '35d-web-bonos');
     await w.click('.bonos-d [data-qbono]'); await w.waitForTimeout(600);
+    await w.goto(B + '#avisos'); await w.waitForSelector('.nt-seg'); await w.waitForTimeout(400); await foto(w, '36-web-avisos');
   });
   await paso('admin web', async () => {
     const x = await nuevo({ width: 1440, height: 1000 });
