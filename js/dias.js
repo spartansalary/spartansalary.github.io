@@ -493,19 +493,46 @@
 
   // ================= FRANCOS TRABAJADOS =================
   const ARREGLOS = { pago_100: 'Se paga al 100%', franco_compensatorio: 'Franco compensatorio', pago_y_franco: 'Pago al 100% y franco' };
+  const ARR_DESC = { pago_y_franco: 'Cobrás las horas al 100% y además generás un día', franco_compensatorio: 'Te devuelven el día más adelante', pago_100: 'Te pagan al 100% y no generás día' };
   SS.pantallas.francos = (p) => {
-    const D = SS.D(), fr = D.francos || [];
+    const D = SS.D(), fr = (D.francos || []).slice().sort((a, b) => b.fecha.localeCompare(a.fecha));
     const pend = fr.filter(f => f.estado === 'pendiente');
-    const v = SS.pintar('francos', 'Francos trabajados', pend.length + ' compensatorios pendientes', `<div class="grilla">
-      <section class="c g5"><div class="tit"><h3>Compensatorios</h3></div>
-        <div class="big num">${pend.length}</div><p class="sub" style="margin:4px 0 12px">pendientes de tomar</p>
-        <div class="fila"><span>Tomados</span><b>${fr.filter(f => f.estado === 'compensado').length}</b></div>
-        <div class="fila"><span>Pagados al 100%</span><b>${fr.filter(f => f.estado === 'pagado').length}</b></div>
-        <button class="btn ancho" style="margin-top:14px" data-nuevo>Registrar franco trabajado</button></section>
-      <section class="c g7"><div class="tit"><h3>Historial</h3></div>
-        ${fr.length ? fr.map(f => `<div class="fila"><span><b>${fechaCorta(f.fecha)}</b> · ${esc(ARREGLOS[f.arreglo] || f.arreglo)}${f.compensada ? '<br><small class="sub">Tomado el ' + fechaCorta(f.compensada) + '</small>' : ''}</span>
-          <span style="display:flex;gap:6px;align-items:center"><span class="tag ${f.estado === 'pendiente' ? 'n' : 'v'}">${f.estado}</span><button class="btn-ic" data-editar="${f.id}" aria-label="Editar">${SS.ic.lapiz}</button></span></div>`).join('') : '<p class="vacio">Todavía no registraste francos trabajados.</p>'}
-      </section></div>`);
+    let nuevo = { fecha: p.f || hoyISO(), arreglo: 'pago_y_franco' };
+    const detalle = f => { const d = (D.dias || []).find(x => x.fecha === f.fecha); if (!d) return ARREGLOS[f.arreglo] || f.arreglo;
+      const hs = absolutos(d.tramos || []).reduce((s, x) => s + (x.b - x.a), 0) / 60;
+      return [d.lugar, 'turno ' + (d.turno === 'noche' ? 'noche' : 'día'), SS.fmtN(hs) + ' h al 100%'].filter(Boolean).join(' · '); };
+    const mov = f => f.estado === 'pendiente' ? '<span class="mov gen">+1 generado</span>' : f.estado === 'compensado' ? '<span class="mov usa">−1 usado</span>' : '<span class="mov pag">Pagado</span>';
+    const v = SS.pintar('francos', 'Francos trabajados', pend.length + (pend.length === 1 ? ' franco a favor' : ' francos a favor'), `<div id="frc"></div>`);
+    const cont = v.querySelector('#frc');
+    const pintar = () => { cont.innerHTML = `<div class="grilla">
+      <section class="c g6 col"><div class="tit"><span class="k">Registrar franco trabajado</span><span class="sub">Un día que era tu descanso</span></div>
+        <label class="campo"><span>Día trabajado</span><input class="in" type="date" name="fecha" value="${nuevo.fecha}"></label>
+        <p class="k" style="margin:6px 0 8px">¿Qué arreglo tuviste?</p>
+        <div class="arreglos">${['pago_y_franco', 'franco_compensatorio', 'pago_100'].map(k => `<button type="button" class="arr${nuevo.arreglo === k ? ' on' : ''}" data-arr="${k}" aria-pressed="${nuevo.arreglo === k}"><i></i><span><b>${esc(ARREGLOS[k])}</b><small>${esc(ARR_DESC[k])}</small></span></button>`).join('')}</div>
+        <p class="sub" style="margin:12px 0 0">Las horas de ese día se liquidan al 100%. Cargalas en Cargar día como "Franco trabajado".</p>
+        <button class="btn ancho al-pie" data-guardar-fr>Guardar</button></section>
+      <section class="c g6 col"><div class="tit"><span class="k">Francos compensatorios</span><b class="h a-favor">${pend.length} a favor</b></div>
+        ${fr.length ? `<div class="fr-lista">${fr.map(f => `<div class="fr-f"><div><b>${fechaCorta(f.fecha)}</b><small>${esc(f.estado === 'compensado' && f.compensada ? 'Usado · tomado el ' + fechaCorta(f.compensada) : detalle(f))}</small></div>${mov(f)}<button class="btn-ic" data-editar="${f.id}" aria-label="Editar">${SS.ic.lapiz}</button></div>`).join('')}</div>`
+          : '<p class="vacio">Todavía no registraste francos trabajados.</p>'}
+        ${pend.length ? '<button class="btn ancho tomar al-pie" data-tomar>Marcar un franco como tomado</button>' : ''}</section></div>`; };
+    pintar();
+    cont.addEventListener('change', e => { if (e.target.name === 'fecha') nuevo.fecha = e.target.value; });
+    cont.addEventListener('click', async e => {
+      const ab = e.target.closest('[data-arr]'); if (ab) { nuevo.arreglo = ab.dataset.arr; pintar(); return; }
+      const g = e.target.closest('[data-guardar-fr]');
+      if (g) return SS.conBoton(g, async () => { SS.D().francos = await SS.api('guardarFranco', { fecha: nuevo.fecha, arreglo: nuevo.arreglo, compensada: '', nota: '' }); SS.toast('Franco trabajado guardado'); SS.ir(); });
+      if (e.target.closest('[data-tomar]')) {
+        const { h, cerrar } = SS.hoja(`<h2>Marcar un franco como tomado</h2>
+          <label class="campo"><span>¿Cuál franco usaste?</span><select class="in" name="cual">${pend.slice().reverse().map(f => `<option value="${f.id}">Generado el ${fechaCorta(f.fecha)}</option>`).join('')}</select></label>
+          <label class="campo"><span>Día que lo tomaste</span><input class="in" type="date" name="cuando" value="${hoyISO()}"></label>
+          <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Guardar</button></div>`);
+        h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => {
+          const f = pend.find(x => String(x.id) === h.querySelector('[name=cual]').value);
+          SS.D().francos = await SS.api('guardarFranco', { id: f.id, fecha: f.fecha, arreglo: f.arreglo, compensada: h.querySelector('[name=cuando]').value, nota: f.nota || '' });
+          cerrar(); SS.toast('Franco marcado como tomado'); SS.ir();
+        });
+      }
+    });
     const editar = (f) => {
       f = f || { fecha: p.f || hoyISO(), arreglo: 'franco_compensatorio', compensada: '', nota: '' };
       const { h, cerrar } = SS.hoja(`<h2>${f.id ? 'Editar' : 'Registrar'} franco trabajado</h2>
@@ -524,10 +551,9 @@
       if (bb) bb.onclick = e => SS.conBoton(e.currentTarget, async () => { SS.D().francos = await SS.api('borrarFranco', f.id); cerrar(); SS.toast('Borrado'); SS.ir(); });
     };
     v.addEventListener('click', e => {
-      if (e.target.closest('[data-nuevo]')) editar();
       const b = e.target.closest('[data-editar]'); if (b) editar(fr.find(x => String(x.id) === b.dataset.editar));
     });
-    if (p.nuevo) editar();
+    if (p.nuevo) setTimeout(() => { const g = cont.querySelector('[data-guardar-fr]'); if (g) g.scrollIntoView({ block: 'center' }); }, 50);
   };
 
   // ================= DIAGRAMA =================

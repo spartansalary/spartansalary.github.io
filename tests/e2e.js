@@ -111,7 +111,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   await paso('contador', async () => { await u.click('[data-ir=contador]'); await u.waitForSelector('.hoja'); await foto(u, '15-contador'); await u.click('.hoja [data-cerrar]'); });
   await paso('selector de mes', async () => { await u.click('[data-mespick]'); await u.waitForSelector('.mespick'); await foto(u, '16-mespick'); await u.click('.mespick [data-m="2026-11"]'); await u.waitForTimeout(300); });
   await paso('francos', async () => {
-    await u.goto(B + '#francos?nuevo=1'); await u.waitForSelector('.hoja [data-ok]'); await u.fill('.hoja [name=fecha]', '2026-12-16'); await u.click('.hoja [data-ok]'); await u.waitForTimeout(500);
+    await u.goto(B + '#francos?nuevo=1'); await u.waitForSelector('[data-guardar-fr]'); await u.fill('[name=fecha]', '2026-12-16'); await u.dispatchEvent('[name=fecha]', 'change'); await u.click('[data-arr=franco_compensatorio]'); await u.click('[data-guardar-fr]'); await u.waitForTimeout(500);
     await foto(u, '17-francos');
   });
   await paso('recibo manual y deuda', async () => {
