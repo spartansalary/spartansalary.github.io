@@ -267,7 +267,7 @@
     ['Análisis', [['estadisticas', 'Estadísticas', 'est'], ['comparativas', 'Comparativas', 'comp'], ['aumentos', 'Aumentos y paritarias', 'aumento']]],
     ['Cuenta', [['perfil', 'Mi perfil', 'perfil'], ['avisos', 'Notificaciones', 'campana']]]
   ];
-  const MENU_ADMIN = ['Administración', [['admin-usuarios', 'Usuarios', 'usuarios'], ['admin-config', 'Sueldos y paritarias', 'config'], ['admin-ubicaciones', 'Ubicaciones y uso', 'mapa'], ['admin-comparar', 'Comparar compañeros', 'comp']]];
+  const MENU_ADMIN = ['Administración', [['admin-usuarios', 'Usuarios', 'usuarios'], ['admin-config', 'Sueldos y paritarias', 'config']]];
   const menuItems = actual => (SS.esAdmin() ? MENU.concat([MENU_ADMIN]) : MENU).map(([t, its]) => `<h6>${t}</h6>` + its.map(([k, n, ic]) =>
     `<a href="#${k}" class="it${actual === k ? ' on' : ''}">${SS.ic[ic].replace(/width="2\d"|height="2\d"/g, m => m.replace(/\d+/, '20'))}<span>${n}</span></a>`).join('')).join('');
 
@@ -350,8 +350,70 @@
     SS.estado.datos = d;
     if (d.usuario) { Object.assign(SS.sesion, d.usuario); SS.guardarSesion(SS.sesion, !!localStorage.getItem('ss_ses')); }
     SS.estado.mesesCargados = {};
+    SS.pintarPago(d.pago);
     return d;
   };
+
+  // ---------- Pago mensual: pantalla que bloquea la app mientras hay una cuota por pagar (como Finance) ----------
+  let pagoEl = null, pagoTimer = null, pagoVerif = false;
+  const esCBU = t => /^\d{22}$/.test(String(t || ''));
+  function cerrarPago() { clearInterval(pagoTimer); pagoTimer = null; if (pagoEl) { pagoEl.remove(); pagoEl = null; } }
+  SS.pintarPago = e => {
+    if (!e || !e.debe || SS.esAdmin()) { if (pagoEl) { cerrarPago(); SS.toast('¡Pago acreditado! Gracias'); } return; }
+    const [y, m] = String(e.periodo).split('-'), mes = SS.nombreMes ? SS.nombreMes(e.periodo) : m + '/' + y;
+    if (!pagoEl) { pagoEl = document.createElement('div'); pagoEl.className = 'pago-ov'; pagoEl.setAttribute('role', 'dialog'); document.body.appendChild(pagoEl); pagoEl.addEventListener('click', onPagoClick); }
+    const quedan = (e.avisosMax || 2) - (e.avisos || 0);
+    pagoEl.innerHTML = `<div class="pg"><div class="pg-top"><div class="pg-ic">${SS.ic.deuda}</div><h2>Pago mensual</h2>
+        <p>Para seguir usando ${SS.esc(SS.APP || 'Spartan Salary')}, abonás la cuota de <b>${SS.esc(mes)}</b>. Se paga el día 1 de cada mes.</p></div>
+      <section class="c pg-monto"><small>Monto a pagar</small><b class="num">${SS.fmtPesos(e.monto)}</b></section>
+      ${e.revision ? `<section class="c" style="text-align:center"><b>Estamos verificando tu transferencia</b><p class="sub" style="margin:4px 0 0">Apenas se confirme, la app se desbloquea sola.</p>
+          ${quedan > 0 ? `<button class="btn sec" data-pg="transf" style="margin-top:12px">Avisar de nuevo (te queda ${quedan})</button>` : `<p class="sub" style="margin:10px 0 0">Ya avisaste ${e.avisosMax || 2} veces. Esperá la confirmación del administrador.</p>`}</section>`
+      : `${e.mp ? `<button class="btn" data-pg="mp">Pagar con tarjeta o Mercado Pago</button><p class="sub" style="text-align:center;font-size:12px;margin:-6px 0 0">Crédito, débito o dinero en tu cuenta de Mercado Pago. Al terminar volvés a la app.</p>` : ''}
+        <section class="c"><b>Pagar por transferencia</b><p class="sub" style="margin:4px 0 0">Transferí desde tu banco o billetera ${esCBU(e.alias) ? 'al CBU' : 'al alias'}:</p>
+          <div class="pg-al"><span style="font-size:${esCBU(e.alias) ? '13px' : '16px'}">${SS.esc(e.alias || '—')}</span><button class="us-b ve" data-pg="copiar">Copiar</button></div>
+          <button class="btn sec" data-pg="transf">Ya transferí</button></section>`}
+      <p class="pg-msg" id="pgMsg"></p>
+      <button class="btn sec" data-pg="ver">Verificar</button>
+      <button class="btn peligro" data-pg="salir">Cerrar sesión</button></div>`;
+    pagoEl._e = e;
+    if (!pagoTimer) pagoTimer = setInterval(() => { if (!document.hidden) verificarPago(true); }, 20000);
+  };
+  setInterval(() => { if (!document.hidden && !pagoEl && SS.sesion && SS.sesion.token && !SS.esAdmin()) SS.api('estadoPago').then(SS.pintarPago, () => { }); }, 1800000);
+  const pgMsg = (t, mal) => { const el = pagoEl && pagoEl.querySelector('#pgMsg'); if (el) { el.textContent = t || ''; el.classList.toggle('mal', !!mal); } };
+  async function verificarPago(silencioso) {
+    if (pagoVerif) return; pagoVerif = true;
+    const bv = !silencioso && pagoEl && pagoEl.querySelector('[data-pg=ver]');
+    if (bv) { bv.disabled = true; bv.textContent = 'Verificando…'; pgMsg(''); }
+    try {
+      const r = await SS.api('verificarPago'); const sigue = pagoEl && r && r.debe; SS.pintarPago(r);
+      if (!silencioso && sigue) pgMsg(r.revision ? 'Tu transferencia todavía no fue confirmada. Cuando el administrador la confirme, se desbloquea sola.' : 'Todavía no vemos el pago. Si ya pagaste, esperá unos segundos y tocá Verificar de nuevo.');
+    } catch (er) { if (!silencioso) pgMsg('No se pudo verificar: ' + er.message, true); }
+    pagoVerif = false; if (bv && bv.isConnected) { bv.disabled = false; bv.textContent = 'Verificar'; }
+  }
+  async function onPagoClick(ev) {
+    const b = ev.target.closest('[data-pg]'); if (!b || !pagoEl) return;
+    const a = b.dataset.pg, e = pagoEl._e || {};
+    if (a === 'ver') return verificarPago(false);
+    if (a === 'salir') { cerrarPago(); return SS.salir(); }
+    if (a === 'copiar') {
+      const t = e.alias || '';
+      try { await navigator.clipboard.writeText(t); } catch (_) { const x = document.createElement('textarea'); x.value = t; document.body.appendChild(x); x.select(); try { document.execCommand('copy'); } catch (__) { } x.remove(); }
+      return SS.toast(esCBU(t) ? 'CBU copiado' : 'Alias copiado');
+    }
+    const txt0 = b.textContent; b.disabled = true; b.textContent = a === 'mp' ? 'Abriendo Mercado Pago…' : 'Enviando…'; pgMsg('');
+    try {
+      if (a === 'mp') {
+        const r = await SS.api('pagarMP');
+        if (r && r.pagado) return verificarPago(true);
+        if (r && r.url) { location.href = r.url; }
+      } else if (a === 'transf') {
+        const r = await SS.api('avisarTransferencia'); SS.pintarPago(r);
+        if (r && r.debe && r.revision) pgMsg('Listo, le avisamos al administrador. Cuando lo confirme, la app se desbloquea sola.');
+        return;
+      }
+    } catch (er) { pgMsg(er.message, true); }
+    if (b.isConnected) { b.disabled = false; b.textContent = txt0; }
+  }
   SS.D = () => SS.estado.datos || {};
   /** Perfil para los cálculos: suma la fecha de ingreso (la antigüedad se cuenta sola mes a mes). */
   /** 1 = cobra a mes vencido (en enero, las horas de diciembre); 0 = cobra en el mismo mes. */

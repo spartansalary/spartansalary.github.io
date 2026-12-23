@@ -5,63 +5,133 @@
   const CATS = ['IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
   const hace = ms => { if (!ms) return 'nunca'; const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? 'recién' : m < 60 ? 'hace ' + m + ' min' : m < 1440 ? 'hace ' + Math.round(m / 60) + ' h' : 'hace ' + Math.round(m / 1440) + ' días'; };
 
-  // ================= USUARIOS =================
+  // ================= USUARIOS (como Finance) =================
+  const relDia = ms => { if (!ms) return 'nunca'; const a = new Date(ms), h = new Date(); const n = Math.round((new Date(h.getFullYear(), h.getMonth(), h.getDate()) - new Date(a.getFullYear(), a.getMonth(), a.getDate())) / 864e5); return n <= 0 ? 'hoy' : n === 1 ? 'ayer' : 'hace ' + n + ' días'; };
+  const fCorta = f => f ? f.split('-').reverse().join('/') : '';
+  const catsHTML = (sel, nombre) => `<div class="us-cats">${CATS.map(c => `<label class="us-cat"><input type="checkbox" name="${nombre}" value="${c}" ${sel.indexOf(c) >= 0 ? 'checked' : ''}><span>${c}</span></label>`).join('')}</div>`;
+  const icK = { usuarios: SS.ic.usuarios, pend: SS.ic.reloj, conf: SS.ic.check, plata: SS.ic.deuda };
+
   SS.pantallas['admin-usuarios'] = async () => {
-    const v = SS.pintar('admin-usuarios', 'Usuarios', 'Administración', '<div id="au"><div class="esqueleto"></div><div class="esqueleto"></div></div>');
+    SS.pintar('admin-usuarios', 'Usuarios', 'Administración', '<div id="au"><div class="esqueleto"></div><div class="esqueleto"></div></div>');
     let L;
     try { L = await SS.api('adminListar'); } catch (e) { SS.toast(e.message, true); return; }
     const cont = document.getElementById('au'); if (!cont) return;
+    const yo = (SS.sesion || {}).usuario;
     const pintar = () => {
-      const us = L.usuarios.slice().sort((a, b) => (a.estado === 'pendiente' ? -1 : 0) - (b.estado === 'pendiente' ? -1 : 0) || (b.online - a.online) || a.usuario.localeCompare(b.usuario));
-      cont.innerHTML = `<div class="grilla"><section class="c g4">
-        <div class="mini" style="grid-template-columns:repeat(3,1fr)"><div><b>${L.usuarios.length}</b><small>Usuarios</small></div><div><b class="pos">${L.usuarios.filter(u => u.online).length}</b><small>En línea</small></div><div><b>${L.usuarios.filter(u => u.estado === 'pendiente').length}</b><small>Pendientes</small></div></div>
-        <label class="chk" style="margin-top:14px"><input type="checkbox" data-reg-ab ${L.registroAbierto ? 'checked' : ''}> Registro de usuarios nuevos abierto</label>
-        <button class="btn ancho" data-crear>Crear usuario</button></section>
-        <section class="c g8">${us.map(u => `<div class="fila"><span style="display:flex;gap:10px;align-items:center;min-width:0">${SS.avatar(u.imagen, 40)}<span style="min-width:0"><b style="color:var(--tx)">${esc(u.nombre || u.usuario)}</b> ${u.online ? '<span class="tag v">En línea</span>' : ''}<br>
-          <small class="sub">@${esc(u.usuario)} · ${esc(SS.CAT_LBL(u.categoria))}${u.rol === 'admin' ? ' · admin' : ''} · ${u.online ? 'ahora' : hace(u.visto || u.ultimo)}</small></span></span>
-          <span style="display:flex;gap:6px;align-items:center">${u.estado === 'pendiente' ? `<button class="btn chico" data-aprobar="${esc(u.usuario)}">Aprobar</button><button class="btn peligro chico" data-rechazar="${esc(u.usuario)}">Rechazar</button>` : `<span class="tag ${u.activo ? 'v' : 'r'}">${u.activo ? 'Activo' : 'Desactivado'}</span><button class="btn-ic" data-u="${esc(u.usuario)}" aria-label="Opciones">${SS.ic.lapiz}</button>`}</span></div>`).join('')}</section></div>`;
+      const T = L.usuarios;
+      const us = T.slice().sort((a, b) => (a.usuario === yo ? -1 : b.usuario === yo ? 1 : 0) || (a.estado === 'pendiente' ? -1 : 0) - (b.estado === 'pendiente' ? -1 : 0) || (b.online - a.online) || a.usuario.localeCompare(b.usuario));
+      const pend = T.filter(u => u.estado === 'pendiente'), act = T.filter(u => u.activo && u.estado !== 'pendiente');
+      const rev = T.filter(u => u.cobro && u.cobro.estado === 'revision');
+      const ingreso = T.reduce((t, u) => t + (u.cobro && u.cobro.estado === 'pagado' ? Number(u.cobro.monto) || 0 : 0), 0);
+      const aCobrar = T.reduce((t, u) => t + (u.cobro && u.cobro.monto > 0 ? Number(u.cobro.monto) : 0), 0);
+      const k = (ic, tono, t, v, sub) => `<section class="c g3 us-k ${tono}"><div class="us-kh"><i>${ic}</i><span>${t}</span></div><b class="num">${v}</b><small>${sub}</small></section>`;
+      const card = (u, i) => {
+        const pe = u.estado === 'pendiente', esYo = u.usuario === yo, re = u.cobro && u.cobro.estado === 'revision';
+        const st = pe ? ['Pendiente', 'am'] : !u.activo ? ['Desactivado', 'ro'] : re ? ['Pago a confirmar', 'vi'] : ['Activo', 've'];
+        const vistas = u.categoriasVistas && u.categoriasVistas.length ? u.categoriasVistas : [u.categoria].filter(Boolean);
+        const ant = u.ingreso && SS.antiguedadDe ? SS.antiguedadDe(u.ingreso) : null;
+        const cob = u.cobro && u.cobro.monto > 0 ? `<span class="us-m">Cobro mensual <b>${fmtPesos(u.cobro.monto)}</b> · ${u.cobro.estado === 'pagado' ? '<u class="ve">Pagado este mes</u>' : re ? '<u class="vi">Transferencia en revisión</u>' : '<u class="am">Pendiente de pago</u>'}</span>` : '';
+        const bt = (a, t, cl) => `<button type="button" class="us-b ${cl || ''}" data-ua="${a}" data-i="${i}">${t}</button>`;
+        const acc = pe ? bt('aprobar', 'Aprobar', 've') + bt('rechazar', 'Rechazar', 'ro')
+          : (u.rol !== 'admin' && u.cobro && (u.cobro.estado === 'pendiente' || re) ? bt('confirmar', 'Confirmar pago', 've') : '') + bt('clave', 'Cambiar clave') + (u.rol !== 'admin' ? bt('cobrar', 'Cobrar', 've') : '') + (esYo ? '' : bt('estado', u.activo ? 'Desactivar' : 'Activar', u.activo ? 'ro' : 've'));
+        return `<section class="c g6 us-c${u.activo || pe ? '' : ' off'}">
+          <div class="us-h"><span class="us-av">${SS.avatar(u.imagen, 44)}<i class="${u.online ? 'on' : ''}" title="${u.online ? 'En línea' : 'Sin conexión'}"></i></span>
+            <span class="us-n"><b>${esc(u.usuario)}${esYo ? ' <small>(vos)</small>' : ''}</b><small>${u.nombre ? esc(u.nombre) + ' · ' : ''}${u.rol === 'admin' ? 'Administrador' : 'Usuario'} · ${u.online ? 'en línea ahora' : 'último acceso ' + relDia(u.visto || u.ultimo)}</small></span>
+            <em class="us-bdg ${st[1]}">${st[0]}</em></div>
+          <div class="us-tags">${u.rol === 'admin' ? '<span class="us-t">Ve todas las categorías</span>' : `<span class="us-t">Cat. ${esc(u.categoria || '—')}</span><span class="us-t">${SS.ic.candado} Ve: ${vistas.map(esc).join(', ') || '—'}</span>`}${ant ? `<span class="us-t">Ingreso ${fCorta(u.ingreso)} · ${ant.a} ${ant.a === 1 ? 'año' : 'años'}</span>` : ''}</div>
+          <div class="us-meta">${u.email ? `<span class="us-m">✉️ ${esc(u.email)}</span>` : '<span class="us-m sub">Sin Gmail</span>'}${cob}${u.planilla ? `<a href="${esc(u.planilla)}" target="_blank" rel="noopener">Abrir su planilla ↗</a>` : ''}</div>
+          <div class="us-a">${acc}</div>
+          <button type="button" class="us-mas" data-ua="editar" data-i="${i}" title="Gmail, categoría y categorías que ve" aria-label="Editar">+</button></section>`;
+      };
+      cont._us = us;
+      cont.innerHTML = `<div class="grilla">
+        ${k(icK.usuarios, 'az', 'Usuarios', T.length, act.length + (act.length === 1 ? ' activo' : ' activos') + ' · ' + T.filter(u => u.online).length + ' en línea')}
+        ${k(icK.pend, 'am', 'Pendientes', pend.length, 'Esperan aprobación')}
+        ${k(icK.conf, 've', 'Pagos a confirmar', rev.length, 'Transferencias')}
+        ${k(icK.plata, 'vi', 'Ingresos por suscripción', fmtPesos(ingreso), 'Este mes' + (aCobrar ? ' · de ' + fmtPesos(aCobrar) : ''))}
+        <section class="c g12 us-reg"><div class="us-rt"><b>${L.registroAbierto ? 'Registro abierto' : 'Registro cerrado'}</b><small>${L.registroAbierto ? 'Cualquiera puede pedir una cuenta y vos la aprobás' : 'Solo vos podés crear cuentas'}</small></div>
+          <div class="us-rb"><button type="button" class="us-b" data-crear>${SS.ic.mas} Nuevo usuario</button><a class="us-b" href="#admin-comparar">${SS.ic.est} Comparar usuarios</a><a class="us-b" href="#admin-ubicaciones">${SS.ic.mapa} Dónde se usa</a></div>
+          <input type="checkbox" class="sw" data-reg-ab ${L.registroAbierto ? 'checked' : ''} aria-label="Registro abierto"></section>
+        ${us.map(card).join('')}</div>`;
     };
     pintar();
     const recargar = async () => { L = await SS.api('adminListar'); pintar(); };
-    cont.addEventListener('change', async e => { if (e.target.matches('[data-reg-ab]')) { try { await SS.api('adminRegistro', e.target.checked); SS.toast(e.target.checked ? 'Registro abierto' : 'Registro cerrado'); } catch (x) { SS.toast(x.message, true); } } });
+    cont.addEventListener('change', async e => {
+      if (!e.target.matches('[data-reg-ab]')) return;
+      try { L.registroAbierto = await SS.api('adminRegistro', e.target.checked); SS.toast(e.target.checked ? 'Registro abierto' : 'Registro cerrado'); pintar(); } catch (x) { SS.toast(x.message, true); }
+    });
     cont.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.aprobar) await SS.conBoton(b, async () => { await SS.api('adminResolverRegistro', b.dataset.aprobar, true); SS.toast('Aprobado'); await recargar(); });
-      if (b.dataset.rechazar && await SS.confirmar('Rechazar solicitud', 'Se borra la solicitud de @' + b.dataset.rechazar + '.', 'Rechazar', true)) await SS.conBoton(b, async () => { await SS.api('adminResolverRegistro', b.dataset.rechazar, false); await recargar(); });
-      if ('crear' in b.dataset) {
-        let img = 'av7';
-        const { h, cerrar } = SS.hoja(`<h2>Crear usuario</h2><label class="campo"><span>Nombre y apellido</span><input class="in" name="nombre"></label><label class="campo"><span>Usuario</span><input class="in" name="usuario" autocapitalize="none"></label>
-          <label class="campo"><span>Gmail</span><input class="in" type="email" name="email"></label><div class="segs"><label class="campo" style="flex:1"><span>Categoría</span><select class="in" name="categoria">${CATS.map(c => `<option>${c}</option>`).join('')}</select></label>
-          <label class="campo" style="flex:1"><span>Rol</span><select class="in" name="rol"><option value="usuario">Usuario</option><option value="admin">Administrador</option></select></label></div>
-          <label class="campo"><span>Contraseña inicial (mínimo 8)</span><input class="in" name="clave" type="text" autocomplete="off"></label>
-          <div class="avs" style="margin-bottom:12px">${SS.AVATARES.map(a => `<button type="button" data-av="${a}" class="${a === img ? 'on' : ''}"><img src="img/${a}.jpg" alt=""></button>`).join('')}</div>
-          <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Crear</button></div>`);
-        h.addEventListener('click', ev => { const a = ev.target.closest('[data-av]'); if (a) { img = a.dataset.av; h.querySelectorAll('[data-av]').forEach(x => x.classList.toggle('on', x === a)); } });
-        h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => {
-          const q = n => h.querySelector(`[name=${n}]`).value;
-          await SS.api('adminCrear', { nombre: q('nombre'), usuario: q('usuario'), email: q('email'), categoria: q('categoria'), rol: q('rol'), clave: q('clave'), imagen: img });
-          cerrar(); SS.toast('Usuario creado'); await recargar();
-        });
+      if ('crear' in b.dataset) return nuevoUsuario(recargar);
+      const u = (cont._us || [])[+b.dataset.i], a = b.dataset.ua; if (!u || !a) return;
+      if (a === 'aprobar') return SS.conBoton(b, async () => { await SS.api('adminResolverRegistro', u.usuario, true); SS.toast('Cuenta aprobada'); await recargar(); });
+      if (a === 'rechazar') { if (await SS.confirmar('Rechazar solicitud', 'Se borra la solicitud de @' + u.usuario + '.', 'Rechazar', true)) await SS.conBoton(b, async () => { await SS.api('adminResolverRegistro', u.usuario, false); await recargar(); }); return; }
+      if (a === 'estado') {
+        if (u.activo && !await SS.confirmar('Desactivar a @' + u.usuario, 'No va a poder entrar hasta que la vuelvas a activar. Sus datos no se borran.', 'Desactivar', true)) return;
+        return SS.conBoton(b, async () => { await SS.api('adminEstado', u.usuario, !u.activo); await recargar(); });
       }
-      if (b.dataset.u) {
-        const u = L.usuarios.find(x => x.usuario === b.dataset.u);
-        const { h, cerrar } = SS.hoja(`<h2>${esc(u.nombre || u.usuario)}</h2><p class="sub" style="margin-top:-6px">@${esc(u.usuario)} · ${esc(u.email || 'sin Gmail')}</p>
-          <label class="campo"><span>Categoría</span><select class="in" name="cat">${CATS.map(c => `<option ${c === u.categoria ? 'selected' : ''}>${c}</option>`).join('')}</select></label><button class="btn sec ancho" data-cat>Guardar categoría</button>
-          <label class="campo" style="margin-top:14px"><span>Gmail</span><input class="in" type="email" name="mail" value="${esc(u.email || '')}"></label><button class="btn sec ancho" data-mail>Guardar Gmail y compartir su planilla</button>
-          <label class="campo" style="margin-top:14px"><span>Nueva contraseña</span><input class="in" name="clave" autocomplete="off"></label><button class="btn sec ancho" data-clave>Restablecer contraseña</button>
-          ${u.planilla ? `<a class="btn sec ancho" style="margin-top:14px" href="${esc(u.planilla)}" target="_blank" rel="noopener">Abrir su planilla</a>` : ''}
-          <button class="btn ${u.activo ? 'peligro' : ''} ancho" style="margin-top:14px" data-act>${u.activo ? 'Desactivar cuenta' : 'Activar cuenta'}</button>`);
-        h.addEventListener('click', ev => {
-          const x = ev.target.closest('button'); if (!x) return;
-          const q = n => h.querySelector(`[name=${n}]`).value;
-          if ('cat' in x.dataset) SS.conBoton(x, async () => { await SS.api('adminCategoria', u.usuario, q('cat')); SS.toast('Categoría guardada'); cerrar(); await recargar(); });
-          if ('mail' in x.dataset) SS.conBoton(x, async () => { await SS.api('adminEmail', u.usuario, q('mail')); SS.toast('Gmail guardado'); cerrar(); await recargar(); });
-          if ('clave' in x.dataset) SS.conBoton(x, async () => { await SS.api('adminRestablecer', u.usuario, q('clave')); SS.toast('Contraseña restablecida'); cerrar(); });
-          if ('act' in x.dataset) SS.conBoton(x, async () => { await SS.api('adminEstado', u.usuario, !u.activo); cerrar(); await recargar(); });
+      if (a === 'confirmar') {
+        if (await SS.confirmar('¿Confirmar el pago de ' + u.usuario + '?', 'Se marca la cuota de este mes como pagada y se desbloquea su app.', 'Sí, confirmar')) await SS.conBoton(b, async () => { await SS.api('adminConfirmarPago', u.usuario); SS.toast('Pago confirmado'); await recargar(); });
+        return;
+      }
+      if (a === 'clave') {
+        const { h, cerrar } = SS.hoja(`<h2>Nueva contraseña · ${esc(u.usuario)}</h2><label class="campo"><span>Contraseña nueva (mínimo 8 caracteres)</span><input class="in" name="c" type="text" autocomplete="off"></label>
+          <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Guardar</button></div>`);
+        h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => { await SS.api('adminRestablecer', u.usuario, h.querySelector('[name=c]').value); cerrar(); SS.toast('Contraseña cambiada. Se cerraron sus otras sesiones.'); });
+        return;
+      }
+      if (a === 'cobrar') {
+        const c = u.cobro || {};
+        const { h, cerrar } = SS.hoja(`<h2>Cobrar · ${esc(u.usuario)}</h2><p class="sub" style="margin-top:-6px">Se paga el día 1 de cada mes. Mientras no pague, la app le pide el pago y no lo deja seguir.</p>
+          <label class="campo"><span>Monto mensual a cobrar ($) · 0 para dejar de cobrar</span><input class="in num" name="monto" inputmode="numeric" value="${c.monto ? Math.round(c.monto) : ''}"></label>
+          <label class="campo"><span>Alias o CBU donde recibir la transferencia</span><input class="in" name="destino" autocapitalize="none" value="${esc(c.destino || L.destinoCobro || '')}" placeholder="tu.alias o 22 números"></label>
+          <p class="sub" style="font-size:12px">Queda guardado solo en tu planilla, no en el código de la app.</p>
+          <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Guardar</button></div>`);
+        h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => {
+          const m = Number(String(h.querySelector('[name=monto]').value).replace(/\./g, '').replace(',', '.')) || 0;
+          await SS.api('adminCobrar', u.usuario, m, h.querySelector('[name=destino]').value); cerrar(); SS.toast(m > 0 ? 'Cobro guardado. Le avisamos a ' + u.usuario : 'Ya no se le cobra'); await recargar();
+        });
+        return;
+      }
+      if (a === 'editar') {
+        const vistas = u.categoriasVistas && u.categoriasVistas.length ? u.categoriasVistas : [u.categoria];
+        const { h, cerrar } = SS.hoja(`<h2>${esc(u.nombre || u.usuario)}</h2><p class="sub" style="margin-top:-6px">@${esc(u.usuario)}</p>
+          <label class="campo"><span>Gmail (se le comparte su planilla)</span><input class="in" type="email" name="mail" value="${esc(u.email || '')}"></label>
+          <label class="campo"><span>Categoría</span><select class="in" name="cat">${CATS.map(c => `<option ${c === u.categoria ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+          <div class="campo"><span>Categorías que puede ver (sus valores y escalas)</span>${catsHTML(vistas, 'vis')}</div>
+          <p class="sub" style="font-size:12px;margin-top:-4px">Si cambia de categoría por su cuenta, no ve los valores nuevos hasta subir un recibo de esa categoría. Acá se las podés habilitar vos.</p>
+          <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Guardar</button></div>`);
+        h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => {
+          const q = n => h.querySelector(`[name=${n}]`).value, vis = [...h.querySelectorAll('[name=vis]:checked')].map(x => x.value);
+          if (q('mail') !== (u.email || '')) await SS.api('adminEmail', u.usuario, q('mail'));
+          if (q('cat') !== u.categoria) await SS.api('adminCategoria', u.usuario, q('cat'));
+          const fin = vis.indexOf(q('cat')) < 0 ? vis.concat([q('cat')]) : vis;
+          if (fin.slice().sort().join() !== vistas.slice().sort().join()) await SS.api('adminVistas', u.usuario, fin);
+          cerrar(); SS.toast('Guardado'); await recargar();
         });
       }
     });
   };
+
+  function nuevoUsuario(recargar) {
+    let img = 'av7';
+    const { h, cerrar } = SS.hoja(`<h2>Nuevo usuario</h2>
+      <div class="segs"><label class="campo" style="flex:1"><span>Nombre</span><input class="in" name="nombre" placeholder="Ej: Franco"></label><label class="campo" style="flex:1"><span>Apellido</span><input class="in" name="apellido" placeholder="Ej: Pérez"></label></div>
+      <label class="campo"><span>Usuario</span><input class="in" name="usuario" autocapitalize="none"></label>
+      <label class="campo"><span>Contraseña (mínimo 8 caracteres)</span><input class="in" name="clave" type="text" autocomplete="off"></label>
+      <label class="campo"><span>Gmail para compartirle su planilla (opcional)</span><input class="in" type="email" name="email"></label>
+      <div class="segs"><label class="campo" style="flex:1"><span>Categoría</span><select class="in" name="categoria">${CATS.map(c => `<option ${c === 'VI' ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+        <label class="campo" style="flex:1"><span>Fecha de ingreso (opcional)</span><input class="in" type="date" name="ingreso"></label></div>
+      <label class="campo"><span>Rol</span><select class="in" name="rol"><option value="usuario">Usuario</option><option value="admin">Administrador</option></select></label>
+      <div class="campo"><span>Imagen de seguridad</span><div class="img-grid">${SS.AVATARES.map(a => `<button type="button" data-av="${a}" class="${a === img ? 'on' : ''}"><img src="img/${a}.jpg" alt=""></button>`).join('')}</div></div>
+      <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Crear usuario</button></div>`);
+    h.addEventListener('click', ev => { const a = ev.target.closest('[data-av]'); if (a) { img = a.dataset.av; h.querySelectorAll('[data-av]').forEach(x => x.classList.toggle('on', x === a)); } });
+    h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => {
+      const q = n => h.querySelector(`[name=${n}]`).value.trim();
+      await SS.api('adminCrear', { nombre: (q('nombre') + ' ' + q('apellido')).trim(), usuario: q('usuario'), email: q('email'), categoria: q('categoria'), ingreso: q('ingreso'), rol: q('rol'), clave: q('clave'), imagen: img });
+      cerrar(); SS.toast('Usuario creado'); await recargar();
+    });
+  }
 
   // ================= SUELDOS Y PARITARIAS =================
   SS.pantallas['admin-config'] = (prm = {}) => {

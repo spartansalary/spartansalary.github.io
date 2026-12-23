@@ -243,7 +243,16 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await x.waitForSelector('#pSi'); await x.click('#pSi'); await x.waitForSelector('#ini .grilla');
     await x.evaluate(() => { SS.estado.mesCmp = '2026-12'; }); await x.goto(B + '#admin-comparar'); await x.waitForTimeout(900); await foto(x, '33-admin-comparar');
     await x.goto(B + '#admin-ubicaciones'); await x.waitForTimeout(900); await foto(x, '34-admin-ubicaciones');
-    await x.goto(B + '#admin-usuarios'); await x.waitForTimeout(900); await foto(x, '35-admin-usuarios-web');
+    await x.goto(B + '#admin-usuarios'); await x.waitForSelector('.us-c'); await x.waitForTimeout(500); await foto(x, '35-admin-usuarios-web');
+    // cobro mensual: el admin le cobra a juan, juan ve el bloqueo, avisa la transferencia y el admin confirma
+    await x.click('.us-c:has-text("juan") [data-ua=cobrar]'); await x.fill('.hoja [name=monto]', '5000'); await x.fill('.hoja [name=destino]', 'alias.ejemplo'); await x.waitForTimeout(500);
+    await foto(x, '35e-admin-cobrar'); await x.click('.hoja [data-ok]'); await x.waitForSelector('.us-c:has-text("Pendiente de pago")');
+    await u.reload(); await u.waitForSelector('.pago-ov [data-pg=transf]'); await u.screenshot({ path: '/tmp/shots/35f-pago-mensual.png' });
+    await u.click('.pago-ov [data-pg=transf]'); await u.waitForFunction(() => /verificando/i.test(document.querySelector('.pago-ov').textContent));
+    await x.goto(B + '#avisos'); await x.goto(B + '#admin-usuarios'); await x.waitForSelector('.us-c [data-ua=confirmar]'); await x.evaluate(() => window.scrollTo(0, 0)); await foto(x, '35g-admin-pago-a-confirmar');
+    await x.click('.us-c [data-ua=confirmar]'); await x.click('[data-r="1"]'); await x.waitForSelector('.us-c:has-text("Pagado este mes")');
+    await u.click('.pago-ov [data-pg=ver]'); await u.waitForFunction(() => !document.querySelector('.pago-ov'));
+    await x.click('[data-crear]'); await x.waitForSelector('.hoja .img-grid'); await x.waitForTimeout(500); await foto(x, '35h-nuevo-usuario'); await x.click('.hoja [data-cerrar]');
     await x.goto(B + '#admin-avisos'); await x.waitForSelector('[data-env]'); await x.fill('[name=t]', 'Hola'); await x.fill('[name=m]', 'Prueba'); await x.click('[data-env]'); await x.waitForTimeout(500); await foto(x, '36-admin-avisos');
   });
   await paso('sesión recordada', async () => { await u.reload(); await u.waitForSelector('.cab', { timeout: 8000 }); });
