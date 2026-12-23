@@ -203,17 +203,30 @@
   }
 
   // ================= CARGAR DÍA =================
-  const PRESETS = {
-    dia: [{ desde: '08:00', hasta: '20:00', tipo: 'trabajo' }],
-    noche: [{ desde: '20:00', hasta: '08:00', tipo: 'trabajo' }],
-    base: [{ desde: '08:00', hasta: '12:00', tipo: 'trabajo' }, { desde: '13:00', hasta: '17:00', tipo: 'trabajo' }],
-    pozo_dia: [{ desde: '06:00', hasta: '08:00', tipo: 'viaje' }, { desde: '08:00', hasta: '20:00', tipo: 'trabajo' }, { desde: '20:00', hasta: '22:00', tipo: 'viaje' }],
-    pozo_noche: [{ desde: '00:00', hasta: '08:00', tipo: 'trabajo' }, { desde: '08:00', hasta: '10:00', tipo: 'viaje' }, { desde: '18:00', hasta: '20:00', tipo: 'viaje' }, { desde: '20:00', hasta: '00:00', tipo: 'trabajo' }],
-    subida_dia: [{ desde: '05:00', hasta: '08:00', tipo: 'viaje' }, { desde: '08:00', hasta: '20:00', tipo: 'trabajo' }, { desde: '20:00', hasta: '22:00', tipo: 'viaje' }],
-    bajada_dia: [{ desde: '06:00', hasta: '08:00', tipo: 'viaje' }, { desde: '08:00', hasta: '20:00', tipo: 'trabajo' }, { desde: '20:00', hasta: '22:00', tipo: 'viaje' }],
-    bajada_noche: [{ desde: '00:00', hasta: '08:00', tipo: 'trabajo' }, { desde: '08:00', hasta: '10:00', tipo: 'viaje' }],
-    subida_noche: [{ desde: '17:00', hasta: '20:00', tipo: 'viaje' }, { desde: '20:00', hasta: '00:00', tipo: 'trabajo' }]
+  /** Horarios de cada turno (Mi diagrama). De acá salen los horarios por defecto de Cargar día. */
+  const HOR_DEF = { dia: { sale: '05:00', ini: '08:00', fin: '20:00', llega: '22:00' }, noche: { sale: '17:00', ini: '20:00', fin: '08:00', llega: '10:00' } };
+  SS.horarios = () => {
+    let loc = {}; try { loc = JSON.parse(localStorage.getItem('ss-horarios') || '{}'); } catch (_) { }
+    const p = (SS.D().perfil || {}).horarios || loc || {};
+    return { dia: Object.assign({}, HOR_DEF.dia, p.dia), noche: Object.assign({}, HOR_DEF.noche, p.noche) };
   };
+  const mas2 = (t, h) => deMin(((aMin(t) + h * 60) % 1440 + 1440) % 1440);
+  const tr = (desde, hasta, tipo) => ({ desde, hasta, tipo });
+  function presets() {
+    const H = SS.horarios(), d = H.dia, n = H.noche;
+    return {
+      dia: [tr(d.ini, d.fin, 'trabajo')],
+      noche: [tr(n.ini, n.fin, 'trabajo')],
+      base: [tr('08:00', '12:00', 'trabajo'), tr('13:00', '17:00', 'trabajo')],
+      pozo_dia: [tr(mas2(d.ini, -2), d.ini, 'viaje'), tr(d.ini, d.fin, 'trabajo'), tr(d.fin, mas2(d.fin, 2), 'viaje')],
+      subida_dia: [tr(d.sale, d.ini, 'viaje'), tr(d.ini, d.fin, 'trabajo'), tr(d.fin, mas2(d.fin, 2), 'viaje')],
+      bajada_dia: [tr(mas2(d.ini, -2), d.ini, 'viaje'), tr(d.ini, d.fin, 'trabajo'), tr(d.fin, d.llega, 'viaje')],
+      pozo_noche: [tr('00:00', n.fin, 'trabajo'), tr(n.fin, mas2(n.fin, 2), 'viaje'), tr(mas2(n.ini, -2), n.ini, 'viaje'), tr(n.ini, '00:00', 'trabajo')],
+      subida_noche: [tr(n.sale, n.ini, 'viaje'), tr(n.ini, '00:00', 'trabajo')],
+      bajada_noche: [tr('00:00', n.fin, 'trabajo'), tr(n.fin, n.llega, 'viaje')]
+    };
+  }
+
   /** Lo que se carga solo al elegir el tipo de día. */
   //  turno: el que se marca al elegir el tipo (null = deja el que estaba). porTurno: los horarios cambian con Día/Noche.
   const DEF_TIPO = {
@@ -242,7 +255,7 @@
     const st = r ? JSON.parse(JSON.stringify(r)) : {
       fecha: f, turno: turnoSug, clase: sug.clase,
       lugar: perfil.lugar || '', alojamiento: perfil.alojamiento || 'hotel',
-      tramos: JSON.parse(JSON.stringify(PRESETS[sug.turno === 'base' ? 'base' : turnoSug])), nota: ''
+      tramos: JSON.parse(JSON.stringify(presets()[sug.turno === 'base' ? 'base' : turnoSug])), nota: ''
     };
     if (!r && DEF_TIPO[st.clase]) aplicarTipo(st.clase, turnoSug);
     if (st.turno !== 'noche') st.turno = 'dia';   // "base" ya no es un turno
@@ -265,8 +278,8 @@
     const copiaPara = (fecha, bajada) => {
       const tu = st.turno === 'noche' ? 'noche' : 'dia', fer = !!SS.feriadoDe(fecha);
       const base = { fecha, turno: tu, lugar: (st.lugar || '').trim(), nota: '' };
-      if (bajada) return Object.assign(base, { clase: 'bajada', alojamiento: 'casa', tramos: JSON.parse(JSON.stringify(PRESETS['bajada_' + tu])) });
-      if (st.clase === 'subida' || st.clase === 'bajada') return Object.assign(base, { clase: fer ? 'feriado' : 'pozo', alojamiento: DEF_TIPO.pozo.alojamiento, tramos: JSON.parse(JSON.stringify(PRESETS['pozo_' + tu])) });
+      if (bajada) return Object.assign(base, { clase: 'bajada', alojamiento: 'casa', tramos: JSON.parse(JSON.stringify(presets()['bajada_' + tu])) });
+      if (st.clase === 'subida' || st.clase === 'bajada') return Object.assign(base, { clase: fer ? 'feriado' : 'pozo', alojamiento: DEF_TIPO.pozo.alojamiento, tramos: JSON.parse(JSON.stringify(presets()['pozo_' + tu])) });
       const clase = fer ? 'feriado' : st.clase === 'feriado' ? 'pozo' : st.clase;
       return Object.assign(base, { clase, alojamiento: st.alojamiento, tramos: st.tramos.map(t => ({ desde: t.desde, hasta: t.hasta, tipo: t.tipo })) });
     };
@@ -415,10 +428,10 @@
       const d = DEF_TIPO[clase]; if (!d) return;
       st.turno = turno || d.turno || (st.turno === 'noche' ? 'noche' : 'dia'); st.alojamiento = d.alojamiento;
       if (d.lugar) st.lugar = d.lugar; else if ((st.lugar || '').trim().toLowerCase() === 'base') st.lugar = perfil.lugar && perfil.lugar.toLowerCase() !== 'base' ? perfil.lugar : '';
-      st.tramos = JSON.parse(JSON.stringify(PRESETS[d.porTurno ? clase + '_' + st.turno : d.tramos]));
+      st.tramos = JSON.parse(JSON.stringify(presets()[d.porTurno ? clase + '_' + st.turno : d.tramos]));
     }
     function aplicarPreset(turno) {
-      const nuevos = JSON.parse(JSON.stringify(PRESETS[turno]));
+      const nuevos = JSON.parse(JSON.stringify(presets()[turno]));
       const idxT = st.tramos.map((t, i) => t.tipo === 'trabajo' ? i : -1).filter(i => i >= 0);
       let antes, despues;
       if (idxT.length) { antes = st.tramos.slice(0, idxT[0]).filter(t => t.tipo === 'viaje'); despues = st.tramos.slice(idxT[idxT.length - 1] + 1).filter(t => t.tipo === 'viaje'); }
@@ -524,6 +537,7 @@
     let bloques = vig ? JSON.parse(JSON.stringify(vig.bloques)).map(b => b.tipo === 'franco' ? b : { tipo: 'trabajo', dias: b.dias, turno: b.turno || (['dia', 'noche', 'base'].includes(b.tipo) ? b.tipo : 'dia') })
       : [{ tipo: 'trabajo', dias: 14, turno: 'dia' }, { tipo: 'franco', dias: 7 }, { tipo: 'trabajo', dias: 14, turno: 'noche' }, { tipo: 'franco', dias: 7 }];
     let desde = vig ? vig.desde : hoy;
+    const hor = SS.horarios();
     const v = SS.pintar('diagrama', 'Mi diagrama', 'Se repite sin fin', '<div id="dg"></div>');
     const cont = v.querySelector('#dg');
     const pintar = () => {
@@ -535,7 +549,14 @@
       const lun = masDias(hoy, -((new Date(hoy + 'T12:00:00').getDay() + 6) % 7));
       const sem = Array.from({ length: 42 }, (_, i) => { const f = masDias(lun, i), t = SSMotor.tipoDelDia(f, prueba);
         const k = !t || f < desde ? 'k-nada' : t.tipo === 'franco' ? 'k-franco' : t.turno === 'noche' ? 'k-noche' : 'k-dia';
-        return `<span class="${k}${f === hoy ? ' hoy' : ''}" title="${esc(fechaLarga(f))}">${Number(f.slice(8))}</span>`; }).join('');
+        const hh = t && t.tipo === 'trabajo' && f >= desde && t.turno !== 'base' ? hor[t.turno === 'noche' ? 'noche' : 'dia'] : null;
+        const nota = hh && t.primero ? (t.turno === 'noche' ? 'entra ' : 'sale ') + hh.sale : hh && t.ultimo ? 'llega ' + hh.llega : '';
+        return `<span class="${k}${f === hoy ? ' hoy' : ''}${nota ? ' marca' : ''}" title="${esc(fechaLarga(f) + (nota ? ' · ' + nota : ''))}">${Number(f.slice(8))}${nota ? `<small>${esc(nota)}</small>` : ''}</span>`; }).join('');
+      // próximo ingreso: el primer día de bloque de trabajo desde hoy
+      let prox = null;
+      for (let i = 0; i < 120 && !prox; i++) { const f = masDias(hoy, i), t = SSMotor.tipoDelDia(f, prueba); if (t && t.tipo === 'trabajo' && t.primero && f >= desde) prox = { f, t }; }
+      const proxTxt = prox ? `<div class="prox-ing"><span class="k">Próximo ingreso</span><b class="h">${esc(fechaLarga(prox.f))}</b><span>${prox.t.turno === 'noche' ? 'Turno noche · entrás ' + esc(hor.noche.sale) + ' (jornada ' + esc(hor.noche.ini) + ' a ' + esc(hor.noche.fin) + ')' : prox.t.turno === 'base' ? 'Base' : 'Turno día · salís ' + esc(hor.dia.sale) + ' (jornada ' + esc(hor.dia.ini) + ' a ' + esc(hor.dia.fin) + ')'}</span></div>` : '';
+      const campoH = (t, k, n) => `<label class="hfila"><span>${n}</span><input class="in num" inputmode="numeric" maxlength="5" placeholder="hh:mm" data-hor="${t}.${k}" value="${esc(hor[t][k])}" aria-label="${n}"></label>`;
       const t0 = bloques[0];
       cont.innerHTML = `<div class="grilla">
         <section class="c g7 col"><div class="tit"><span class="k">Ciclo de ${ciclo} días</span><span class="sub">Rotativo · se repite solo todos los meses y años</span></div>
@@ -551,16 +572,22 @@
         <div class="vig-desde"><span>Vigente desde</span><input class="in" type="date" name="desde" value="${desde}" aria-label="Rige desde"><span class="sub" style="flex-basis:100%">Empieza con <b>${t0 ? esc(KN[kind(t0)].toLowerCase()) : '—'}</b>. Los días anteriores siguen con el diagrama que tenían.</span></div>
         <button class="btn ancho al-pie" style="margin-top:16px" data-guardar>Guardar diagrama</button></section>
         <section class="c g5 col"><div class="tit"><span class="k">Así quedan las próximas 6 semanas</span></div>
+          ${proxTxt}
           <div class="sem6"><b>L</b><b>M</b><b>M</b><b>J</b><b>V</b><b>S</b><b>D</b>${sem}</div>
           <div class="ley-w" style="margin-top:12px"><span><i class="lc k-dia"></i>Turno día</span><span><i class="lc k-noche"></i>Turno noche</span><span><i class="lc k-franco"></i>Franco</span></div>
           <p class="k" style="margin:20px 0 4px">Historial</p>
           ${hist.length ? hist.slice().reverse().map(h => `<div class="fila"><span><b>${esc(h.bloques.map(b => b.dias + ' ' + (b.tipo === 'franco' ? 'franco' : b.turno === 'noche' ? 'noche' : b.turno === 'base' ? 'base' : 'día')).join(' / '))}</b><br><small class="sub">desde ${fechaCorta(h.desde)}</small></span>
             <span style="display:flex;align-items:center;gap:8px">${vig && h.desde === vig.desde ? '<span class="pill p-vig">Vigente</span>' : h.desde > hoy ? '<span class="pill p-pend">Futuro</span>' : '<span class="pill p-cob">Cerrado</span>'}${hist.length > 1 ? `<button class="btn-ic" data-borrar="${h.desde}" aria-label="Borrar">${SS.ic.basura}</button>` : ''}</span></div>`).join('') : '<p class="sub">Todavía no guardaste ningún diagrama.</p>'}
-        </section></div>`;
+        </section>
+        <section class="c g6 hor-c k-dia"><div class="tit"><span class="k">Horario día</span><span class="sub">Lo usa Cargar día para los horarios por defecto</span></div>
+          ${campoH('dia', 'sale', '1.º día sale')}${campoH('dia', 'ini', 'Jornada desde')}${campoH('dia', 'fin', 'Jornada hasta')}${campoH('dia', 'llega', 'Último día llega')}</section>
+        <section class="c g6 hor-c k-noche"><div class="tit"><span class="k">Horario noche</span><span class="sub">Lo usa Cargar día para los horarios por defecto</span></div>
+          ${campoH('noche', 'sale', 'Entra (día de subida)')}${campoH('noche', 'ini', 'Jornada desde')}${campoH('noche', 'fin', 'Jornada hasta')}${campoH('noche', 'llega', 'Último día llega')}</section></div>`;
     };
     pintar();
     cont.addEventListener('change', e => {
       const x = e.target;
+      if (x.dataset.hor) { const [t, k] = x.dataset.hor.split('.'); const m = String(x.value).trim().match(/^(\d{1,2})(?::?(\d{2}))?$/); if (m && +m[1] < 24 && +(m[2] || 0) < 60) hor[t][k] = pad(+m[1]) + ':' + pad(+(m[2] || 0)); else SS.toast('Escribí la hora como 05:00', true); pintar(); return; }
       if (x.dataset.b && x.dataset.c === 'kind') { const b = bloques[+x.dataset.b]; if (x.value === 'franco') { b.tipo = 'franco'; delete b.turno; } else { b.tipo = 'trabajo'; b.turno = x.value; } pintar(); return; }
       if (x.dataset.b) { const b = bloques[+x.dataset.b]; if (x.dataset.c === 'dias') b.dias = Math.max(1, Math.min(60, Number(x.value) || 1)); else if (x.dataset.c === 'tipo') { b.tipo = x.value; if (x.value === 'franco') delete b.turno; else b.turno = b.turno || 'dia'; } else b.turno = x.value; pintar(); }
       if (x.name === 'desde' && x.value) { desde = x.value; pintar(); }
@@ -574,7 +601,7 @@
         bloques = { '14x7': [{ tipo: 'trabajo', dias: 14, turno: 'dia' }, { tipo: 'franco', dias: 7 }, { tipo: 'trabajo', dias: 14, turno: 'noche' }, { tipo: 'franco', dias: 7 }],
           '7x7': [{ tipo: 'trabajo', dias: 7, turno: 'dia' }, { tipo: 'franco', dias: 7 }], base: [{ tipo: 'trabajo', dias: 5, turno: 'base' }, { tipo: 'franco', dias: 2 }] }[b.dataset.tpl]; pintar();
       } else if ('guardar' in b.dataset) {
-        await SS.conBoton(b, async () => { SS.D().diagrama = await SS.api('guardarDiagrama', desde, bloques); SS.toast('Diagrama guardado'); pintar(); SS.ir(); });
+        await SS.conBoton(b, async () => { localStorage.setItem('ss-horarios', JSON.stringify(hor)); try { const pf = await SS.api('guardarPerfil', { horarios: hor }); SS.D().perfil = Object.assign({}, pf, pf && pf.horarios ? {} : { horarios: hor }); } catch (_) { SS.D().perfil = Object.assign({}, SS.D().perfil, { horarios: hor }); } SS.D().diagrama = await SS.api('guardarDiagrama', desde, bloques); SS.toast('Diagrama guardado'); pintar(); SS.ir(); });
       } else if (b.dataset.borrar) {
         if (!await SS.confirmar('Borrar diagrama', 'Se borra el diagrama que regía desde el ' + fechaCorta(b.dataset.borrar) + '.', 'Borrar', true)) return;
         await SS.conBoton(b, async () => { SS.D().diagrama = await SS.api('borrarDiagrama', b.dataset.borrar); SS.ir(); });

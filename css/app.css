@@ -573,3 +573,15 @@ html[data-tema="dia"] .p-pend { color: #A56200; }
 .sem6 span.hoy { box-shadow: 0 0 0 2px var(--tx); }
 .p-vig { background: color-mix(in srgb, var(--acc) 15%, transparent); color: var(--acc); }
 .ley-w { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 12.5px; color: var(--tx2); }
+.sem6 span.marca { flex-direction: column; height: 46px; gap: 1px; }
+.sem6 span small { font-size: 9.5px; font-weight: 600; color: var(--tx2); white-space: nowrap; }
+.sem6 span { height: 46px; }
+.prox-ing { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; margin: 4px 0 12px; border-radius: 14px; background: color-mix(in srgb, var(--acc) 9%, var(--s1)); border: 1px solid color-mix(in srgb, var(--acc) 35%, transparent); }
+.prox-ing .k { color: var(--acc); }
+.prox-ing b { font-size: 18px; }
+.prox-ing span:last-child { font-size: 13px; color: var(--tx2); }
+.hor-c .k { color: var(--kc); }
+.hfila { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line3); font-size: 14px; color: var(--tx2); }
+.hfila:last-child { border-bottom: 0; }
+.hfila .in { width: 96px; height: 38px; text-align: center; font-family: var(--head); font-size: 16px; font-weight: 700; }
+html[data-tema="dia"] .hfila .in { color-scheme: light; }

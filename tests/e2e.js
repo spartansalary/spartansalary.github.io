@@ -183,6 +183,12 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await w.waitForTimeout(300); await foto(w, '45c-web-calendario-copiado');
     await w.goto(B + '#deuda'); await w.waitForSelector('.deuda-hero'); await w.waitForTimeout(300); await foto(w, '44-web-deuda'); await w.evaluate(() => document.documentElement.setAttribute('data-tema', 'noche')); await foto(w, '44b-web-deuda-noche');
     for (const [n, h] of [['46-web-diagrama', 'diagrama'], ['47-web-francos', 'francos'], ['48-web-vacaciones', 'vacaciones']]) { await w.goto(B + '#' + h); await w.waitForTimeout(900); await w.evaluate(() => document.documentElement.setAttribute('data-tema', 'noche')); await foto(w, n); }
+    await w.goto(B + '#diagrama'); await w.waitForSelector('[data-hor="dia.sale"]');
+    await w.fill('[data-hor="dia.sale"]', '4'); await w.press('[data-hor="dia.sale"]', 'Tab'); await w.waitForTimeout(150);
+    await w.click('[data-guardar]'); await w.waitForTimeout(1200);
+    const hsal = await w.evaluate(() => SS.horarios().dia.sale); if (hsal !== '04:00') throw new Error('horario no guardado: ' + hsal);
+    await w.goto(B + '#cargar?f=2026-12-01'); await w.waitForSelector('[data-clase=subida]'); await w.click('[data-clase=pozo]'); await w.click('[data-clase=subida]'); await w.click('[data-turno=dia]'); await w.waitForTimeout(150);
+    const tsub = await w.$eval('.tramo2 .hora-btn', b => b.textContent.trim()); if (tsub !== '04:00') throw new Error('la subida no usa el horario del diagrama: ' + tsub);
     await w.goto(B + '#estadisticas'); await w.waitForTimeout(900); await foto(w, '32-web-estadisticas');
   });
   await paso('admin web', async () => {
