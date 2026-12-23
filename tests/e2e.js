@@ -58,10 +58,10 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   });
   await paso('registro', async () => {
     await u.goto(B); await u.waitForSelector('#aReg'); await u.click('#aReg');
-    await u.fill('[name=nombre]', 'Juan Ejemplo'); await u.fill('[name=usuario]', 'juan'); await u.fill('[name=email]', 'juan@gmail.com');
+    await u.fill('[name=nombre]', 'Juan'); await u.fill('[name=apellido]', 'Ejemplo'); await u.fill('[name=usuario]', 'juan'); await u.fill('[name=email]', 'juan@gmail.com');
     await u.selectOption('[name=categoria]', 'VI'); await u.fill('[name=clave]', 'claveJuan123'); await u.fill('[name=clave2]', 'claveJuan123');
     await u.click('button[type=submit]'); await u.waitForFunction(() => /imagen/.test(document.querySelector('#eReg').textContent));
-    await u.click('[data-av=av3]'); await foto(u, '05-registro'); await u.click('button[type=submit]');
+    await u.click('.lg-av-tg'); await u.click('[data-av=av3]'); await foto(u, '05-registro'); await u.click('button[type=submit]');
     await u.waitForSelector('#bVolver'); await u.click('#bVolver');
     await u.fill('[name=usuario]', 'juan'); await u.fill('[name=clave]', 'claveJuan123'); await u.click('button[type=submit]');
     await u.waitForFunction(() => /pendiente/.test(document.querySelector('#eIng').textContent));
@@ -124,7 +124,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   for (const [n, h] of [['21-estadisticas', 'estadisticas'], ['22-comparativas', 'comparativas'], ['23-aumentos', 'aumentos'], ['24-vacaciones', 'vacaciones'], ['25-perfil', 'perfil'], ['26-ajustes', 'ajustes'], ['27-avisos', 'avisos']]) {
     await paso(h, async () => { await u.goto(B + '#' + h); await u.waitForTimeout(900); await foto(u, n); });
   }
-  await paso('tema día', async () => { await u.goto(B + '#ajustes'); await u.click('[data-tema-set=dia]'); await u.goto(B + '#inicio'); await u.waitForSelector('#ini .grilla'); await foto(u, '28-inicio-dia'); await u.goto(B + '#ajustes'); await u.click('[data-tema-set=noche]'); });
+  await paso('tema día', async () => { await u.goto(B + '#ajustes'); await u.click('[data-tema-op=dia]'); await u.goto(B + '#inicio'); await u.waitForSelector('#ini .grilla'); await foto(u, '28-inicio-dia'); await u.goto(B + '#ajustes'); await u.click('[data-tema-op=noche]'); });
   await paso('perfil guardar', async () => { await u.goto(B + '#perfil'); await u.fill('[name=ingreso]', '2019-03-01'); await u.click('[data-guardar]'); await u.waitForTimeout(600); const c = await u.evaluate(() => SS.sesion.ingreso); if (c !== '2019-03-01') throw new Error('ingreso no guardado: ' + c); });
 
   // ---------- admin: comparar y web ----------
@@ -236,12 +236,15 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await w.waitForSelector('.bonos-d [data-qbono]'); await w.evaluate(() => window.scrollTo(0, 0)); await w.waitForTimeout(200); await foto(w, '35d-web-bonos');
     await w.click('.bonos-d [data-qbono]'); await w.waitForTimeout(600);
     await w.goto(B + '#avisos'); await w.waitForSelector('.nt-seg'); await w.waitForTimeout(400); await foto(w, '36-web-avisos');
-    await w.goto(B + '#ajustes'); await w.waitForSelector('.cf-temas'); await w.click('[data-tono=pulso]'); await w.click('[data-sw=subida]'); await w.waitForTimeout(700);
-    if (await w.evaluate(() => SS.pref.tono) !== 'pulso') throw new Error('no guardó el tono');
+    await w.goto(B + '#ajustes'); await w.waitForSelector('.cf-temas'); await w.click('[data-sw=guardar]'); await w.click('[data-sw=subida]'); await w.waitForTimeout(700);
+    if (!(await w.evaluate(() => SS.pref.sndOff.guardar))) throw new Error('no apagó el sonido');
     if (await w.evaluate(() => SS.D().perfil.avisoSubida) !== 'no') throw new Error('no guardó el aviso de subida: ' + await w.evaluate(() => JSON.stringify(SS.D().perfil.avisoSubida)));
-    await w.click('[data-sw=subida]'); await w.waitForTimeout(700); await w.click('[data-acento=celeste]'); await w.waitForSelector('html[data-acento=celeste]');
-    await w.evaluate(() => window.scrollTo(0, 0)); await w.waitForTimeout(300); await foto(w, '37-web-ajustes-celeste');
-    await w.click('[data-acento=""]'); await w.click('[data-tono=casco]'); await w.waitForTimeout(300); await w.evaluate(() => window.scrollTo(0, 0)); await foto(w, '37-web-ajustes');
+    await w.click('[data-sw=subida]'); await w.waitForTimeout(700); await w.click('[data-sw=guardar]'); await w.click('[data-conf=m]'); await w.click('[data-fuente-op=poppins]'); await w.waitForSelector('html[data-fuente=poppins]');
+    await w.click('[data-acento-op=violeta]'); await w.waitForSelector('html[data-acento=violeta]');
+    await w.evaluate(() => window.scrollTo(0, 0)); await w.waitForTimeout(900); await foto(w, '37-web-ajustes-violeta');
+    await w.click('[data-acento-op=""]'); await w.click('[data-fuente-op=""]'); await w.click('[data-conf=n]'); await w.waitForTimeout(2800); await w.evaluate(() => window.scrollTo(0, 0)); await foto(w, '37-web-ajustes');
+    await w.click('[data-tema-op=dia]'); await w.waitForTimeout(300); await foto(w, '37-web-ajustes-dia'); await w.click('[data-tema-op=noche]');
+    if (await w.evaluate(() => SS.pref.conf) !== 'n') throw new Error('no guardó el confeti');
   });
   await paso('admin web', async () => {
     // datos de ejemplo para el mapa: recorrido de juan y un lugar de trabajo con coordenadas
@@ -252,6 +255,9 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     const x = await nuevo({ width: 1440, height: 1000 });
     await x.goto(B); await x.fill('[name=usuario]', 'admin'); await x.fill('[name=clave]', 'claveSegura1'); await x.click('button[type=submit]');
     await x.waitForSelector('#pSi'); await x.click('#pSi'); await x.waitForSelector('#ini .grilla');
+    await x.waitForSelector('canvas.lluvia'); await x.waitForTimeout(1600); await x.screenshot({ path: `${SHOTS}/44-lluvia-admin.png` });
+    await x.waitForFunction(() => !document.querySelector('canvas.lluvia'), null, { timeout: 6000 }); await x.waitForTimeout(300); await x.screenshot({ path: `${SHOTS}/44b-admin-despues-lluvia.png` });
+    await x.goto(B + '#ajustes'); await x.waitForSelector('.cf-temas'); await x.waitForTimeout(300); await foto(x, '37c-web-ajustes-admin');
     await x.goto(B + '#admin-comparar'); await x.waitForSelector('.cu-chip'); await x.waitForTimeout(400); await foto(x, '33-admin-comparar');
     await x.evaluate(() => { SS.estado.mesCmp = '2026-12'; }); await x.click('[data-m=sueldo]'); await x.waitForSelector('.cu-m'); await x.waitForTimeout(400); await foto(x, '33b-admin-comparar-sueldos');
     await x.goto(B + '#admin-ubicaciones'); await x.waitForSelector('#ubPanel .ub-perfil'); await x.waitForTimeout(1200); await foto(x, '34-admin-ubicaciones');
@@ -271,7 +277,20 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await x.goto(B + '#admin-avisos'); await x.waitForSelector('[data-env]'); await x.fill('[name=t]', 'Hola'); await x.fill('[name=m]', 'Prueba'); await x.click('[data-env]'); await x.waitForTimeout(500); await foto(x, '36-admin-avisos');
   });
   await paso('sesión recordada', async () => { await u.reload(); await u.waitForSelector('.cab', { timeout: 8000 }); });
-  await paso('cerrar sesión', async () => { await u.click('[data-cajon]'); await u.click('.cajon [data-salir]'); await u.waitForSelector('#fIng'); });
+  await paso('cerrar sesión', async () => { await u.click('[data-cajon]'); await u.click('.cajon [data-salir]'); await u.waitForSelector('#fIng'); await u.waitForSelector('.lg-cta'); await foto(u, '38-login-cuentas');
+    await u.click('.lg-cta-b'); await u.waitForSelector('.cab'); });
+  await paso('login y carga web', async () => {
+    const l = await nuevo({ width: 1440, height: 900 });
+    await l.goto(B); await l.waitForSelector('#fIng'); await l.waitForTimeout(500); await l.screenshot({ path: `${SHOTS}/40-web-login.png` });
+    await l.click('[data-ojo]'); await l.fill('[name=clave]', 'una-clave'); await l.click('#aReg'); await l.waitForSelector('#fReg'); await l.click('.lg-av-tg'); await l.waitForTimeout(400); await foto(l, '41-web-registro');
+    await l.click('#aIng'); await l.fill('[name=usuario]', 'juan'); await l.fill('[name=clave]', 'claveJuan123'); await l.click('button[type=submit]');
+    await l.waitForSelector('#pSi'); await l.click('#pSi'); await l.waitForSelector('.cab');
+    await l.evaluate(() => SS.salir()); await l.waitForSelector('.lg-cta'); await l.waitForTimeout(500); await l.screenshot({ path: `${SHOTS}/43-web-login-cuentas.png` });
+    await l.evaluate(() => { document.getElementById('splash').hidden = false; SS.splash(); }); await l.waitForTimeout(900); await l.screenshot({ path: `${SHOTS}/42-carga.png` });
+    await l.evaluate(() => SS.splashFin()); await l.waitForTimeout(700);
+    await l.evaluate(() => localStorage.setItem('ss_marca', 'rojo')); await l.reload(); await l.waitForSelector('#fIng'); await l.waitForTimeout(500); await l.screenshot({ path: `${SHOTS}/45-web-login-rojo.png` });
+    await l.evaluate(() => { document.getElementById('splash').hidden = false; SS.splash(); }); await l.waitForTimeout(1400); await l.screenshot({ path: `${SHOTS}/46-carga-rojo.png` });
+  });
 
   await browser.close(); srv.close();
   console.log(errores.length ? '\nERRORES:\n' + errores.join('\n') : '\nSin errores');

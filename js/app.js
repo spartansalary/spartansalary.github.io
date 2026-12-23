@@ -6,11 +6,15 @@
   SS.entrar = async () => {
     const ok = await SS.pedirPermisos();
     if (!ok) return;
-    SS.pantallaCargando('Cargando tus datos…');
+    SS.pantallaCargando();
     try { await SS.cargarDatos(); }
     catch (e) { if (!SS.sesion) return; SS.pantallaIngreso(e.message); return; }
     SS.ir();
     SS.refrescarAvisos(); SS.latidos(); SS.ubicacionAlAbrir(); SS.pushRefrescar();
+    // administradores: lluvia de código después de la carga (una vez por apertura; se corta con un toque)
+    try {
+      if (SS.esAdmin() && !sessionStorage.getItem('ss_lluvia')) { sessionStorage.setItem('ss_lluvia', '1'); await SS.splashFin(); SS.lluvia(); }
+    } catch (_) { }
   };
 
   SS.iniciar = async () => {

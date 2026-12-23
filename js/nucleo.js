@@ -34,56 +34,48 @@
   Object.assign(SS, { numAR, esc, $, $$, pad, hoyISO, mesISO, masDias, masMeses, diasDelMes, MESES, MES_C, DIAS, nombreMes, fechaLarga, fechaCorta, fmtPesos, fmtH, fmtN, CAT_LBL });
 
   // ---------- preferencias del dispositivo (como Finance) ----------
-  const PREF_DEF = { tema: 'noche', acento: '', letra: '', sonidos: true, contador: { activo: true, nombre: 'Próximo cobro', modo: 'dia', dia: 5, dia2: 20, hora: '09:00' } };
+  const PREF_DEF = { tema: 'noche', acento: '', fuente: '', sonidos: true, volumen: 100, vibrar: true, zumb: true, alerta: true, conf: 'n', sndOff: {}, contador: { activo: true, nombre: 'Próximo cobro', modo: 'dia', dia: 5, dia2: 20, hora: '09:00' } };
   SS.pref = (() => { try { return Object.assign({}, PREF_DEF, JSON.parse(localStorage.getItem('ss_pref') || '{}')); } catch (_) { return Object.assign({}, PREF_DEF); } })();
   SS.guardarPref = cambios => { Object.assign(SS.pref, cambios); try { localStorage.setItem('ss_pref', JSON.stringify(SS.pref)); } catch (_) { } SS.aplicarTema(); };
+  // tipografías de Finance (Poppins, Lora y Roboto Mono): se descargan solo si se eligen
+  SS.cargarFuentes = () => {
+    if (document.getElementById('fuentesWeb')) return;
+    const l = document.createElement('link'); l.id = 'fuentesWeb'; l.rel = 'stylesheet';
+    l.href = 'https://fonts.googleapis.com/css2?family=Lora:wght@400;500;600;700&family=Poppins:wght@400;500;600;700;800&family=Roboto+Mono:wght@400;500;600;700&display=swap';
+    document.head.appendChild(l);
+  };
   SS.aplicarTema = () => {
     const h = document.documentElement; let t = SS.pref.tema;
     if (t === 'auto') t = matchMedia('(prefers-color-scheme: light)').matches ? 'dia' : 'noche';
     h.dataset.tema = t;
     if (SS.pref.acento) h.dataset.acento = SS.pref.acento; else delete h.dataset.acento;
-    if (SS.pref.letra) h.dataset.letra = SS.pref.letra; else delete h.dataset.letra;
-    if (SS.pref.fuente) h.dataset.fuente = SS.pref.fuente; else delete h.dataset.fuente;
+    const fu = ['poppins', 'lora', 'mono'].includes(SS.pref.fuente) ? SS.pref.fuente : '';
+    if (fu) { h.dataset.fuente = fu; SS.cargarFuentes(); } else delete h.dataset.fuente;
     const m = $('meta[name="theme-color"]'); if (m) m.content = t === 'dia' ? '#F3F6F4' : '#050807';
   };
   try { matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (SS.pref.tema === 'auto') SS.aplicarTema(); }); } catch (_) { }
 
-  // sonidos cortos (sin archivos): confirmación, error y aviso
-  let actx = null;
-  // tonos: casco (por defecto), sirena, pulso y silbato; el volumen y la vibración se eligen en Configuraciones
-  const TONOS = {
-    casco: { w: 'triangle', ok: [660, 880], mal: [300, 220], aviso: [880, 1175, 1568], d: .16 },
-    sirena: { w: 'sawtooth', ok: [520, 780], mal: [260, 200], aviso: [600, 900, 600, 900], d: .2 },
-    pulso: { w: 'sine', ok: [523, 659], mal: [330, 262], aviso: [659, 784, 988], d: .22 },
-    silbato: { w: 'square', ok: [1318, 1760], mal: [440, 330], aviso: [1568, 2093, 1568], d: .12 }
-  };
-  SS.sonar = (tipo, forzarTono) => {
-    if (SS.pref.vibrar && navigator.vibrate && !forzarTono) { try { navigator.vibrate(tipo === 'mal' ? [60, 40, 60] : 40); } catch (_) { } }
-    if (!SS.pref.sonidos && !forzarTono) return;
-    try {
-      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-      const T = TONOS[forzarTono || SS.pref.tono] || TONOS.casco, vol = Math.max(0, Math.min(1, (SS.pref.volumen ?? 70) / 100)) * 0.17;
-      if (vol <= 0) return;
-      const notas = T[tipo] || T.ok;
-      notas.forEach((f, i) => {
-        const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + i * (T.d * 0.6);
-        o.type = T.w; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + T.d);
-        o.connect(g).connect(actx.destination); o.start(t); o.stop(t + T.d + 0.02);
-      });
-    } catch (_) { }
-  };
+  // los sonidos, alertas y la pantalla de carga están en efectos.js
 
   // ---------- sesión ----------
   const SES = 'ss_ses', DISP = 'ss_disp';
   SS.sesion = (() => { try { return JSON.parse(sessionStorage.getItem(SES) || localStorage.getItem(SES) || 'null'); } catch (_) { return null; } })();
   SS.guardarSesion = (s, recordar) => {
+    const ant = SS.sesion && SS.sesion.usuario !== s.usuario ? SS.sesion.usuario : '';
     SS.sesion = s;
     try {
       sessionStorage.setItem(SES, JSON.stringify(s));
       if (recordar) localStorage.setItem(SES, JSON.stringify(s)); else localStorage.removeItem(SES);
       if (s.dispositivo) localStorage.setItem(DISP, s.dispositivo);
     } catch (_) { }
+    if (recordar && s.dispositivo) SS.recordarCuenta(s, ant);
   };
+  // cuentas guardadas en este dispositivo ("Tocá tu cuenta para entrar", como Finance)
+  const CTAS = 'ss_cuentas';
+  SS.cuentas = () => { try { return JSON.parse(localStorage.getItem(CTAS) || '[]').filter(c => c && c.u && c.d); } catch (_) { return []; } };
+  const guardarCuentas = l => { try { localStorage.setItem(CTAS, JSON.stringify(l.slice(0, 5))); } catch (_) { } };
+  SS.recordarCuenta = (s, ant) => guardarCuentas([{ u: s.usuario, d: s.dispositivo, img: s.imagen || '', n: s.nombre || '' }].concat(SS.cuentas().filter(c => c.u !== s.usuario && c.u !== ant)));
+  SS.olvidarCuenta = u => guardarCuentas(SS.cuentas().filter(c => c.u !== u));
   SS.olvidarSesion = todo => {
     SS.sesion = null; SS.estado.datos = null;
     try { sessionStorage.removeItem(SES); localStorage.removeItem(SES); if (todo) localStorage.removeItem(DISP); } catch (_) { }
@@ -128,7 +120,7 @@
   SS.toast = (txt, mal) => {
     const c = $('#capas'); const v = $('.toast', c); if (v) v.remove();
     const t = document.createElement('div'); t.className = 'toast' + (mal ? ' mal' : ''); t.setAttribute('role', 'status'); t.textContent = txt; c.appendChild(t);
-    SS.sonar(mal ? 'mal' : 'ok');
+    if (SS.toastSnd) SS.toastSnd(txt, !mal);
     clearTimeout(toastT); toastT = setTimeout(() => t.remove(), mal ? 4600 : 2600);
   };
   SS.conBoton = async (btn, fn) => {
@@ -296,7 +288,7 @@
     const conContador = vista === 'inicio';
     const nav = [['inicio', 'Inicio', 'inicio'], ['calendario', 'Calendario', 'cal'], ['cargar', '', 'mas'], ['estadisticas', 'Estadísticas', 'est'], ['recibo', 'Recibo', 'recibo']];
     return `<aside class="lado" aria-label="Menú">
-      <div class="lado-logo"><img src="img/casco.webp" alt="" style="width:38px;height:auto;filter:drop-shadow(0 0 8px var(--acc-glow))"><div><b>Spartan Salary</b><small>Horas y sueldo</small></div></div>
+      <div class="lado-logo"><span class="logo-red"><i class="neon-casco"></i></span><div><b>Spartan Salary</b><small>Horas y sueldo</small></div></div>
       <nav>${menuItems(vista)}</nav>
       <button class="salir" data-salir>${SS.ic.salir}<span>Cerrar sesión</span></button>
       <div class="lado-yo"><button type="button" class="yo-img" data-yo-img aria-label="Cambiar imagen de seguridad">${SS.avatar(u.imagen, 38)}<span style="flex:1;min-width:0"><b>${esc(u.usuario)}</b><small>${SS.esAdmin() ? '<i class="yo-adm"></i>Administrador' : esc(CAT_LBL(u.categoria))}</small></span></button><a href="#ajustes" class="btn-ic" aria-label="Configuraciones">${SS.ic.ajustes}</a></div>
@@ -357,6 +349,7 @@
   window.addEventListener('hashchange', () => { if (SS.estado.datos) SS.ir(); });
   SS.pintar = (vista, titulo, subtitulo, html) => {
     $('#app').innerHTML = SS.marco(vista, titulo, subtitulo, html);
+    if (SS.splashFin) SS.splashFin();
     document.title = titulo + ' · Spartan Salary';
     ultVals = []; tic();
     return $('#vista');
