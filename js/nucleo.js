@@ -310,7 +310,8 @@
     </div>
     <div class="velo" data-velo></div>
     <aside class="cajon" aria-label="Menú" data-cajon-panel>
-      <div class="cajon-yo">${SS.avatar(u.imagen, 52, true)}<span><b>Hola, ${esc(SS.primerNombre())}</b><small>${esc(CAT_LBL(u.categoria))}</small></span></div>
+      <div class="cajon-logo"><span class="logo-red"><i class="neon-casco"></i></span><div><b>Spartan Salary</b><small>Horas y sueldo</small></div></div>
+      <button type="button" class="cajon-yo" data-yo-img aria-label="Cambiar imagen de seguridad">${SS.avatar(u.imagen, 44, true)}<span><b>Hola, ${esc(SS.primerNombre())}</b><small>${SS.esAdmin() ? '🛡️ Administrador' : esc(CAT_LBL(u.categoria))}</small></span></button>
       <nav>${menuItems(vista)}</nav>
       <div class="cajon-pie"><button class="salir" data-salir>${SS.ic.salir}<span>Cerrar sesión</span></button><a href="#ajustes" class="btn-ic" aria-label="Ajustes">${SS.ic.ajustes}</a></div>
     </aside>`;
