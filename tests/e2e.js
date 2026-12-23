@@ -119,7 +119,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await u.click('[data-manual]'); await u.waitForSelector('.hoja [data-ok]');
     await u.fill('.hoja [data-h=e50]', '5'); await u.fill('.hoja [data-m=bruto]', '5.000.000,00'); await u.fill('.hoja [data-m=neto]', '4.100.000');
     await u.click('.hoja [data-ok]'); await u.waitForSelector('[data-adeudar]'); await foto(u, '19-recibo-comparado');
-    await u.click('[data-adeudar]'); await u.waitForFunction(() => location.hash === '#deuda'); await u.waitForSelector('.tabla'); await foto(u, '20-deuda');
+    await u.click('[data-adeudar]'); await u.waitForFunction(() => location.hash === '#deuda'); await u.waitForSelector('.deu-lista'); await foto(u, '20-deuda');
   });
   for (const [n, h] of [['21-estadisticas', 'estadisticas'], ['22-comparativas', 'comparativas'], ['23-aumentos', 'aumentos'], ['24-vacaciones', 'vacaciones'], ['25-perfil', 'perfil'], ['26-ajustes', 'ajustes'], ['27-avisos', 'avisos']]) {
     await paso(h, async () => { await u.goto(B + '#' + h); await u.waitForTimeout(900); await foto(u, n); });
@@ -181,6 +181,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     const cop = await w.evaluate(() => (SS.D().dias || []).filter(d => d.fecha > '2026-12-10' && d.fecha <= '2026-12-14').map(d => d.fecha + ':' + d.clase));
     if (cop.length !== 4 || !cop.includes('2026-12-14:bajada')) throw new Error('copiar hasta fin de diagrama: ' + cop.join(','));
     await w.waitForTimeout(300); await foto(w, '45c-web-calendario-copiado');
+    await w.goto(B + '#deuda'); await w.waitForSelector('.deuda-hero'); await w.waitForTimeout(300); await foto(w, '44-web-deuda'); await w.evaluate(() => document.documentElement.setAttribute('data-tema', 'noche')); await foto(w, '44b-web-deuda-noche');
     await w.goto(B + '#estadisticas'); await w.waitForTimeout(900); await foto(w, '32-web-estadisticas');
   });
   await paso('admin web', async () => {
