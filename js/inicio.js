@@ -47,7 +47,7 @@
     const tira = Array.from({ length: 14 }, (_, i) => {
       const f = masDias(hoy, i), x = SS.tipoDia(f), d = new Date(f + 'T12:00:00');
       const cls = !x ? '' : x.tipo === 'franco' ? 'tf' : x.turno === 'noche' ? 'tn' : 'tr';
-      return `<span class="${cls}" title="${esc(fechaLarga(f))}">${'DLMMJVS'[d.getDay()]}<br>${d.getDate()}</span>`;
+      return `<span class="${cls}" title="${esc(fechaLarga(f))}"><small>${'DLMMJVS'[d.getDay()]}</small><b>${d.getDate()}</b></span>`;
     }).join('');
 
     const dm = f => Number(f.slice(8)) + ' ' + MES_C[Number(f.slice(5, 7)) - 1].toLowerCase();

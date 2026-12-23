@@ -351,7 +351,7 @@
           <span class="dur num">${x ? SS.fmtN((x.b - x.a) / 60) + ' h' : ''}</span>
           <button type="button" class="btn-ic" data-quitar="${i}" aria-label="Quitar horario">${SS.ic.x}</button></div>`; }).join('') || '<p class="vacio" style="padding:14px">Sin horarios. Usá un atajo o agregá uno.</p>'}</div>
         <div class="chips" style="margin-top:10px"><button type="button" class="chip" data-agregar="trabajo">+ Trabajo</button><button type="button" class="chip" data-agregar="viaje">+ Viaje</button>
-          <span style="flex:1"></span><span class="sub" style="align-self:center">Atajos:</span><button type="button" class="chip" data-preset="dia">Día 08–20</button><button type="button" class="chip" data-preset="noche">Noche 20–08</button></div>
+          <span style="flex:1"></span><span class="atajos"><span class="sub">Atajos:</span><button type="button" class="chip" data-preset="dia">Día 08–20</button><button type="button" class="chip" data-preset="noche">Noche 20–08</button></span></div>
         <p class="sub" style="margin-top:8px">Los atajos cambian solo las horas de trabajo: los viajes quedan como están.</p>
         <label class="campo" style="margin-top:10px"><span>Nota (opcional)</span><input class="in" name="nota" maxlength="300" value="${esc(st.nota || '')}"></label>
       </section>`;

@@ -1180,3 +1180,17 @@ select.lg-in { appearance: auto; }
   .hero-g { gap: 8px; } .hero-g a { padding: 9px 10px; } .hero-g small { font-size: 11px; }
   .tira { gap: 3px; }
 }
+
+/* ===== Celular: Cargar día ===== */
+.atajos { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+@media (max-width: 560px) { .atajos { width: 100%; } .atajos .chip { flex: 1; text-align: center; } }
+
+/* ===== Próximos 14 días: dos semanas, cuadros grandes que llenan la tarjeta ===== */
+.tira { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.tira span { height: auto; min-height: 50px; flex-direction: column; gap: 2px; border-radius: 10px; }
+.tira span small { font-size: 11px; font-weight: 700; opacity: .8; }
+.tira span b { font-size: 17px; }
+@media (min-width: 1024px) {
+  .grilla > .c.estado > .tira { flex: 1; grid-auto-rows: 1fr; gap: 8px; margin-bottom: 16px; min-height: 130px; }
+  .tira span b { font-size: 20px; } .tira span small { font-size: 12px; }
+}
