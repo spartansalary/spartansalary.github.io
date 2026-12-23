@@ -45,7 +45,7 @@ function doPost(e) {
 // ================= AUTENTICACIÓN =================
 const AUTH = {
   HOJA: 'Usuarios',
-  HEADERS: ['Usuario', 'Rol', 'Hash', 'Sal', 'Activo', 'Versión', 'Creado', 'Último acceso', 'Planilla', 'Email', 'Avisos leídos', 'Nombre y apellido', 'Imagen', 'Categoría', 'Ingreso'],
+  HEADERS: ['Usuario', 'Rol', 'Hash', 'Sal', 'Activo', 'Versión', 'Creado', 'Último acceso', 'Planilla', 'Email', 'Avisos leídos', 'Nombre y apellido', 'Imagen', 'Categoría', 'Ingreso', 'Categorías vistas'],
   HOJA_AVISOS: 'Avisos',
   MAX_AVISOS: 500,
   DISPOSITIVO_D: 90,
@@ -90,6 +90,7 @@ const API_ = {
   cambiarMiClave: { fn: cambiarMiClave_, ctx: true, sinPlanilla: true },
   cambiarMiUsuario: { fn: cambiarMiUsuario_, ctx: true, sinPlanilla: true },
   cambiarMiCategoria: { fn: cambiarMiCategoria_, ctx: true, sinPlanilla: true },
+  desbloquearCategoria: { fn: desbloquearCategoria_, ctx: true, sinPlanilla: true },
   // avisos
   avisos: { fn: avisosListar_, ctx: true, sinPlanilla: true },
   avisosResumen: { fn: avisosResumen_, ctx: true, sinPlanilla: true },
@@ -118,6 +119,7 @@ const API_ = {
   avisosEnviados: { fn: avisosEnviados_, admin: true, ctx: true, sinPlanilla: true },
   adminEmail: { fn: adminEmail_, admin: true, sinPlanilla: true },
   adminCategoria: { fn: adminCategoria_, admin: true, sinPlanilla: true },
+  adminVistas: { fn: adminVistas_, admin: true, sinPlanilla: true },
   adminUso: { fn: adminUso_, admin: true, sinPlanilla: true },
   adminUbicaciones: { fn: adminUbicaciones_, admin: true, sinPlanilla: true },
   adminGuardarEscala: { fn: adminGuardarEscala_, admin: true, ctx: true, sinPlanilla: true },
@@ -281,7 +283,7 @@ function hojaUsuarios_(crear) {
   } else if (sh && crear && !sh.getRange(1, 11).getValue()) {
     sh.getRange(1, 9, 1, 3).setValues([['Planilla', 'Email', 'Avisos leídos']]).setFontWeight('bold');   // hoja de una versión anterior
   }
-  if (sh && crear && !sh.getRange(1, 15).getValue()) sh.getRange(1, 1, 1, AUTH.HEADERS.length).setValues([AUTH.HEADERS]).setFontWeight('bold');
+  if (sh && crear && !sh.getRange(1, 16).getValue()) sh.getRange(1, 1, 1, AUTH.HEADERS.length).setValues([AUTH.HEADERS]).setFontWeight('bold');
   return sh;
 }
 
@@ -308,8 +310,10 @@ function leerUsuarios_() {
         nombre: String(r[11] || '').trim(),
         imagen: String(r[12] || '').trim(),
         categoria: CATEGORIAS.indexOf(String(r[13] || '').trim().toUpperCase()) >= 0 ? String(r[13]).trim().toUpperCase() : '',
-        ingreso: r[14] instanceof Date ? Utilities.formatDate(r[14], TZ_AR, 'yyyy-MM-dd') : String(r[14] || '')
+        ingreso: r[14] instanceof Date ? Utilities.formatDate(r[14], TZ_AR, 'yyyy-MM-dd') : String(r[14] || ''),
+        vistas: String(r[15] || '').split(',').map(x => x.trim().toUpperCase()).filter(x => CATEGORIAS.indexOf(x) >= 0)
       });
+      const ul = out[out.length - 1]; if (!ul.vistas.length && ul.categoria) ul.vistas = [ul.categoria];   // antes de esta columna: solo la suya
     });
   }
   cache.put('AUTH_USR', JSON.stringify(out), 120);
@@ -387,7 +391,7 @@ function requerirSesion_(token, tipoEsperado) {
 
 function infoUsuario_(u) {
   const maestra = u.ssId && u.ssId === ssMaestra_().getId();
-  return { usuario: u.usuario, rol: u.rol, planilla: urlPlanilla_(u.ssId), esMaestra: !!maestra, email: u.email || '', nombre: u.nombre || '', imagen: u.imagen || '', categoria: u.categoria || '', ingreso: u.ingreso || '' };
+  return { usuario: u.usuario, rol: u.rol, planilla: urlPlanilla_(u.ssId), esMaestra: !!maestra, email: u.email || '', nombre: u.nombre || '', imagen: u.imagen || '', categoria: u.categoria || '', ingreso: u.ingreso || '', categoriasVistas: u.vistas || [] };
 }
 
 /** ¿Ya hay un administrador creado? ¿Se puede registrar gente nueva? (para la pantalla de inicio) */
@@ -468,7 +472,7 @@ function registrar(usuario, clave, email, recordar, nombre, imagen, categoria) {
 
   establecerUsuario_(usuario, clave, 'usuario', email, true, 'Pendiente');
   perfilEscribir_(usuario, nombre, imagen);
-  categoriaEscribir_(usuario, categoria);
+  categoriaEscribir_(usuario, categoria, true);
   agregarAviso_('@admins', usuario, 'Nueva solicitud de registro',
     '"' + usuario + '"' + ' (' + nombre + ', cat. ' + categoria + ')' + (email ? ' (' + email + ')' : '') + ' quiere crear una cuenta.', 'registro', { usuario: usuario, email: email });
   return { pendiente: true };
@@ -496,6 +500,7 @@ function perfilEscribir_(usuario, nombre, imagen) {
   });
 }
 function miPerfilGuardar_(u, nombre, imagen) {
+  if (nombre && u.rol !== 'admin') throw new Error('El nombre lo cambia el administrador');
   const n = nombre ? validarNombreApellido_(nombre) : null, im = imagen ? validarImagen_(imagen) : null;
   if (n === null && im === null) throw new Error('No hay nada para guardar');
   perfilEscribir_(u.usuario, n, im);
@@ -665,7 +670,7 @@ function adminListar_() {
       return {
         usuario: u.usuario, rol: u.rol, activo: u.activo, estado: u.estado, ultimo: u.ultimo,
         planilla: urlPlanilla_(u.ssId), email: u.email, nombre: u.nombre, imagen: u.imagen,
-        categoria: u.categoria, ingreso: u.ingreso,
+        categoria: u.categoria, ingreso: u.ingreso, categoriasVistas: u.vistas || [],
         visto: visto, online: visto > 0 && Date.now() - visto <= LATIDO_MS
       };
     })
@@ -676,7 +681,7 @@ function adminCrear_(o) {
   const nombre = validarNombreApellido_(o && o.nombre), imagen = o && o.imagen ? validarImagen_(o.imagen) : '', cat = validarCategoria_(o && o.categoria);
   establecerUsuario_(o && o.usuario, o && o.clave, o && o.rol === 'admin' ? 'admin' : 'usuario', o && o.email, true);
   perfilEscribir_(normUsuario_(o.usuario), nombre, imagen || null);
-  categoriaEscribir_(normUsuario_(o.usuario), cat);
+  categoriaEscribir_(normUsuario_(o.usuario), cat, true);
   const u = leerUsuarios_().find(x => x.usuario === normUsuario_(o.usuario));
   asegurarPlanilla_(u);
   return 'ok';
@@ -1284,13 +1289,55 @@ function validarCategoria_(c) {
   if (CATEGORIAS.indexOf(c) < 0) throw new Error('Elegí tu categoría (IV a XII)');
   return c;
 }
-function categoriaEscribir_(usuario, cat) {
+/** Cambia la categoría. habilitar: también la suma a las categorías cuyos valores puede ver (alta, admin o recibo que la confirma). */
+function categoriaEscribir_(usuario, cat, habilitar) {
   conLock_(() => {
     invalidarUsuarios_();
     const u = leerUsuarios_().find(x => x.usuario === usuario); if (!u) return;
-    hojaUsuarios_(true).getRange(u.fila, 14).setValue(cat);
+    const sh = hojaUsuarios_(true);
+    sh.getRange(u.fila, 14).setValue(cat);
+    if (habilitar && (u.vistas || []).indexOf(cat) < 0) sh.getRange(u.fila, 16).setValue((u.vistas || []).concat([cat]).join(','));
+    else if (!String(sh.getRange(u.fila, 16).getValue() || '') && u.vistas && u.vistas.length) sh.getRange(u.fila, 16).setValue(u.vistas.join(','));   // fija la categoría original antes de cambiarla
     invalidarUsuarios_();
   });
+}
+function vistasEscribir_(usuario, lista) {
+  conLock_(() => {
+    invalidarUsuarios_();
+    const u = leerUsuarios_().find(x => x.usuario === usuario); if (!u) return;
+    hojaUsuarios_(true).getRange(u.fila, 16).setValue(lista.filter(x => CATEGORIAS.indexOf(x) >= 0).join(','));
+    invalidarUsuarios_();
+  });
+}
+/** Configuración que ve cada usuario: la escala y los bonos solo de las categorías habilitadas para él. El administrador ve todo. */
+function configPara_(u) {
+  const c = config_();
+  if (u && u.rol === 'admin') return c;
+  const vistas = (u && u.vistas) || [];
+  const out = JSON.parse(JSON.stringify(c));
+  out.escala = c.escala.filter(x => vistas.indexOf(x.cat) >= 0);
+  out.valores = c.valores.filter(x => !/^bonoProd_/.test(x.clave) || vistas.indexOf(x.clave.slice(9)) >= 0);
+  out.categoriasVistas = vistas;
+  return out;
+}
+/** El recibo de otra categoría (leído en el celular) habilita sus valores si el básico coincide con la escala de ese mes. */
+function desbloquearCategoria_(u, cat, periodo, basico) {
+  cat = validarCategoria_(cat);
+  if ((u.vistas || []).indexOf(cat) >= 0) return { ok: true, categoria: cat, ya: true };
+  if (!/^\d{4}-\d{2}$/.test(String(periodo))) throw new Error('Falta el período del recibo');
+  basico = num_(basico, 1, 1e10);
+  const c = config_();
+  const esperado = SSMotor.sueldoDe(periodo, cat, c, {}).basico;
+  if (!esperado) return { ok: false, motivo: 'Todavía no hay valores cargados para la categoría ' + cat + '. Avisale al administrador.' };
+  if (Math.abs(basico - esperado) / esperado > 0.02) return { ok: false, motivo: 'El básico del recibo no coincide con la escala de la categoría ' + cat + ' para ese mes. Si es correcto, pedile al administrador que te la habilite.' };
+  vistasEscribir_(u.usuario, (u.vistas || []).concat([cat]));
+  return { ok: true, categoria: cat };
+}
+function adminVistas_(usuario, lista) {
+  usuario = normUsuario_(usuario);
+  if (!leerUsuarios_().some(x => x.usuario === usuario)) throw new Error('El usuario no existe');
+  vistasEscribir_(usuario, (Array.isArray(lista) ? lista : []).map(x => String(x).toUpperCase()));
+  return 'ok';
 }
 function cambiarMiCategoria_(u, cat, ingreso) {
   cat = validarCategoria_(cat);
@@ -1304,7 +1351,7 @@ function cambiarMiCategoria_(u, cat, ingreso) {
 function adminCategoria_(usuario, cat) {
   usuario = normUsuario_(usuario);
   if (!leerUsuarios_().some(x => x.usuario === usuario)) throw new Error('El usuario no existe');
-  categoriaEscribir_(usuario, validarCategoria_(cat));
+  categoriaEscribir_(usuario, validarCategoria_(cat), true);
   return 'ok';
 }
 
@@ -1374,7 +1421,7 @@ function inicio_(u) {
   return {
     usuario: infoUsuario_(u),
     perfil: perfilLeer_(),
-    config: config_(),
+    config: configPara_(u),
     diagrama: diagramaLeer_(),
     dias: diasLeer_(ymd_(d0), ymd_(d1)),
     francos: francosLeer_(),

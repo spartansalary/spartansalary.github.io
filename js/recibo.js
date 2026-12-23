@@ -51,6 +51,10 @@
     const mp = txt.match(/(?:PERIODO|MES|LIQUIDACION)[^\n]{0,30}?(\d{1,2})\s*[\/-]\s*(20\d{2})/) || txt.match(/\b(0?[1-9]|1[0-2])\s*\/\s*(20\d{2})\b/);
     if (mp) r.periodo = mp[2] + '-' + String(mp[1]).padStart(2, '0');
     else { const mm = txt.match(/(ENERO|FEBRERO|MARZO|ABRIL|MAYO|JUNIO|JULIO|AGOSTO|SEPTIEMBRE|SETIEMBRE|OCTUBRE|NOVIEMBRE|DICIEMBRE)\s*(?:DE\s*)?(20\d{2})/); if (mm) r.periodo = mm[2] + '-' + String(['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'].indexOf(mm[1].replace('SETIEMBRE', 'SEPTIEMBRE')) + 1).padStart(2, '0'); }
+    // categoría: "Categoria: IX" o el número romano que sigue al período ("JULIO 2024 IX TS 644…")
+    const ROM = '(XII|XI|X|IX|VIII|VII|VI|V|IV)';
+    const mc = txt.match(new RegExp('CATEGORIA\\s*:?\\s*' + ROM + '\\b')) || txt.match(new RegExp('(?:ENERO|FEBRERO|MARZO|ABRIL|MAYO|JUNIO|JULIO|AGOSTO|SEPTIEMBRE|SETIEMBRE|OCTUBRE|NOVIEMBRE|DICIEMBRE)\\s+20\\d{2}\\s+' + ROM + '\\b'));
+    r.categoria = mc ? mc[1] : '';
     lineas.forEach(l => {
       // el nombre del concepto: sin el código del principio ni los importes (se dejan los "50%", "8 HS", etc.)
       const nombre = norm(l).replace(/^\s*\d{2,6}\s+/, '').replace(/-?\b\d{1,3}(?:\.\d{3})*,\d{1,2}\b/g, ' ').replace(/\s+/g, ' ').trim();
@@ -66,6 +70,19 @@
     return r;
   }
   SS.reciboInterpretar = interpretar; // para las pruebas
+
+  /** Si el recibo es de una categoría cuyos valores todavía no ve, el servidor la habilita cuando el básico coincide con la escala. */
+  async function habilitarCategoria(r) {
+    const vistas = (SS.sesion || {}).categoriasVistas || [];
+    if (!r.categoria || vistas.includes(r.categoria) || SS.esAdmin()) return;
+    if (!r.periodo || !r.montos.basico) { SS.toast('El recibo es de categoría ' + r.categoria + ', pero no se pudo leer el período o el básico para habilitarla.', true); return; }
+    try {
+      const x = await SS.api('desbloquearCategoria', r.categoria, r.periodo, r.montos.basico);
+      if (x.ok) { await SS.cargarDatos(); SS.toast('Recibo de categoría ' + r.categoria + ': ya ves sus valores'); }
+      else SS.toast(x.motivo, true);
+    } catch (e) { SS.toast(e.message, true); }
+  }
+  SS.habilitarCategoria = habilitarCategoria;
 
   // ================= PANTALLA RECIBO =================
   SS.pantallas.recibo = async (p) => {
@@ -138,8 +155,10 @@
         const lineas = await lineasPDF(f);
         if (!lineas.length) throw new Error('El PDF no tiene texto (puede ser una foto escaneada). Cargá los números a mano.');
         const r = interpretar(lineas); r.archivo = f.name.slice(0, 60);
+        await habilitarCategoria(r);
         if (r.periodo && r.periodo !== mesRec) {
-          if (await SS.confirmar('Otro período', 'El recibo parece ser de ' + nombreMes(r.periodo) + ', que trae las horas de ' + nombreMes(SS.masMeses(r.periodo, -1)).toLowerCase() + '. ¿Lo cargo ahí?', 'Sí, cambiar')) { SS.estado.reciboPendiente = r; location.hash = 'recibo?m=' + SS.masMeses(r.periodo, -1); return; }
+          const mt = SS.masMeses(r.periodo, -SS.desfasePago());
+          if (await SS.confirmar('Otro período', 'El recibo parece ser de ' + nombreMes(r.periodo) + ', que trae las horas de ' + nombreMes(mt).toLowerCase() + '. ¿Lo cargo ahí?', 'Sí, cambiar')) { SS.estado.reciboPendiente = r; location.hash = 'recibo?m=' + mt; return; }
         }
         revisar(r);
       } catch (x) { SS.toast(x.message, true); }

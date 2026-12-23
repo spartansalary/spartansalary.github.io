@@ -25,4 +25,7 @@ assert.deepEqual(JSON.parse(JSON.stringify(r.horas)), { e50: 61.5, e50n: 9, e100
 assert.equal(r.montos.basico, 4000000); assert.equal(r.montos.e50, 1200500.5); assert.equal(r.montos.desarraigo, 180000); assert.equal(r.montos.presentismo, 400000);
 assert.equal(r.montos.bruto, 8000000); assert.equal(r.montos.neto, 6500000);
 assert.equal(r.cantidades.v8, 20); assert.equal(r.cantidades.v22, 18); assert.equal(r.cantidades.desayuno, 14);
+assert.equal(r.categoria, '');
+assert.equal(I(['Periodo de Pago Categoria Cargo Rem. Asig.', 'JULIO 2026 IX TS 100-Z-80%-TIII Operador 1.000.000,00', '0202 SUELDO BASICO 1.000.000,00']).categoria, 'IX');
+assert.equal(I(['Categoría: VII', 'Período: 05/2026']).categoria, 'VII');
 console.log('lectura de recibo OK');

@@ -5,73 +5,96 @@
   const CATS = ['IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 
   // ================= PERFIL =================
+  /** Antigüedad desde la fecha de ingreso hasta hoy: { a, m, d, txt }. */
+  SS.antiguedadDe = ingreso => {
+    if (!ingreso) return null;
+    const i = new Date(ingreso + 'T12:00:00'), h = new Date(); h.setHours(12, 0, 0, 0);
+    if (i > h) return { a: 0, m: 0, d: 0, txt: 'todavía no empezó' };
+    let a = h.getFullYear() - i.getFullYear(), m = h.getMonth() - i.getMonth(), d = h.getDate() - i.getDate();
+    if (d < 0) { m--; d += new Date(h.getFullYear(), h.getMonth(), 0).getDate(); }
+    if (m < 0) { a--; m += 12; }
+    const p = [a ? a + (a === 1 ? ' año' : ' años') : '', m ? m + (m === 1 ? ' mes' : ' meses') : '', d ? d + (d === 1 ? ' día' : ' días') : ''].filter(Boolean);
+    return { a, m, d, txt: p.length ? (p.length > 1 ? p.slice(0, -1).join(', ') + ' y ' + p[p.length - 1] : p[0]) : 'hoy empezó' };
+  };
+
+  // ================= MIS DATOS =================
   SS.pantallas.perfil = () => {
-    const u = SS.sesion || {}, p = SS.D().perfil || {}, D = SS.D(), cfg = D.config || {};
-    let cat = u.categoria, pago = SS.desfasePago() ? 'vencido' : 'mismo';
+    const u = SS.sesion || {}, D = SS.D(), cfg = D.config || {}, adm = SS.esAdmin();
+    const vistas = adm ? CATS : (u.categoriasVistas && u.categoriasVistas.length ? u.categoriasVistas : [u.categoria]);
+    let cat = u.categoria, pago = SS.desfasePago() ? 'vencido' : 'mismo', ingreso = u.ingreso || '';
     const hoy = SS.hoyISO(), hist = (D.diagrama || []).filter(h => h.desde <= hoy).sort((a, b) => a.desde.localeCompare(b.desde)).pop();
     const diagTxt = hist ? hist.bloques.map(b => b.dias + ' ' + (b.tipo === 'franco' ? 'franco' : b.turno === 'noche' ? 'noche' : b.turno === 'base' ? 'base' : 'día')).join(' · ') : 'Sin cargar';
     const totPar = (cfg.paritarias || []).reduce((t, x) => t + x.pct, 0), nProp = SS.aumentosPropios().length;
-    const ant = u.ingreso ? (new Date() - new Date(u.ingreso + 'T12:00:00')) / (365.25 * 864e5) : Number(p.antiguedadAnios) || 0;
-    const corresp = ant < 5 ? 14 : ant < 10 ? 21 : ant < 20 ? 28 : 35;
-    const vh = SSMotor.valorHora(SSMotor.sueldoDe(SS.mesISO(), u.categoria, cfg, SS.perfilCalc()));
-    const recOn = p.recordatorio === undefined ? true : !!p.recordatorio, ubiOn = !(SS.pref || {}).sinUbicacion;
-    const acceso = (href, t, d) => `<a class="pf-ac" href="#${href}"><span><b>${t}</b><small>${d}</small></span>${SS.ic.der}</a>`;
-    const tg = (k, t, d, on) => `<label class="pf-tg"><span><b>${t}</b><small>${d}</small></span><input type="checkbox" class="sw" data-tg="${k}" ${on ? 'checked' : ''}></label>`;
-    const v = SS.pintar('perfil', 'Mis datos', '@' + esc(u.usuario) + ' · Servicios especiales' + (p.lugar ? ' · ' + esc(p.lugar) : ''), `<div class="grilla">
-      <section class="c g5 col pf-yo">${SS.avatar(u.imagen, 96, true).replace('class="av', 'style="margin:6px auto 12px" class="av')}
-        <b class="h" style="font-size:20px;display:block;text-align:center">${esc(u.nombre || u.usuario)}</b><span class="sub" style="text-align:center">@${esc(u.usuario)} · ${esc(SS.CAT_LBL(u.categoria))}${u.rol === 'admin' ? ' · Administrador' : ''}</span>
-        <p class="k" style="margin:18px 0 8px">Imagen de seguridad</p><div class="avs" id="pAvs" style="grid-template-columns:repeat(6,1fr)">${SS.AVATARES.map(a => `<button data-av="${a}" class="${a === u.imagen ? 'on' : ''}" aria-label="Imagen ${a.slice(2)}"><img src="img/${a}.jpg" alt=""></button>`).join('')}</div>
-        <div class="acciones al-pie" style="margin-top:16px"><button class="btn sec chico" data-clave>Cambiar contraseña</button><button class="btn sec chico" data-usuario>Cambiar usuario</button></div></section>
-      <section class="c g7 col"><div class="tit"><span class="k">Datos de trabajo</span></div>
-        <label class="campo"><span>Nombre y apellido</span><input class="in" name="nombre" value="${esc(u.nombre || '')}"></label>
-        <span class="k" style="margin:4px 0 8px">Categoría</span>
-        <div class="pf-cats" role="radiogroup" aria-label="Categoría">${CATS.map(c => `<button type="button" class="pf-cat${c === cat ? ' on' : ''}" data-cat="${c}" role="radio" aria-checked="${c === cat}">${c}</button>`).join('')}</div>
-        <span class="k" style="margin:16px 0 8px">¿Con qué horas te pagan?</span>
-        <div class="segs"><button type="button" class="seg${pago === 'vencido' ? ' on' : ''}" data-pago="vencido">Mes vencido</button><button type="button" class="seg${pago === 'mismo' ? ' on' : ''}" data-pago="mismo">Mismo mes</button></div>
-        <p class="sub pf-pago" style="margin:8px 0 14px">${pago === 'vencido' ? 'Ej.: en enero cobrás las horas de diciembre.' : 'Ej.: en enero cobrás las horas de enero.'}</p>
-        <div class="pf-2"><label class="campo"><span>Fecha de ingreso</span><input class="in" type="date" name="ingreso" value="${esc(u.ingreso || '')}"></label>
-          <label class="campo"><span>Antigüedad reconocida (si no hay fecha)</span><input class="in" type="number" min="0" max="60" name="antig" value="${esc(p.antiguedadAnios || 0)}"></label>
-          <label class="campo"><span>Lugar habitual</span><input class="in" name="lugar" maxlength="60" value="${esc(p.lugar || '')}"></label>
-          <label class="campo"><span>Dormís en</span><select class="in" name="aloj">${[['hotel', 'Hotel'], ['trailer', 'Tráiler'], ['casa', 'Casa']].map(([k, n]) => `<option value="${k}" ${p.alojamiento === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
-        <button class="btn ancho al-pie" data-guardar>Guardar</button></section>
+    const acceso = (href, ic, t, d) => `<a class="pf-ac" href="#${href}"><i class="pf-ic">${SS.ic[ic]}</i><span><b>${t}</b><small>${d}</small></span>${SS.ic.der}</a>`;
+    const S = SSMotor.sueldoDe(SS.mesISO(), u.categoria, cfg, SS.perfilCalc()), vh = SSMotor.valorHora(S);
+    const val = k => { const x = (cfg.valores || []).filter(v => v.clave === k && v.desde <= SS.mesISO()).sort((a, b) => b.desde.localeCompare(a.desde))[0]; return x ? x.valor : (cfg.defecto || {})[k] || 0; };
+    const ant0 = SS.antiguedadDe(ingreso);
+    const v = SS.pintar('perfil', 'Mis datos', '@' + u.usuario + ' · ' + SS.CAT_LBL(u.categoria) + ' · Servicios especiales', `<div class="grilla">
+      <section class="c g4 col pf-yo">
+        <button class="pf-av" data-imagen aria-label="Cambiar imagen de seguridad">${SS.avatar(u.imagen, 92, true)}<i>${SS.ic.lapiz}</i></button>
+        <b class="h pf-nom">${esc(u.nombre || u.usuario)}</b>
+        <span class="sub pf-us">@${esc(u.usuario)}${adm ? ' · Administrador' : ''}</span>
+        <div class="pf-tags"><span class="pill p-vig">${esc(SS.CAT_LBL(u.categoria))}</span>${ant0 ? `<span class="pill">${ant0.a} ${ant0.a === 1 ? 'año' : 'años'} en la empresa</span>` : ''}</div>
+        <div class="pf-datos">
+          <div><span>Nombre y apellido</span><b>${esc(u.nombre || '—')}</b></div>
+          <div><span>Usuario</span><b>@${esc(u.usuario)}</b></div>
+          ${u.email ? `<div><span>Gmail</span><b>${esc(u.email)}</b></div>` : ''}
+          <div><span>Categorías habilitadas</span><b>${adm ? 'Todas' : esc(vistas.join(', '))}</b></div>
+        </div>
+        <p class="sub" style="margin:10px 0 0;font-size:12px">El nombre lo cambia el administrador. La imagen se cambia tocándola o desde tu usuario en el menú.</p>
+        <div class="acciones al-pie" style="margin-top:14px"><button class="btn sec chico" data-clave>Cambiar contraseña</button><button class="btn sec chico" data-usuario>Cambiar usuario</button></div></section>
+      <section class="c g8 col"><div class="tit"><span class="k">Datos de trabajo</span></div>
+        <span class="k sub-k">Categoría</span>
+        <div class="pf-cats" role="radiogroup" aria-label="Categoría">${CATS.map(c => `<button type="button" class="pf-cat${c === cat ? ' on' : ''}${vistas.includes(c) ? '' : ' bloq'}" data-cat="${c}" role="radio" aria-checked="${c === cat}" title="${vistas.includes(c) ? '' : 'Subí un recibo de esta categoría para ver sus valores'}">${c}${vistas.includes(c) ? '' : SS.ic.candado}</button>`).join('')}</div>
+        <p class="pf-catnota"></p>
+        <div class="pf-2">
+          <div><span class="k sub-k">¿Con qué horas te pagan?</span>
+            <div class="segs"><button type="button" class="seg${pago === 'vencido' ? ' on' : ''}" data-pago="vencido">Mes vencido</button><button type="button" class="seg${pago === 'mismo' ? ' on' : ''}" data-pago="mismo">Mismo mes</button></div>
+            <p class="sub pf-pago" style="margin:8px 0 0"></p></div>
+          <div><label class="campo" style="margin:0"><span>Fecha de ingreso a la empresa</span><input class="in" type="date" name="ingreso" value="${esc(ingreso)}" max="${hoy}"></label>
+            <p class="sub pf-ant" style="margin:8px 0 0"></p></div>
+        </div>
+        <div class="pf-usa"></div>
+        <button class="btn ancho al-pie" data-guardar style="margin-top:16px">Guardar</button></section>
+      <section class="c g6 col"><div class="tit"><span class="k">Tu sueldo fijo hoy</span><span class="sub">${esc(SS.nombreMes(SS.mesISO()))}</span></div>
+        ${S.sinEscala ? `<p class="vacio">${vistas.includes(u.categoria) ? 'Todavía no hay escala cargada para tu categoría.' : 'Los valores de la categoría ' + esc(u.categoria) + ' se habilitan cuando subís un recibo de esa categoría en Control del recibo.'}</p>` : `
+        <div class="fila"><span>Básico</span><b class="num">${SS.fmtPesos(S.basico)}</b></div>
+        <div class="fila"><span>Antigüedad${ant0 ? ' · ' + ant0.a + ' × ' + SS.fmtN(val('antiguedadPct')) + '%' : ''}</span><b class="num">${SS.fmtPesos(S.antiguedad)}</b></div>
+        <div class="fila"><span>Paz social</span><b class="num">${SS.fmtPesos(S.pazSocial)}</b></div>
+        <div class="fila"><span>Adicional torre/campo</span><b class="num">${SS.fmtPesos(S.adicionalCampo)}</b></div>
+        <div class="fila pf-tot"><span><b>Valor hora</b> <small class="sub">(suma ÷ 180)</small></span><b class="num pos">${SS.fmtPesos(vh)}</b></div>`}</section>
       <section class="c g6 col"><div class="tit"><span class="k">Tu configuración</span></div>
-        ${acceso('diagrama', 'Mi diagrama', esc(diagTxt))}
-        ${acceso('aumentos', 'Aumentos', (cfg.paritarias || []).length ? SS.fmtN(totPar) + '% de paritaria' + (nProp ? ' · ' + nProp + (nProp === 1 ? ' aumento propio' : ' aumentos propios') : '') : 'Sin paritarias cargadas')}
-        ${acceso('vacaciones', 'Vacaciones', corresp + ' días por año' + (u.ingreso ? ' · ingreso ' + u.ingreso.slice(5, 7) + '/' + u.ingreso.slice(0, 4) : ''))}
-        ${acceso('recibo', 'Valores de mi recibo', 'Hora = (básico + antig. + paz social + adic. campo) ÷ 180 = ' + SS.fmtPesos(vh))}</section>
-      <div class="g6 pila">
-        <section class="c col"><div class="tit"><span class="k">Avisos y privacidad</span></div>
-          ${tg('rec', 'Avisarme si no cargué el día', recOn ? 'A las ' + (p.recordatorio || '21:00') + ', los días que trabajás. La hora se cambia en Ajustes.' : 'Apagado', recOn)}
-          ${tg('ubi', 'Compartir ubicación al usar la app', 'Solo la ciudad aproximada, la ve el administrador', ubiOn)}</section>
-        <section class="c col"><div class="tit"><span class="k">Bonos del mes</span></div><p class="sub" style="margin-top:0">Desmontaje y productividad: el administrador carga el valor y vos cargás cuántos te tocaron.</p>
-          ${(p.bonos || []).slice().reverse().map((b, i) => `<div class="fila"><span>${esc(SS.nombreMes(b.mes))} · ${b.tipo === 'productividad' ? 'Productividad' : 'Desmontaje'} × ${b.cantidad}</span><button class="btn-ic" data-qbono="${(p.bonos.length - 1 - i)}" aria-label="Quitar">${SS.ic.basura}</button></div>`).join('') || '<p class="sub">Sin bonos cargados.</p>'}
-          <div class="segs" style="margin-top:10px"><select class="in" name="bMes" aria-label="Mes">${Array.from({ length: 15 }, (_, i) => SS.masMeses(SS.mesISO(), i - 12)).reverse().map(m => `<option value="${m}"${m === SS.mesISO() ? ' selected' : ''}>${esc(SS.nombreMes(m))}</option>`).join('')}</select><select class="in" name="bTipo" aria-label="Tipo"><option value="desmontaje">Desmontaje</option><option value="productividad">Productividad</option></select><input class="in" type="number" min="0" name="bCant" value="1" aria-label="Cantidad" style="max-width:90px"></div>
-          <button class="btn sec chico" style="margin-top:10px;align-self:flex-start" data-bono>Agregar bono</button></section>
-      </div></div>`);
-    v.addEventListener('change', async e => {
-      const t = e.target.closest('[data-tg]'); if (!t) return;
-      if (t.dataset.tg === 'ubi') { SS.guardarPref({ sinUbicacion: !t.checked }); if (!t.checked) SS.api('ubicacionBorrar').catch(() => { }); SS.toast(t.checked ? 'Ubicación activada' : 'Ubicación desactivada'); }
-      if (t.dataset.tg === 'rec') { try { SS.D().perfil = await SS.api('guardarPerfil', { recordatorio: t.checked ? '21:00' : '' }); SS.toast(t.checked ? 'Recordatorio activado' : 'Recordatorio apagado'); SS.ir(); } catch (x) { SS.toast(x.message, true); t.checked = !t.checked; } }
-    });
-    let img = u.imagen;
+        ${acceso('diagrama', 'diagrama', 'Mi diagrama', esc(diagTxt))}
+        ${acceso('aumentos', 'aumento', 'Aumentos', (cfg.paritarias || []).length ? SS.fmtN(totPar) + '% de paritaria' + (nProp ? ' · ' + nProp + (nProp === 1 ? ' aumento propio' : ' aumentos propios') : '') : 'Sin paritarias cargadas')}
+        ${acceso('vacaciones', 'vac', 'Vacaciones', 'Te corresponden ' + (ant0 ? [14, 21, 28, 35][ant0.a < 5 ? 0 : ant0.a < 10 ? 1 : ant0.a < 20 ? 2 : 3] : 14) + ' días por año')}
+        ${acceso('ajustes', 'ajustes', 'Configuraciones', 'Tema, avisos, ubicación y contador de cobro')}</section>
+    </div>`);
+    const pintarDinamico = () => {
+      const ok = vistas.includes(cat);
+      v.querySelector('.pf-catnota').innerHTML = cat === u.categoria && ok ? '' : ok ? `Vas a pasar a <b>${esc(SS.CAT_LBL(cat))}</b>. Ya tenés sus valores habilitados.`
+        : `${SS.ic.candado} Podés pasar a <b>${esc(SS.CAT_LBL(cat))}</b>, pero sus valores no se muestran hasta que subas un recibo de esa categoría en <a href="#recibo">Control del recibo</a>. Así nadie ve lo que cobran las otras categorías.`;
+      v.querySelector('.pf-catnota').className = 'pf-catnota' + (ok ? '' : ' bloq');
+      v.querySelector('.pf-pago').textContent = pago === 'vencido' ? 'Ej.: en enero cobrás las horas de diciembre.' : 'Ej.: en enero cobrás las horas de enero.';
+      const a = SS.antiguedadDe(ingreso);
+      v.querySelector('.pf-ant').innerHTML = a ? `Antigüedad al día de hoy: <b>${a.txt}</b>` : 'Cargá la fecha para calcular tu antigüedad.';
+      const vac = a ? [14, 21, 28, 35][a.a < 5 ? 0 : a.a < 10 ? 1 : a.a < 20 ? 2 : 3] : null;
+      v.querySelector('.pf-usa').innerHTML = a ? `<div><b class="h">${a.a}</b><span>${a.a === 1 ? 'año' : 'años'} de antigüedad en el recibo</span></div><div><b class="h">${vac}</b><span>días de vacaciones por año</span></div><div><b class="h">${SS.fmtN(val('antiguedadPct') * a.a)}%</b><span>del básico por antigüedad</span></div>` : '';
+    };
+    pintarDinamico();
+    v.querySelector('[name=ingreso]').addEventListener('input', e => { ingreso = e.target.value; pintarDinamico(); });
     v.addEventListener('click', async e => {
-      const a = e.target.closest('[data-av]');
-      if (a) { img = a.dataset.av; v.querySelectorAll('#pAvs button').forEach(x => x.classList.toggle('on', x === a)); await SS.conBoton(null, async () => { const r = await SS.api('miPerfil', null, img); Object.assign(SS.sesion, r); SS.guardarSesion(SS.sesion, true); SS.toast('Imagen actualizada'); SS.ir(); }); }
       const b = e.target.closest('button'); if (!b) return;
-      const q = n => v.querySelector(`[name=${n}]`).value;
-      if (b.dataset.cat) { cat = b.dataset.cat; v.querySelectorAll('[data-cat]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }); return; }
-      if (b.dataset.pago) { pago = b.dataset.pago; v.querySelectorAll('[data-pago]').forEach(x => x.classList.toggle('on', x === b)); v.querySelector('.pf-pago').textContent = pago === 'vencido' ? 'Ej.: en enero cobrás las horas de diciembre.' : 'Ej.: en enero cobrás las horas de enero.'; return; }
-      if ('guardar' in b.dataset) await SS.conBoton(b, async () => {
-        if (q('nombre').trim() !== (u.nombre || '')) { const r = await SS.api('miPerfil', q('nombre'), null); Object.assign(SS.sesion, r); }
-        await SS.api('cambiarMiCategoria', cat, q('ingreso'));
+      if ('imagen' in b.dataset) return SS.elegirImagen();
+      if (b.dataset.cat) { cat = b.dataset.cat; v.querySelectorAll('[data-cat]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }); pintarDinamico(); return; }
+      if (b.dataset.pago) { pago = b.dataset.pago; v.querySelectorAll('[data-pago]').forEach(x => x.classList.toggle('on', x === b)); pintarDinamico(); return; }
+      if ('guardar' in b.dataset) return SS.conBoton(b, async () => {
+        await SS.api('cambiarMiCategoria', cat, ingreso);
         localStorage.setItem('ss-pago', pago); SS.estado.mesRecibo = '';
-        const pf = await SS.api('guardarPerfil', { antiguedadAnios: Number(q('antig')) || 0, lugar: q('lugar'), alojamiento: q('aloj'), pago });
+        const pf = await SS.api('guardarPerfil', { pago });
         SS.D().perfil = Object.assign({}, pf, pf && pf.pago ? {} : { pago });
-        Object.assign(SS.sesion, { categoria: cat, ingreso: q('ingreso') }); SS.guardarSesion(SS.sesion, true);
-        SS.toast('Perfil guardado'); SS.ir();
+        Object.assign(SS.sesion, { categoria: cat, ingreso }); SS.guardarSesion(SS.sesion, !!localStorage.getItem('ss_ses'));
+        SS.toast('Datos guardados'); SS.ir();
       });
-      if ('bono' in b.dataset) await SS.conBoton(b, async () => { const bonos = (p.bonos || []).concat([{ mes: q('bMes'), tipo: q('bTipo'), cantidad: Number(q('bCant')) || 0 }]); SS.D().perfil = await SS.api('guardarPerfil', { bonos }); SS.ir(); });
-      if (b.dataset.qbono) await SS.conBoton(b, async () => { const bonos = (p.bonos || []).filter((_, i) => i !== Number(b.dataset.qbono)); SS.D().perfil = await SS.api('guardarPerfil', { bonos }); SS.ir(); });
       if ('clave' in b.dataset) {
         const { h, cerrar } = SS.hoja(`<h2>Cambiar contraseña</h2><label class="campo"><span>Contraseña actual</span><input class="in" type="password" name="a" autocomplete="current-password"></label>
           <label class="campo"><span>Nueva (mínimo 8)</span><input class="in" type="password" name="n" autocomplete="new-password"></label><label class="campo"><span>Repetila</span><input class="in" type="password" name="r" autocomplete="new-password"></label>
@@ -89,6 +112,20 @@
           const s = await SS.api('cambiarMiUsuario', h.querySelector('[name=u]').value, h.querySelector('[name=c]').value, true); SS.guardarSesion(s, true); cerrar(); SS.toast('Usuario cambiado'); SS.ir();
         });
       }
+    });
+  };
+
+  /** Imagen de seguridad (como Finance): se abre tocando tu usuario en el menú o la foto de Mis datos. */
+  SS.elegirImagen = () => {
+    const u = SS.sesion || {}; let img = u.imagen;
+    const { h, cerrar } = SS.hoja(`<div class="img-seg"><h2>Imagen de seguridad actual</h2><div class="img-act">${SS.avatar(img, 96, true)}</div>
+      <p class="sub">Seleccioná la imagen para reemplazar tu avatar. Es una medida de seguridad para proteger tu cuenta: la ves cada vez que entrás.</p>
+      <div class="img-grid">${SS.AVATARES.map(a => `<button type="button" data-av="${a}" class="${a === img ? 'on' : ''}" aria-label="Imagen ${a.slice(2)}"><img src="img/${a}.jpg" alt=""><i>${SS.ic.check}</i></button>`).join('')}</div>
+      <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Guardar</button></div></div>`);
+    h.addEventListener('click', e => { const a = e.target.closest('[data-av]'); if (!a) return; img = a.dataset.av; h.querySelectorAll('[data-av]').forEach(x => x.classList.toggle('on', x === a)); h.querySelector('.img-act').innerHTML = SS.avatar(img, 96, true); });
+    h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => {
+      if (img === u.imagen) return cerrar();
+      const r = await SS.api('miPerfil', null, img); Object.assign(SS.sesion, r); SS.guardarSesion(SS.sesion, !!localStorage.getItem('ss_ses')); cerrar(); SS.toast('Imagen actualizada'); SS.ir();
     });
   };
 
