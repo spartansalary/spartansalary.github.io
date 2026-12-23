@@ -606,7 +606,7 @@
         const k = !t || f < desde ? 'k-nada' : t.tipo === 'franco' ? 'k-franco' : t.turno === 'noche' ? 'k-noche' : 'k-dia';
         const hh = t && t.tipo === 'trabajo' && f >= desde && t.turno !== 'base' ? hor[t.turno === 'noche' ? 'noche' : 'dia'] : null;
         const nota = hh && t.primero ? (t.turno === 'noche' ? 'entra ' : 'sale ') + hh.sale : hh && t.ultimo ? 'llega ' + hh.llega : '';
-        return `<span class="${k}${f === hoy ? ' hoy' : ''}${nota ? ' marca' : ''}" title="${esc(fechaLarga(f) + (nota ? ' · ' + nota : ''))}">${Number(f.slice(8))}${nota ? `<small>${esc(nota)}</small>` : ''}</span>`; }).join('');
+        return `<span class="${k}${f === hoy ? ' hoy' : ''}${nota ? ' marca' : ''}" title="${esc(fechaLarga(f) + (nota ? ' · ' + nota : ''))}">${Number(f.slice(8))}${nota ? `<small><span class="solo-web">${esc(nota.split(' ')[0])} </span>${esc(nota.split(' ')[1])}</small>` : ''}</span>`; }).join('');
       // próximo ingreso: el primer día de bloque de trabajo desde hoy
       let prox = null;
       for (let i = 0; i < 120 && !prox; i++) { const f = masDias(hoy, i), t = SSMotor.tipoDelDia(f, prueba); if (t && t.tipo === 'trabajo' && t.primero && f >= desde) prox = { f, t }; }

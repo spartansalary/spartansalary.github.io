@@ -184,9 +184,9 @@ textarea.in { padding: 12px 14px; min-height: 96px; resize: vertical; }
 .cab-titulo { flex: 1; min-width: 0; text-align: center; font-family: var(--head); font-weight: 700; font-size: 18px; }
 
 /* selector de mes (como Finance) */
-.mesbar { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 4px 0 12px; }
-.mesbar button.fl { width: 38px; height: 38px; border-radius: 12px; border: 1px solid var(--line); background: var(--s3); color: var(--tx); display: flex; align-items: center; justify-content: center; }
-.mesbar .mes { min-width: 170px; height: 38px; border-radius: 12px; border: 1px solid var(--line2); background: var(--s1); font-weight: 700; font-family: var(--head); font-size: 15px; }
+.mesbar { display: flex; align-items: center; gap: 0; width: min(100%, 340px); height: 46px; margin: 4px auto 12px; padding: 0 3px; border-radius: 14px; border: 1px solid var(--line2); background: var(--s1); }
+.mesbar button.fl { flex: none; width: 40px; height: 40px; border-radius: 11px; border: 0; background: transparent; color: var(--tx2); display: flex; align-items: center; justify-content: center; cursor: pointer; } .mesbar button.fl:hover { color: var(--acc); background: var(--s3); }
+.mesbar .mes { flex: 1; min-width: 0; height: 40px; border: 0; border-radius: 11px; background: transparent; color: var(--tx); font-weight: 700; font-family: var(--head); font-size: 16px; cursor: pointer; }
 .mespick { position: absolute; z-index: 40; left: 50%; transform: translateX(-50%); margin-top: 4px; width: min(92vw, 330px); background: var(--s3); border: 1px solid var(--line2); border-radius: 18px; padding: 14px; box-shadow: 0 18px 48px rgba(0, 0, 0, .5); }
 .mespick .anio { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-family: var(--head); font-weight: 700; font-size: 17px; }
 .mespick .meses { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -1254,3 +1254,15 @@ select.lg-in { appearance: auto; }
 .hero-mes .mesbar button.fl { border: 0; background: transparent; width: 38px; height: 38px; color: var(--tx2); }
 .hero-mes .mesbar button.fl:hover { color: var(--acc); }
 .hero-mes .mesbar .mes { border: 0; background: transparent; font-size: 16px; color: var(--tx); }
+/* ===== Selectores de mes y año: flechas dentro del mismo recuadro ===== */
+.mespick .anio { padding: 2px; border-radius: 12px; border: 1px solid var(--line2); background: var(--s1); }
+.mespick .anio .btn-ic { border: 0; background: transparent; }
+
+/* ===== Celular: Diagrama y Vacaciones ===== */
+.fila b.num { white-space: nowrap; }
+@media (max-width: 560px) {
+  .bloque { grid-template-columns: 28px minmax(0, 1fr) 40px; grid-template-areas: "n s x" "p p p"; row-gap: 6px; }
+  .bloque .num-b { grid-area: n; } .bloque select.in { grid-area: s; width: 100%; } .bloque .btn-ic { grid-area: x; }
+  .bloque .paso { grid-area: p; justify-self: start; } .bloque > .sub { grid-area: p; justify-self: end; align-self: center; margin-right: 6px; }
+  .sem6 span small { font-size: 9px; }
+}
