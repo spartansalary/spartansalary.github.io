@@ -695,3 +695,18 @@ html[data-tema="dia"] .es-rep .d { background: #9AA79F; color: #0B120E; }
 .es-vis a, .es-vis .va-x { aspect-ratio: auto; height: 20px; max-height: none; }
 .es-vis a.k-nada { background: color-mix(in srgb, var(--tx) 9%, transparent); }
 .es-rep-l span { min-height: 30px; align-items: flex-start; } .es-rep-l .lc { margin-top: 2px; }
+
+/* ===== Comparativas (como el render) ===== */
+.cmp-modo { width: auto; gap: 6px; } .cmp-modo .seg { flex: none; padding: 0 18px; min-height: 40px; height: 40px; }
+.cmp-l { display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--acc); } .cmp-l.p { border-top: 2px dashed var(--tx3); }
+.cmp-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.cmp-kpis .c { justify-content: center; gap: 6px; }
+.cmp-kpis b { font-family: var(--head); font-size: 26px; }
+.cmp-d { font-size: 12.5px; font-weight: 700; } .cmp-d.pos { color: var(--acc); } .cmp-d.neg { color: #FF8A5C; }
+small.cmp-d:not(.pos):not(.neg) { color: var(--tx3); font-weight: 500; }
+.cmp-tb td.pos { color: var(--acc); font-weight: 700; } .cmp-tb td.neg { color: #FF8A5C; font-weight: 700; }
+.cmp-g .graf { margin-top: 6px; }
+@media (max-width: 1023px) { .cmp-kpis { gap: 12px; } }
+.cmp-kpis .c { display: flex; flex-direction: column; align-items: flex-start; }
+.cmp-kpis b { display: block; line-height: 1.1; }
+.cmp-tb td:first-child { white-space: nowrap; }
