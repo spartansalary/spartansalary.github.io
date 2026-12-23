@@ -95,7 +95,7 @@
           : `<p class="vacio" style="padding:18px 6px">No cargaste horas este día.</p>`}
         ${det ? `<div style="margin-top:12px">${det}</div>` : ''}
         ${r && r.nota ? `<p class="sub">📝 ${esc(r.nota)}</p>` : ''}
-        <div class="acciones"><button class="btn sec" data-feriado="${f}">${fer ? 'Quitar feriado' : 'Marcar como feriado'}</button><a class="btn" href="#cargar?f=${f}">${r ? 'Editar día' : 'Cargar día'}</a></div>`;
+        <div class="acciones"><button class="btn sec" data-feriado="${f}">${fer ? 'Quitar feriado' : 'Marcar<span class="solo-web"> como</span> feriado'}</button><a class="btn" href="#cargar?f=${f}">${r ? 'Editar día' : 'Cargar día'}</a></div>`;
     };
     const pintarTodo = () => {
       cont.innerHTML = `${web ? `<div class="rc-barra cal-barra">${SS.mesbarHTML(mes)}${leyendaW}</div>` : ''}<div class="grilla par">
