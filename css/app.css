@@ -1218,3 +1218,18 @@ select.lg-in { appearance: auto; }
   .filtro-d .seg.on { background: var(--acc); }
   .deuda-hero .kv { font-size: 34px; }
 }
+
+/* ===== Celular: Estadísticas, Comparativas y Aumentos ===== */
+.es-ks { display: contents; }
+.es-k { display: flex; flex-direction: column; }
+@media (max-width: 1023px) {
+  .es-ks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .grilla .es-ks > .c, .grilla .cmp-kpis > .c { margin-top: 0; }
+  .es-k { padding: 14px 12px; } .es-k b { font-size: 22px; }
+  .es-k small { padding-top: 2px; line-height: 1.3; }
+}
+@media (max-width: 560px) {
+  .cmp-tb { font-size: 12.5px; } .cmp-tb td, .cmp-tb th { padding-left: 4px; padding-right: 4px; }
+  .au-campos { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) { .au-campos select.in { font-size: 15px; padding-right: 26px; } }

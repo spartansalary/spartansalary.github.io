@@ -68,10 +68,10 @@
       <section class="c g6 hero col es-hero"><span class="k">Horas trabajadas en ${anio}</span>
         <div class="es-tot"><span class="big num">${SS.fmtN(totH, 0)} h</span>${vs != null ? `<span class="es-vs ${vs >= 0 ? 'pos' : 'neg'}">${vs >= 0 ? '▲' : '▼'} ${Math.abs(vs)}% vs ${Number(anio) - 1}</span>` : ''}</div>
         <p class="sub al-pie">${dias} ${dias === 1 ? 'día' : 'días'} de turno${dias ? ' · promedio ' + SS.fmtN(totH / dias, 1) + ' h por jornada' : ''} · incluye viaje</p></section>
-      <section class="c g2 col es-k"><b class="num">${SS.fmtN(sum(M, 'e50'), 0)} h</b><span>Al 50%</span><small class="al-pie">trabajo + viaje</small></section>
+      <div class="es-ks"><section class="c g2 col es-k"><b class="num">${SS.fmtN(sum(M, 'e50'), 0)} h</b><span>Al 50%</span><small class="al-pie">trabajo + viaje</small></section>
       <section class="c g2 col es-k"><b class="num">${SS.fmtN(sum(M, 'e100'), 0)} h</b><span>Al 100%</span><small class="al-pie">feriados y francos</small></section>
-      <section class="c g2 col es-k"><b class="num">${nFranco}</b><span>Días de franco</span><small class="al-pie">${nVac ? '+ ' + nVac + ' de vacaciones' : anio === hoy.slice(0, 4) ? 'hasta hoy' : 'en el año'}</small></section>
-      <section class="c g8 col"><div class="tit"><span class="k">Horas por mes</span><span style="display:flex;gap:10px;align-items:center"><span class="sub">Pasá el mouse por una barra</span><button class="chip chico" data-tabla>Ver tabla</button></span></div>
+      <section class="c g2 col es-k"><b class="num">${nFranco}</b><span>Días de franco</span><small class="al-pie">${nVac ? '+ ' + nVac + ' de vacaciones' : anio === hoy.slice(0, 4) ? 'hasta hoy' : 'en el año'}</small></section></div>
+      <section class="c g8 col"><div class="tit"><span class="k">Horas por mes</span><span style="display:flex;gap:10px;align-items:center"><span class="sub solo-web">Pasá el mouse por una barra</span><button class="chip chico" data-tabla>Ver tabla</button></span></div>
         <div class="ley-w" style="margin-bottom:6px">${SER.map(x => `<span><i class="lc" style="--kc:${x.c}"></i>${x.n}</span>`).join('')}</div>
         ${SS.barras(M, SER, { ancho: anchoG, alto: 260, titulo: 'Horas por mes', fmt: x => SS.fmtN(x, 0) })}
         <div class="scrollx oculto" data-t><table class="tabla"><thead><tr><th>Mes</th><th class="d">Normales</th><th class="d">50%</th><th class="d">100%</th><th class="d">Viaje</th><th class="d">Días</th></tr></thead>
@@ -156,7 +156,7 @@
       const hastaMes = anio === mesHoy.slice(0, 4) ? mesHoy.slice(5) : '12';
       const vY = Y.map(m => m.mes <= mesHoy && m.bruto ? m.bruto : null), vP = P.map(m => m.bruto || null);
       graf = `<div class="tit"><span class="k">Bruto por mes · millones</span><span class="ley-w"><span><i class="cmp-l"></i>${anio}</span><span><i class="cmp-l p"></i>${prev}</span></span></div>
-        ${vals(vY, vP) ? lineas(MES_C.map(m => m.charAt(0).toUpperCase()), [{ n: anio, c: 'var(--acc)', v: vY }, { n: prev, c: 'var(--tx3)', v: vP, punteada: true }], { ancho: 760, alto: 250, titulo: 'Bruto por mes', nombres: MESES.map(x => x.charAt(0).toUpperCase() + x.slice(1)), fmt: n => SS.fmtN(n / 1e6, n < 1e7 ? 1 : 0), fmtTip: millones, extraTip: i => vY[i] && vP[i] ? `<div style="margin-top:4px">${pct(vY[i], vP[i]) >= 0 ? '+' : ''}${pct(vY[i], vP[i])}%</div>` : '' }) : '<p class="vacio">Todavía no hay meses con días cargados para comparar.</p>'}`;
+        ${vals(vY, vP) ? lineas(MES_C.map(m => m.charAt(0).toUpperCase()), [{ n: anio, c: 'var(--acc)', v: vY }, { n: prev, c: 'var(--tx3)', v: vP, punteada: true }], { ancho: innerWidth < 700 ? 400 : 760, alto: innerWidth < 700 ? 260 : 250, titulo: 'Bruto por mes', nombres: MESES.map(x => x.charAt(0).toUpperCase() + x.slice(1)), fmt: n => SS.fmtN(n / 1e6, n < 1e7 ? 1 : 0), fmtTip: millones, extraTip: i => vY[i] && vP[i] ? `<div style="margin-top:4px">${pct(vY[i], vP[i]) >= 0 ? '+' : ''}${pct(vY[i], vP[i])}%</div>` : '' }) : '<p class="vacio">Todavía no hay meses con días cargados para comparar.</p>'}`;
       const bY = tot(Y, 'bruto', hastaMes), bP = tot(P, 'bruto', hastaMes), ult = Y.filter(m => m.mes <= mesHoy).pop() || Y[11];
       const vh12 = P.find(m => m.mes.slice(5) === ult.mes.slice(5));
       const eY = tot(Y, 'extras', hastaMes), eP = tot(P, 'extras', hastaMes), fY = tot(Y, 'francos', hastaMes), fP = tot(P, 'francos', hastaMes);
@@ -170,8 +170,8 @@
       A = suma(Y); B = suma(P); nA = anio; nB = prev;
       tablaTit = `${anio} vs ${prev}${hastaMes !== '12' ? ' · enero a ' + MESES[Number(hastaMes) - 1].toLowerCase() : ''}`;
     } else {
-      graf = `<div class="tit"><span class="k">Bruto por mes · últimos 12 meses</span><span class="sub">Pasá el mouse por una barra</span></div>
-        ${SS.barras(Y.map(m => Object.assign({}, m, { b: m.bruto })), [{ k: 'b', n: 'Bruto estimado', c: 'var(--acc)' }], { ancho: 760, alto: 250, titulo: 'Bruto por mes', fmt: n => n >= 1e6 ? SS.fmtN(n / 1e6, 1) + ' M' : SS.fmtN(n, 0) })}`;
+      graf = `<div class="tit"><span class="k">Bruto por mes · últimos 12 meses</span><span class="sub solo-web">Pasá el mouse por una barra</span></div>
+        ${SS.barras(Y.map(m => Object.assign({}, m, { b: m.bruto })), [{ k: 'b', n: 'Bruto estimado', c: 'var(--acc)' }], { ancho: innerWidth < 700 ? 400 : 760, alto: innerWidth < 700 ? 260 : 250, titulo: 'Bruto por mes', fmt: n => n >= 1e6 ? SS.fmtN(n / 1e6, 1) + ' M' : SS.fmtN(n, 0) })}`;
       kpis = [
         ['Bruto ' + X.corto, millones(X.bruto), delta(X.bruto, Z.bruto, 'vs ' + Z.corto)],
         ['Valor hora', fmtPesos(X.valorHora), delta(X.valorHora, Z.valorHora, 'vs ' + Z.corto)],
@@ -194,7 +194,7 @@
           ${fila('Valor hora', 'valorHora', n => fmtPesos(n), pctTxt)}${fila('Bruto estimado', 'bruto', millones, pctTxt)}</tbody></table></div></section>
       <section class="c g6 col"><div class="tit"><span class="k">Recibo vs app</span><span class="sub">Últimos meses con recibo</span></div>
         ${conRec.length ? `<div class="scrollx"><table class="tabla cmp-tb"><thead><tr><th>Mes</th><th class="d">App</th><th class="d">Recibo</th><th class="d">Dif.</th></tr></thead><tbody>
-          ${conRec.map(m => { const d = m.recibo - m.bruto; return `<tr><td>${esc(m.etiqueta)}</td><td class="d">${fmtPesos(m.bruto)}</td><td class="d">${fmtPesos(m.recibo)}</td><td class="d ${d < -1 ? 'neg' : 'pos'}">${fmtPesos(d)}</td></tr>`; }).join('')}</tbody></table></div>`
+          ${conRec.map(m => { const d = m.recibo - m.bruto; return `<tr><td><span class="solo-web">${esc(m.etiqueta)}</span><span class="solo-cel">${esc(m.etiqueta.slice(0, 3) + ' ' + m.etiqueta.slice(-2))}</span></td><td class="d">${fmtPesos(m.bruto)}</td><td class="d">${fmtPesos(m.recibo)}</td><td class="d ${d < -1 ? 'neg' : 'pos'}">${fmtPesos(d)}</td></tr>`; }).join('')}</tbody></table></div>`
         : '<p class="vacio">Cuando subas tus recibos, acá ves mes a mes si te pagaron lo que calcula la app.</p>'}</section></div>`;
   };
   function vals(a, b) { return a.some(x => x != null) || b.some(x => x != null); }
