@@ -605,3 +605,31 @@ html[data-tema="dia"] .btn.tomar { color: #A56200; }
 .grilla > .c.col > .btn.al-pie, .fr-lista + .btn { position: relative; }
 .c.col > .fr-lista { margin-bottom: 14px; }
 .c.col > .arreglos + .sub { margin-bottom: 16px !important; }
+
+/* ===== Vacaciones (como el render) ===== */
+.k-sel { --kc: #C3A3FF; } .k-vacy { --kc: #46B3E6; }
+html[data-tema="dia"] .k-sel { --kc: #7A4FD0; }
+.esc-vac { display: grid; grid-template-columns: repeat(4, minmax(0, 120px)) 1fr; gap: 10px; align-items: stretch; }
+.esc-vac > div:not(.disp) { padding: 10px 6px; border-radius: 14px; text-align: center; background: var(--s2); border: 1px solid var(--line); }
+.esc-vac > div b { display: block; font-size: 22px; } .esc-vac > div small { font-size: 11.5px; color: var(--tx3); }
+.esc-vac > div.on { background: color-mix(in srgb, #C3A3FF 14%, var(--s2)); border-color: color-mix(in srgb, #C3A3FF 50%, transparent); }
+.esc-vac > div.on b { color: #C3A3FF; }
+html[data-tema="dia"] .esc-vac > div.on b { color: #7A4FD0; }
+.esc-vac .disp { display: flex; flex-direction: column; justify-content: center; align-items: flex-end; padding-right: 4px; }
+.esc-vac .disp b { font-size: 24px; }
+.ch-vac { color: #C3A3FF; border-color: color-mix(in srgb, #C3A3FF 50%, transparent); }
+.v-mes { margin: 4px 0 10px; }
+.v-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.v-cal b { text-align: center; font-size: 11px; color: var(--tx3); }
+.v-cal button { height: 40px; border-radius: 9px; font-size: 13px; font-weight: 700; cursor: pointer; color: var(--kc);
+  background: color-mix(in srgb, var(--kc) 14%, var(--s1)); border: 1px solid color-mix(in srgb, var(--kc) 38%, transparent); }
+.v-cal button.k-nada { color: var(--tx3); }
+.v-cal button.k-sel { background: color-mix(in srgb, var(--kc) 40%, var(--s1)); color: var(--tx); }
+.v-cal button.hoy { box-shadow: 0 0 0 2px var(--tx); }
+.v-cal button:hover { border-color: var(--kc); }
+.sugerencia { display: block; width: 100%; text-align: left; margin-top: 12px; padding: 10px 12px; border-radius: 12px; font-size: 13px; line-height: 1.45; cursor: pointer; color: var(--tx2);
+  background: color-mix(in srgb, var(--acc) 8%, var(--s1)); border: 1px solid color-mix(in srgb, var(--acc) 35%, transparent); }
+.sugerencia b:first-child { color: var(--acc); } .sugerencia u { color: var(--acc); }
+@media (max-width: 1023px) { .esc-vac { grid-template-columns: repeat(4, 1fr); } .esc-vac .disp { grid-column: 1 / -1; align-items: flex-start; } }
+.v-mes .mes { display: flex; align-items: center; justify-content: center; }
+.pila > .c:last-child { flex: 1; }

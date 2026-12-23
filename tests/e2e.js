@@ -183,6 +183,10 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await w.waitForTimeout(300); await foto(w, '45c-web-calendario-copiado');
     await w.goto(B + '#deuda'); await w.waitForSelector('.deuda-hero'); await w.waitForTimeout(300); await foto(w, '44-web-deuda'); await w.evaluate(() => document.documentElement.setAttribute('data-tema', 'noche')); await foto(w, '44b-web-deuda-noche');
     for (const [n, h] of [['46-web-diagrama', 'diagrama'], ['47-web-francos', 'francos'], ['48-web-vacaciones', 'vacaciones']]) { await w.goto(B + '#' + h); await w.waitForTimeout(900); await w.evaluate(() => document.documentElement.setAttribute('data-tema', 'noche')); await foto(w, n); }
+    await w.goto(B + '#vacaciones'); await w.waitForSelector('[data-sug]'); await w.click('[data-sug]'); await w.waitForTimeout(200); await foto(w, '48b-web-vacaciones-sugerencia');
+    await w.click('[data-guardar-vac]'); await w.waitForTimeout(800);
+    if (!(await w.evaluate(() => (SS.D().vacaciones || []).length))) throw new Error('no se guardaron las vacaciones');
+    await w.evaluate(() => { SS.estado.vacMes = ''; }); await w.goto(B + '#inicio'); await w.goto(B + '#vacaciones'); await w.waitForSelector('.v-cal'); await w.waitForTimeout(300); await foto(w, '48c-web-vacaciones-guardadas');
     await w.goto(B + '#diagrama'); await w.waitForSelector('[data-hor="dia.sale"]');
     await w.fill('[data-hor="dia.sale"]', '4'); await w.press('[data-hor="dia.sale"]', 'Tab'); await w.waitForTimeout(150);
     await w.click('[data-guardar]'); await w.waitForTimeout(1200);
