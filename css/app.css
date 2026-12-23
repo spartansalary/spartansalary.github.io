@@ -1303,3 +1303,11 @@ html[data-tema="dia"] .mcal .mc .ci.sol { color: #C98A00; } html[data-tema="dia"
 .ley-rep { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; }
 @media (max-width: 560px) { .reparto { font-size: 12.5px; gap: 4px 8px; } }
 @media (max-width: 560px) { .ley-rep { font-size: 11.5px; gap: 6px 8px; } .ley-rep span { white-space: nowrap; } }
+/* ===== Celular: Mis datos y Configuraciones ===== */
+.pf-yo { display: flex; flex-direction: column; }
+@media (max-width: 1023px) { .cf-temas { align-self: stretch; } }
+@media (max-width: 560px) {
+  .cf-row:has(.cf-mini), .cf-row:has(select.cf-hora) { flex-wrap: wrap; row-gap: .5rem; }
+  .cf-row:has(.cf-mini) .cf-tx, .cf-row:has(select.cf-hora) .cf-tx { flex: 1 1 calc(100% - 3rem); }
+  .cf-row:has(.cf-mini) .cf-mini:first-of-type, .cf-row:has(select.cf-hora) select.cf-hora { margin-left: auto; }
+}
