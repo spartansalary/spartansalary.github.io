@@ -121,4 +121,27 @@ t('cambiar de categoría no muestra sus valores hasta subir un recibo que coinci
   falla(G.llamar('api', mati.token, 'miPerfil', ['Otro Nombre', null]), /administrador/);
   ok(G.llamar('api', mati.token, 'cambiarMiCategoria', ['VI']));
 });
+t('cobro mensual: el admin cobra, el usuario avisa la transferencia y el admin confirma', () => {
+  assert.equal(ok(G.llamar('api', mati.token, 'inicio', [])).pago.debe, false);
+  falla(G.llamar('api', adm.token, 'adminCobrar', ['mati', 5000, '']), /CBU o alias/);
+  falla(G.llamar('api', adm.token, 'adminCobrar', ['mati', 5000, 'x']), /alias/);
+  falla(G.llamar('api', adm.token, 'adminCobrar', ['admin', 5000, 'alias.ejemplo']), /administrador/);
+  falla(G.llamar('api', mati.token, 'adminCobrar', ['mati', 5000, 'alias.ejemplo']), /administrador/);
+  ok(G.llamar('api', adm.token, 'adminCobrar', ['mati', 5000, 'alias.ejemplo']));
+  let p = ok(G.llamar('api', mati.token, 'inicio', [])).pago;
+  assert.equal(p.debe, true); assert.equal(p.monto, 5000); assert.equal(p.alias, 'alias.ejemplo'); assert.equal(p.revision, false);
+  let l = ok(G.llamar('api', adm.token, 'adminListar', []));
+  assert.equal(l.usuarios.find(x => x.usuario === 'mati').cobro.estado, 'pendiente'); assert.equal(l.destinoCobro, 'alias.ejemplo');
+  p = ok(G.llamar('api', mati.token, 'avisarTransferencia', []));
+  assert.equal(p.revision, true); assert.equal(p.avisos, 1);
+  ok(G.llamar('api', mati.token, 'avisarTransferencia', []));
+  falla(G.llamar('api', mati.token, 'avisarTransferencia', []), /2 veces/);
+  assert.ok(ok(G.llamar('api', adm.token, 'avisos', [])).some(a => /Transferencia para confirmar/.test(a.titulo)));
+  assert.equal(ok(G.llamar('api', adm.token, 'adminListar', [])).usuarios.find(x => x.usuario === 'mati').cobro.estado, 'revision');
+  ok(G.llamar('api', adm.token, 'adminConfirmarPago', ['mati']));
+  assert.equal(ok(G.llamar('api', mati.token, 'verificarPago', [])).debe, false);
+  assert.equal(ok(G.llamar('api', adm.token, 'adminPagos', ['mati'])).pagos.length, 1);
+  ok(G.llamar('api', adm.token, 'adminCobrar', ['mati', 0, '']));
+  assert.equal(ok(G.llamar('api', adm.token, 'adminListar', [])).usuarios.find(x => x.usuario === 'mati').cobro.monto, 0);
+});
 console.log(n + ' pruebas del servidor OK');

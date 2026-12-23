@@ -1,67 +1,137 @@
-/* Spartan Salary · administración: usuarios, sueldos y paritarias, ubicaciones y uso, comparativa entre compañeros, notificaciones. */
+/* Spartan Salary · administración: usuarios y cobro, sueldos y paritarias, dónde se usa, comparar usuarios. */
 (function () {
   'use strict';
   const SS = window.SS, { esc, fmtPesos, nombreMes, MES_C } = SS;
   const CATS = ['IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
   const hace = ms => { if (!ms) return 'nunca'; const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? 'recién' : m < 60 ? 'hace ' + m + ' min' : m < 1440 ? 'hace ' + Math.round(m / 60) + ' h' : 'hace ' + Math.round(m / 1440) + ' días'; };
 
-  // ================= USUARIOS =================
+  // ================= USUARIOS (como Finance) =================
+  const relDia = ms => { if (!ms) return 'nunca'; const a = new Date(ms), h = new Date(); const n = Math.round((new Date(h.getFullYear(), h.getMonth(), h.getDate()) - new Date(a.getFullYear(), a.getMonth(), a.getDate())) / 864e5); return n <= 0 ? 'hoy' : n === 1 ? 'ayer' : 'hace ' + n + ' días'; };
+  const fCorta = f => f ? f.split('-').reverse().join('/') : '';
+  const catsHTML = (sel, nombre) => `<div class="us-cats">${CATS.map(c => `<label class="us-cat"><input type="checkbox" name="${nombre}" value="${c}" ${sel.indexOf(c) >= 0 ? 'checked' : ''}><span>${c}</span></label>`).join('')}</div>`;
+  const icK = { usuarios: SS.ic.usuarios, pend: SS.ic.reloj, conf: SS.ic.check, plata: SS.ic.deuda };
+
   SS.pantallas['admin-usuarios'] = async () => {
-    const v = SS.pintar('admin-usuarios', 'Usuarios', 'Administración', '<div id="au"><div class="esqueleto"></div><div class="esqueleto"></div></div>');
+    SS.pintar('admin-usuarios', 'Usuarios', 'Administración', '<div id="au"><div class="esqueleto"></div><div class="esqueleto"></div></div>');
     let L;
     try { L = await SS.api('adminListar'); } catch (e) { SS.toast(e.message, true); return; }
     const cont = document.getElementById('au'); if (!cont) return;
+    const yo = (SS.sesion || {}).usuario;
     const pintar = () => {
-      const us = L.usuarios.slice().sort((a, b) => (a.estado === 'pendiente' ? -1 : 0) - (b.estado === 'pendiente' ? -1 : 0) || (b.online - a.online) || a.usuario.localeCompare(b.usuario));
-      cont.innerHTML = `<div class="grilla"><section class="c g4">
-        <div class="mini" style="grid-template-columns:repeat(3,1fr)"><div><b>${L.usuarios.length}</b><small>Usuarios</small></div><div><b class="pos">${L.usuarios.filter(u => u.online).length}</b><small>En línea</small></div><div><b>${L.usuarios.filter(u => u.estado === 'pendiente').length}</b><small>Pendientes</small></div></div>
-        <label class="chk" style="margin-top:14px"><input type="checkbox" data-reg-ab ${L.registroAbierto ? 'checked' : ''}> Registro de usuarios nuevos abierto</label>
-        <button class="btn ancho" data-crear>Crear usuario</button></section>
-        <section class="c g8">${us.map(u => `<div class="fila"><span style="display:flex;gap:10px;align-items:center;min-width:0">${SS.avatar(u.imagen, 40)}<span style="min-width:0"><b style="color:var(--tx)">${esc(u.nombre || u.usuario)}</b> ${u.online ? '<span class="tag v">En línea</span>' : ''}<br>
-          <small class="sub">@${esc(u.usuario)} · ${esc(SS.CAT_LBL(u.categoria))}${u.rol === 'admin' ? ' · admin' : ''} · ${u.online ? 'ahora' : hace(u.visto || u.ultimo)}</small></span></span>
-          <span style="display:flex;gap:6px;align-items:center">${u.estado === 'pendiente' ? `<button class="btn chico" data-aprobar="${esc(u.usuario)}">Aprobar</button><button class="btn peligro chico" data-rechazar="${esc(u.usuario)}">Rechazar</button>` : `<span class="tag ${u.activo ? 'v' : 'r'}">${u.activo ? 'Activo' : 'Desactivado'}</span><button class="btn-ic" data-u="${esc(u.usuario)}" aria-label="Opciones">${SS.ic.lapiz}</button>`}</span></div>`).join('')}</section></div>`;
+      const T = L.usuarios;
+      const us = T.slice().sort((a, b) => (a.usuario === yo ? -1 : b.usuario === yo ? 1 : 0) || (a.estado === 'pendiente' ? -1 : 0) - (b.estado === 'pendiente' ? -1 : 0) || (b.online - a.online) || a.usuario.localeCompare(b.usuario));
+      const pend = T.filter(u => u.estado === 'pendiente'), act = T.filter(u => u.activo && u.estado !== 'pendiente');
+      const rev = T.filter(u => u.cobro && u.cobro.estado === 'revision');
+      const ingreso = T.reduce((t, u) => t + (u.cobro && u.cobro.estado === 'pagado' ? Number(u.cobro.monto) || 0 : 0), 0);
+      const aCobrar = T.reduce((t, u) => t + (u.cobro && u.cobro.monto > 0 ? Number(u.cobro.monto) : 0), 0);
+      const k = (ic, tono, t, v, sub) => `<section class="c g3 us-k ${tono}"><div class="us-kh"><i>${ic}</i><span>${t}</span></div><b class="num">${v}</b><small>${sub}</small></section>`;
+      const card = (u, i) => {
+        const pe = u.estado === 'pendiente', esYo = u.usuario === yo, re = u.cobro && u.cobro.estado === 'revision';
+        const st = pe ? ['Pendiente', 'am'] : !u.activo ? ['Desactivado', 'ro'] : re ? ['Pago a confirmar', 'vi'] : ['Activo', 've'];
+        const vistas = u.categoriasVistas && u.categoriasVistas.length ? u.categoriasVistas : [u.categoria].filter(Boolean);
+        const ant = u.ingreso && SS.antiguedadDe ? SS.antiguedadDe(u.ingreso) : null;
+        const cob = u.cobro && u.cobro.monto > 0 ? `<span class="us-m">Cobro mensual <b>${fmtPesos(u.cobro.monto)}</b> · ${u.cobro.estado === 'pagado' ? '<u class="ve">Pagado este mes</u>' : re ? '<u class="vi">Transferencia en revisión</u>' : '<u class="am">Pendiente de pago</u>'}</span>` : '';
+        const bt = (a, t, cl) => `<button type="button" class="us-b ${cl || ''}" data-ua="${a}" data-i="${i}">${t}</button>`;
+        const acc = pe ? bt('aprobar', 'Aprobar', 've') + bt('rechazar', 'Rechazar', 'ro')
+          : (u.rol !== 'admin' && u.cobro && (u.cobro.estado === 'pendiente' || re) ? bt('confirmar', 'Confirmar pago', 've') : '') + bt('clave', 'Cambiar clave') + (u.rol !== 'admin' ? bt('cobrar', 'Cobrar', 've') : '') + (esYo ? '' : bt('estado', u.activo ? 'Desactivar' : 'Activar', u.activo ? 'ro' : 've'));
+        return `<section class="c g6 us-c${u.activo || pe ? '' : ' off'}">
+          <div class="us-h"><span class="us-av">${SS.avatar(u.imagen, 44)}<i class="${u.online ? 'on' : ''}" title="${u.online ? 'En línea' : 'Sin conexión'}"></i></span>
+            <span class="us-n"><b>${esc(u.usuario)}${esYo ? ' <small>(vos)</small>' : ''}</b><small>${u.nombre ? esc(u.nombre) + ' · ' : ''}${u.rol === 'admin' ? 'Administrador' : 'Usuario'} · ${u.online ? 'en línea ahora' : 'último acceso ' + relDia(u.visto || u.ultimo)}</small></span>
+            <em class="us-bdg ${st[1]}">${st[0]}</em></div>
+          <div class="us-tags">${u.rol === 'admin' ? '<span class="us-t">Ve todas las categorías</span>' : `<span class="us-t">Cat. ${esc(u.categoria || '—')}</span><span class="us-t">${SS.ic.candado} Ve: ${vistas.map(esc).join(', ') || '—'}</span>`}${ant ? `<span class="us-t">Ingreso ${fCorta(u.ingreso)} · ${ant.a} ${ant.a === 1 ? 'año' : 'años'}</span>` : ''}</div>
+          <div class="us-meta">${u.email ? `<span class="us-m">✉️ ${esc(u.email)}</span>` : '<span class="us-m sub">Sin Gmail</span>'}${cob}${u.planilla ? `<a href="${esc(u.planilla)}" target="_blank" rel="noopener">Abrir su planilla ↗</a>` : ''}</div>
+          <div class="us-a">${acc}</div>
+          <button type="button" class="us-mas" data-ua="editar" data-i="${i}" title="Gmail, categoría y categorías que ve" aria-label="Editar">+</button></section>`;
+      };
+      cont._us = us;
+      cont.innerHTML = `<div class="grilla">
+        ${k(icK.usuarios, 'az', 'Usuarios', T.length, act.length + (act.length === 1 ? ' activo' : ' activos') + ' · ' + T.filter(u => u.online).length + ' en línea')}
+        ${k(icK.pend, 'am', 'Pendientes', pend.length, 'Esperan aprobación')}
+        ${k(icK.conf, 've', 'Pagos a confirmar', rev.length, 'Transferencias')}
+        ${k(icK.plata, 'vi', 'Ingresos por suscripción', fmtPesos(ingreso), 'Este mes' + (aCobrar ? ' · de ' + fmtPesos(aCobrar) : ''))}
+        <section class="c g12 us-reg"><div class="us-rt"><b>${L.registroAbierto ? 'Registro abierto' : 'Registro cerrado'}</b><small>${L.registroAbierto ? 'Cualquiera puede pedir una cuenta y vos la aprobás' : 'Solo vos podés crear cuentas'}</small></div>
+          <div class="us-rb"><button type="button" class="us-b" data-crear>${SS.ic.mas} Nuevo usuario</button><a class="us-b" href="#admin-comparar">${SS.ic.est} Comparar usuarios</a><a class="us-b" href="#admin-ubicaciones">${SS.ic.mapa} Dónde se usa</a></div>
+          <input type="checkbox" class="sw" data-reg-ab ${L.registroAbierto ? 'checked' : ''} aria-label="Registro abierto"></section>
+        ${us.map(card).join('')}</div>`;
     };
     pintar();
     const recargar = async () => { L = await SS.api('adminListar'); pintar(); };
-    cont.addEventListener('change', async e => { if (e.target.matches('[data-reg-ab]')) { try { await SS.api('adminRegistro', e.target.checked); SS.toast(e.target.checked ? 'Registro abierto' : 'Registro cerrado'); } catch (x) { SS.toast(x.message, true); } } });
+    cont.addEventListener('change', async e => {
+      if (!e.target.matches('[data-reg-ab]')) return;
+      try { L.registroAbierto = await SS.api('adminRegistro', e.target.checked); SS.toast(e.target.checked ? 'Registro abierto' : 'Registro cerrado'); pintar(); } catch (x) { SS.toast(x.message, true); }
+    });
     cont.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.aprobar) await SS.conBoton(b, async () => { await SS.api('adminResolverRegistro', b.dataset.aprobar, true); SS.toast('Aprobado'); await recargar(); });
-      if (b.dataset.rechazar && await SS.confirmar('Rechazar solicitud', 'Se borra la solicitud de @' + b.dataset.rechazar + '.', 'Rechazar', true)) await SS.conBoton(b, async () => { await SS.api('adminResolverRegistro', b.dataset.rechazar, false); await recargar(); });
-      if ('crear' in b.dataset) {
-        let img = 'av7';
-        const { h, cerrar } = SS.hoja(`<h2>Crear usuario</h2><label class="campo"><span>Nombre y apellido</span><input class="in" name="nombre"></label><label class="campo"><span>Usuario</span><input class="in" name="usuario" autocapitalize="none"></label>
-          <label class="campo"><span>Gmail</span><input class="in" type="email" name="email"></label><div class="segs"><label class="campo" style="flex:1"><span>Categoría</span><select class="in" name="categoria">${CATS.map(c => `<option>${c}</option>`).join('')}</select></label>
-          <label class="campo" style="flex:1"><span>Rol</span><select class="in" name="rol"><option value="usuario">Usuario</option><option value="admin">Administrador</option></select></label></div>
-          <label class="campo"><span>Contraseña inicial (mínimo 8)</span><input class="in" name="clave" type="text" autocomplete="off"></label>
-          <div class="avs" style="margin-bottom:12px">${SS.AVATARES.map(a => `<button type="button" data-av="${a}" class="${a === img ? 'on' : ''}"><img src="img/${a}.jpg" alt=""></button>`).join('')}</div>
-          <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Crear</button></div>`);
-        h.addEventListener('click', ev => { const a = ev.target.closest('[data-av]'); if (a) { img = a.dataset.av; h.querySelectorAll('[data-av]').forEach(x => x.classList.toggle('on', x === a)); } });
-        h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => {
-          const q = n => h.querySelector(`[name=${n}]`).value;
-          await SS.api('adminCrear', { nombre: q('nombre'), usuario: q('usuario'), email: q('email'), categoria: q('categoria'), rol: q('rol'), clave: q('clave'), imagen: img });
-          cerrar(); SS.toast('Usuario creado'); await recargar();
-        });
+      if ('crear' in b.dataset) return nuevoUsuario(recargar);
+      const u = (cont._us || [])[+b.dataset.i], a = b.dataset.ua; if (!u || !a) return;
+      if (a === 'aprobar') return SS.conBoton(b, async () => { await SS.api('adminResolverRegistro', u.usuario, true); SS.toast('Cuenta aprobada'); await recargar(); });
+      if (a === 'rechazar') { if (await SS.confirmar('Rechazar solicitud', 'Se borra la solicitud de @' + u.usuario + '.', 'Rechazar', true)) await SS.conBoton(b, async () => { await SS.api('adminResolverRegistro', u.usuario, false); await recargar(); }); return; }
+      if (a === 'estado') {
+        if (u.activo && !await SS.confirmar('Desactivar a @' + u.usuario, 'No va a poder entrar hasta que la vuelvas a activar. Sus datos no se borran.', 'Desactivar', true)) return;
+        return SS.conBoton(b, async () => { await SS.api('adminEstado', u.usuario, !u.activo); await recargar(); });
       }
-      if (b.dataset.u) {
-        const u = L.usuarios.find(x => x.usuario === b.dataset.u);
-        const { h, cerrar } = SS.hoja(`<h2>${esc(u.nombre || u.usuario)}</h2><p class="sub" style="margin-top:-6px">@${esc(u.usuario)} · ${esc(u.email || 'sin Gmail')}</p>
-          <label class="campo"><span>Categoría</span><select class="in" name="cat">${CATS.map(c => `<option ${c === u.categoria ? 'selected' : ''}>${c}</option>`).join('')}</select></label><button class="btn sec ancho" data-cat>Guardar categoría</button>
-          <label class="campo" style="margin-top:14px"><span>Gmail</span><input class="in" type="email" name="mail" value="${esc(u.email || '')}"></label><button class="btn sec ancho" data-mail>Guardar Gmail y compartir su planilla</button>
-          <label class="campo" style="margin-top:14px"><span>Nueva contraseña</span><input class="in" name="clave" autocomplete="off"></label><button class="btn sec ancho" data-clave>Restablecer contraseña</button>
-          ${u.planilla ? `<a class="btn sec ancho" style="margin-top:14px" href="${esc(u.planilla)}" target="_blank" rel="noopener">Abrir su planilla</a>` : ''}
-          <button class="btn ${u.activo ? 'peligro' : ''} ancho" style="margin-top:14px" data-act>${u.activo ? 'Desactivar cuenta' : 'Activar cuenta'}</button>`);
-        h.addEventListener('click', ev => {
-          const x = ev.target.closest('button'); if (!x) return;
-          const q = n => h.querySelector(`[name=${n}]`).value;
-          if ('cat' in x.dataset) SS.conBoton(x, async () => { await SS.api('adminCategoria', u.usuario, q('cat')); SS.toast('Categoría guardada'); cerrar(); await recargar(); });
-          if ('mail' in x.dataset) SS.conBoton(x, async () => { await SS.api('adminEmail', u.usuario, q('mail')); SS.toast('Gmail guardado'); cerrar(); await recargar(); });
-          if ('clave' in x.dataset) SS.conBoton(x, async () => { await SS.api('adminRestablecer', u.usuario, q('clave')); SS.toast('Contraseña restablecida'); cerrar(); });
-          if ('act' in x.dataset) SS.conBoton(x, async () => { await SS.api('adminEstado', u.usuario, !u.activo); cerrar(); await recargar(); });
+      if (a === 'confirmar') {
+        if (await SS.confirmar('¿Confirmar el pago de ' + u.usuario + '?', 'Se marca la cuota de este mes como pagada y se desbloquea su app.', 'Sí, confirmar')) await SS.conBoton(b, async () => { await SS.api('adminConfirmarPago', u.usuario); SS.toast('Pago confirmado'); await recargar(); });
+        return;
+      }
+      if (a === 'clave') {
+        const { h, cerrar } = SS.hoja(`<h2>Nueva contraseña · ${esc(u.usuario)}</h2><label class="campo"><span>Contraseña nueva (mínimo 8 caracteres)</span><input class="in" name="c" type="text" autocomplete="off"></label>
+          <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Guardar</button></div>`);
+        h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => { await SS.api('adminRestablecer', u.usuario, h.querySelector('[name=c]').value); cerrar(); SS.toast('Contraseña cambiada. Se cerraron sus otras sesiones.'); });
+        return;
+      }
+      if (a === 'cobrar') {
+        const c = u.cobro || {};
+        const { h, cerrar } = SS.hoja(`<h2>Cobrar · ${esc(u.usuario)}</h2><p class="sub" style="margin-top:-6px">Se paga el día 1 de cada mes. Mientras no pague, la app le pide el pago y no lo deja seguir.</p>
+          <label class="campo"><span>Monto mensual a cobrar ($) · 0 para dejar de cobrar</span><input class="in num" name="monto" inputmode="numeric" value="${c.monto ? Math.round(c.monto) : ''}"></label>
+          <label class="campo"><span>Alias o CBU donde recibir la transferencia</span><input class="in" name="destino" autocapitalize="none" value="${esc(c.destino || L.destinoCobro || '')}" placeholder="tu.alias o 22 números"></label>
+          <p class="sub" style="font-size:12px">Queda guardado solo en tu planilla, no en el código de la app.</p>
+          <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Guardar</button></div>`);
+        h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => {
+          const m = Number(String(h.querySelector('[name=monto]').value).replace(/\./g, '').replace(',', '.')) || 0;
+          await SS.api('adminCobrar', u.usuario, m, h.querySelector('[name=destino]').value); cerrar(); SS.toast(m > 0 ? 'Cobro guardado. Le avisamos a ' + u.usuario : 'Ya no se le cobra'); await recargar();
+        });
+        return;
+      }
+      if (a === 'editar') {
+        const vistas = u.categoriasVistas && u.categoriasVistas.length ? u.categoriasVistas : [u.categoria];
+        const { h, cerrar } = SS.hoja(`<h2>${esc(u.nombre || u.usuario)}</h2><p class="sub" style="margin-top:-6px">@${esc(u.usuario)}</p>
+          <label class="campo"><span>Gmail (se le comparte su planilla)</span><input class="in" type="email" name="mail" value="${esc(u.email || '')}"></label>
+          <label class="campo"><span>Categoría</span><select class="in" name="cat">${CATS.map(c => `<option ${c === u.categoria ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+          <div class="campo"><span>Categorías que puede ver (sus valores y escalas)</span>${catsHTML(vistas, 'vis')}</div>
+          <p class="sub" style="font-size:12px;margin-top:-4px">Si cambia de categoría por su cuenta, no ve los valores nuevos hasta subir un recibo de esa categoría. Acá se las podés habilitar vos.</p>
+          <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Guardar</button></div>`);
+        h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => {
+          const q = n => h.querySelector(`[name=${n}]`).value, vis = [...h.querySelectorAll('[name=vis]:checked')].map(x => x.value);
+          if (q('mail') !== (u.email || '')) await SS.api('adminEmail', u.usuario, q('mail'));
+          if (q('cat') !== u.categoria) await SS.api('adminCategoria', u.usuario, q('cat'));
+          const fin = vis.indexOf(q('cat')) < 0 ? vis.concat([q('cat')]) : vis;
+          if (fin.slice().sort().join() !== vistas.slice().sort().join()) await SS.api('adminVistas', u.usuario, fin);
+          cerrar(); SS.toast('Guardado'); await recargar();
         });
       }
     });
   };
+
+  function nuevoUsuario(recargar) {
+    let img = 'av7';
+    const { h, cerrar } = SS.hoja(`<h2>Nuevo usuario</h2>
+      <div class="segs"><label class="campo" style="flex:1"><span>Nombre</span><input class="in" name="nombre" placeholder="Ej: Franco"></label><label class="campo" style="flex:1"><span>Apellido</span><input class="in" name="apellido" placeholder="Ej: Pérez"></label></div>
+      <label class="campo"><span>Usuario</span><input class="in" name="usuario" autocapitalize="none"></label>
+      <label class="campo"><span>Contraseña (mínimo 8 caracteres)</span><input class="in" name="clave" type="text" autocomplete="off"></label>
+      <label class="campo"><span>Gmail para compartirle su planilla (opcional)</span><input class="in" type="email" name="email"></label>
+      <div class="segs"><label class="campo" style="flex:1"><span>Categoría</span><select class="in" name="categoria">${CATS.map(c => `<option ${c === 'VI' ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+        <label class="campo" style="flex:1"><span>Fecha de ingreso (opcional)</span><input class="in" type="date" name="ingreso"></label></div>
+      <label class="campo"><span>Rol</span><select class="in" name="rol"><option value="usuario">Usuario</option><option value="admin">Administrador</option></select></label>
+      <div class="campo"><span>Imagen de seguridad</span><div class="img-grid">${SS.AVATARES.map(a => `<button type="button" data-av="${a}" class="${a === img ? 'on' : ''}"><img src="img/${a}.jpg" alt=""></button>`).join('')}</div></div>
+      <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Crear usuario</button></div>`);
+    h.addEventListener('click', ev => { const a = ev.target.closest('[data-av]'); if (a) { img = a.dataset.av; h.querySelectorAll('[data-av]').forEach(x => x.classList.toggle('on', x === a)); } });
+    h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => {
+      const q = n => h.querySelector(`[name=${n}]`).value.trim();
+      await SS.api('adminCrear', { nombre: (q('nombre') + ' ' + q('apellido')).trim(), usuario: q('usuario'), email: q('email'), categoria: q('categoria'), ingreso: q('ingreso'), rol: q('rol'), clave: q('clave'), imagen: img });
+      cerrar(); SS.toast('Usuario creado'); await recargar();
+    });
+  }
 
   // ================= SUELDOS Y PARITARIAS =================
   SS.pantallas['admin-config'] = (prm = {}) => {
@@ -152,24 +222,142 @@
     });
   };
 
-  // ================= UBICACIONES Y USO =================
-  SS.pantallas['admin-ubicaciones'] = async () => {
-    const dias = SS.estado.diasUbi || 30;
-    const v = SS.pintar('admin-ubicaciones', 'Ubicaciones y uso', 'Últimos ' + dias + ' días', `<div class="chips" style="margin-bottom:12px">${[7, 30, 90, 365].map(d => `<button class="chip${d === dias ? ' on' : ''}" data-d="${d}">${d === 365 ? '1 año' : d + ' días'}</button>`).join('')}</div><div id="ub"><div class="esqueleto"></div></div>`);
-    v.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) { SS.estado.diasUbi = Number(b.dataset.d); SS.ir(); } });
-    let U, uso;
-    try { [U, uso] = await Promise.all([SS.api('adminUbicaciones', dias), SS.api('adminUso', [], dias)]); } catch (e) { SS.toast(e.message, true); return; }
-    const cont = document.getElementById('ub'); if (!cont) return;
-    const min = s => s.reduce((t, x) => t + Math.max(1, Math.round((x[1] - x[0]) / 60000) + 1), 0);
-    cont.innerHTML = `<div class="grilla"><section class="c g6"><div class="tit"><h3>Ciudades</h3></div>
-      ${U.ciudades.map(c => `<div class="fila"><span><b>${esc(c.ciudad)}</b>${c.provincia ? ', ' + esc(c.provincia) : ''}<br><small class="sub">${c.usuarios.map(esc).join(', ')}</small></span><span class="tag">${c.visitas} ${c.visitas === 1 ? 'ingreso' : 'ingresos'}</span></div>`).join('') || '<p class="vacio">Sin datos de ubicación.</p>'}</section>
-      <section class="c g6"><div class="tit"><h3>Usuarios</h3></div>
-      ${U.usuarios.map(u => `<div class="fila"><span><b>@${esc(u.usuario)}</b> ${u.online ? '<span class="tag v">En línea</span>' : ''}<br><small class="sub">${u.sinUbic ? 'Sin ubicación' : esc(u.ciudad) + ' · ' + esc(u.fecha)}${u.dispositivo ? ' · ' + esc(u.dispositivo) : ''}</small></span>
-        <span class="sub num">${uso[u.usuario] ? min(uso[u.usuario]) + ' min · ' + uso[u.usuario].length + ' sesiones' : '—'}</span></div>`).join('')}</section></div>`;
-  };
-
+  // ================= DÓNDE SE USA (como Finance: mapa con panel por usuario) =================
   const COL_U = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23'];   // orden fijo (paleta validada)
   const volverUsu = '<a class="us-b" href="#admin-usuarios">' + SS.ic.izq + ' Usuarios</a>';
+  // encabezado como Finance: Volver a la izquierda, título y bajada centrados, acción a la derecha
+  const cabSub = (tit, sub, der) => `<div class="sub-cab"><a class="sub-vol" href="#admin-usuarios">${SS.ic.izq}<span>Volver</span></a><div class="sub-cen"><b>${esc(tit)}</b><small>${esc(sub)}</small></div><div class="sub-der">${der || ''}</div></div>`;
+  function cargarLeaflet() {
+    if (window.L && window.L.map) return Promise.resolve(true);
+    return new Promise(ok => {
+      if (!document.getElementById('lfCss')) { const l = document.createElement('link'); l.id = 'lfCss'; l.rel = 'stylesheet'; l.href = 'vendor/leaflet/leaflet.css'; document.head.appendChild(l); }
+      let sc = document.getElementById('lfJs');
+      if (!sc) { sc = document.createElement('script'); sc.id = 'lfJs'; sc.src = 'vendor/leaflet/leaflet.js'; document.head.appendChild(sc); }
+      sc.addEventListener('load', () => ok(!!(window.L && window.L.map))); sc.addEventListener('error', () => ok(false));
+    });
+  }
+  const UI = {
+    tgt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>',
+    vivo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>',
+    todos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>',
+    cel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>',
+    obra: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L4 22h16L12 2z"/><path d="M8 14h8"/></svg>'
+  };
+  SS.pantallas['admin-ubicaciones'] = async () => {
+    const dias = SS.estado.diasUbi || 90;
+    const chipsDias = `<div class="chips ub-dias">${[7, 30, 90, 365].map(d => `<button class="chip${d === dias ? ' on' : ''}" data-d="${d}">${d === 365 ? '1 año' : d + ' días'}</button>`).join('')}</div>`;
+    const v = SS.pintar('admin-ubicaciones', 'Usuarios', 'Administración de cuentas',
+      cabSub('Dónde se usa la app', 'Última ubicación de cada usuario · aproximada (≈1 km) · se registra cada vez que entran a la app', `<button class="us-b" data-ref>${SS.ic.diagrama} Actualizar</button>`)
+      + `<div class="ub-top"><span class="sub">Período</span>${chipsDias}</div><div id="ub"><div class="esqueleto"></div></div>`);
+    v.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) { SS.estado.diasUbi = Number(b.dataset.d); SS.ir(); } if (e.target.closest('[data-ref]')) SS.ir(); });
+    let R, Lu;
+    try { [R, Lu] = await Promise.all([SS.api('adminUbicaciones', dias), SS.api('adminListar')]); } catch (e) { SS.toast(e.message, true); return; }
+    const cont = document.getElementById('ub'); if (!cont) return;
+    const info = {}; (Lu.usuarios || []).forEach(u => { info[u.usuario] = u; });
+    const U = (R.usuarios || []).slice(), P = R.puntos || [], C = R.ciudades || [], ahora = R.ahora || Date.now();
+    if (!U.length) { cont.innerHTML = '<section class="c"><p class="vacio">Todavía no hay ubicaciones. Aparecen cuando los usuarios abren la app y aceptan el permiso de ubicación.</p></section>'; return; }
+    const conC = x => isFinite(x.lat) && isFinite(x.lon) && (x.lat || x.lon);
+    const fU = f => String(f || '').split(' ')[0].split('-').reverse().join('/'), hU = f => String(f || '').split(' ')[1] || '';
+    const haceU = ms => { if (!(ms > 0)) return 'Sin registro'; const m = Math.max(0, Math.round((ahora - ms) / 60000)); if (m < 2) return 'Hace instantes'; if (m < 60) return 'Hace ' + m + ' min'; const h = Math.round(m / 60); if (h < 24) return 'Hace ' + h + ' h'; const d = Math.round(h / 24); return 'Hace ' + d + (d === 1 ? ' día' : ' días'); };
+    const activo = x => !!x.online;
+    const av = (n, px) => { const i = info[n]; return i ? SS.avatar(i.imagen, px) : `<span class="ub-ini" style="width:${px}px;height:${px}px">${esc(String(n).charAt(0).toUpperCase())}</span>`; };
+    const lugares = ((SS.D().config || {}).lugares || []).filter(l => l.lat && l.lon && l.activo !== false);
+    const nAct = U.filter(activo).length, nC = U.filter(conC).length;
+    let sel = (U.find(conC) || U[0]).usuario, mapa = null, capa = null, base = null, sat = false;
+    cont.innerHTML = `<div class="grilla">
+      <section class="c g3 us-k az"><div class="us-kh"><i>${SS.ic.mapa}</i><span>Con ubicación</span></div><b class="num">${nC}</b><small>de ${U.length} ${U.length === 1 ? 'usuario' : 'usuarios'}</small></section>
+      <section class="c g3 us-k vi"><div class="us-kh"><i>${SS.ic.perfil}</i><span>Seleccionado</span></div><b class="ub-txt" id="ubKSel">—</b><small id="ubKSel2"></small></section>
+      <section class="c g3 us-k ve"><div class="us-kh"><i>${SS.ic.reloj}</i><span>Última señal</span></div><b class="ub-txt" id="ubKSen">—</b><small id="ubKSen2"></small></section>
+      <section class="c g3 us-k ro"><div class="us-kh"><i>${UI.vivo}</i><span>En línea ahora</span></div><b class="num">${nAct}</b><small>${Math.round(nAct / U.length * 100)}% de los usuarios</small></section>
+      <section class="c g8 ub-mapc"><div class="ub-barra"><div class="segs ub-seg"><button class="on" data-cap="m">Mapa</button><button data-cap="s">Satélite</button></div>
+          <div class="ub-busca"><input class="in" id="ubBus" type="search" placeholder="Buscar usuario o ciudad" autocomplete="off"><div class="ub-res" id="ubRes" hidden></div></div>
+          <button class="us-b" data-todos>${UI.todos} Ver todos</button></div>
+        <div class="ub-map" id="ubMapa"></div>
+        <div class="ub-ley"><span><i class="ub-pt act"></i> En línea</span><span><i class="ub-pt"></i> Sin conexión (última ubicación)</span><span><i class="ub-pt sel"></i> Seleccionado</span><span><i class="ub-ruta"></i> Recorrido</span>${lugares.length ? '<span><i class="ub-lug"></i> Lugar de trabajo</span>' : ''}</div></section>
+      <section class="c g4 ub-panel" id="ubPanel"></section>
+      <section class="c g4"><div class="tit"><h3>Usuarios</h3></div><div id="ubLista"></div></section>
+      <section class="c g4"><div class="tit"><h3>Dónde más se usa</h3></div><div id="ubCiu"></div></section>
+      <section class="c g4"><div class="tit"><h3>Actividad · últimos 14 días</h3></div><div id="ubAct"></div><div class="tit" style="margin-top:16px"><h3>Dispositivos</h3></div><div id="ubDis"></div></section></div>`;
+    const q = x => cont.querySelector(x);
+    function panel() {
+      const x = U.find(u => u.usuario === sel) || U[0], mis = P.filter(z => z.u === x.usuario).sort((a, b) => a.ms - b.ms), i = U.indexOf(x), inf = info[x.usuario] || {};
+      q('#ubKSel').textContent = x.usuario; q('#ubKSel2').textContent = (x.ciudad || 'Sin ubicación') + (x.provincia ? ' · ' + x.provincia : '');
+      q('#ubKSen').textContent = x.online ? 'En línea' : haceU(x.ms); q('#ubKSen2').textContent = x.fecha ? fU(x.fecha) + ' ' + hU(x.fecha) : '';
+      const ok = conC(x), coord = ok ? Number(x.lat).toFixed(2).replace('.', ',') + ', ' + Number(x.lon).toFixed(2).replace('.', ',') : '';
+      const cerca = ok && lugares.length ? lugares.map(l => ({ l, d: distKm(x.lat, x.lon, l.lat, l.lon) })).sort((a, b) => a.d - b.d)[0] : null;
+      q('#ubPanel').innerHTML = `<div class="ub-ph"><h3>Usuario seleccionado</h3><div class="ub-nav"><button data-n="-1" aria-label="Anterior">${SS.ic.izq}</button><span>${i + 1} / ${U.length}</span><button data-n="1" aria-label="Siguiente">${SS.ic.der}</button></div></div>
+        <div class="ub-perfil">${av(x.usuario, 42)}<span class="us-n"><b>${esc(x.usuario)}</b><small>${esc(inf.nombre || '')}${inf.categoria ? ' · Cat. ' + esc(inf.categoria) : ''}</small></span>${activo(x) ? '<em class="us-bdg ve">● En línea</em>' : '<em class="us-bdg">Inactivo</em>'}</div>
+        <div class="ub-filas">
+          <div><span>${SS.ic.reloj}Última señal</span><b>${x.online ? 'En línea ahora' : haceU(x.ms)} <small>${esc(hU(x.fecha))}</small></b></div>
+          <div><span>${UI.cel}Dispositivo</span><b>${esc(x.dispositivo || '—')}</b></div>
+          <div><span>${SS.ic.mapa}Ubicación</span><b>${esc(x.ciudad || 'Sin identificar')}${x.provincia ? ' · ' + esc(x.provincia) : ''}</b></div>
+          ${cerca ? `<div><span>${UI.obra}Lugar más cerca</span><b>${esc(cerca.l.nombre)} <small>a ${cerca.d < 1 ? 'menos de 1' : Math.round(cerca.d)} km</small></b></div>` : ''}
+          <div><span>${UI.tgt}Coordenadas</span><b>${ok ? coord : 'Sin coordenadas'}</b></div>
+          <div><span>${UI.vivo}Registros</span><b>${mis.length} <small>en ${R.dias} días</small></b></div></div>
+        <h3 class="ub-h">Historial reciente</h3>
+        <div class="ub-tl">${mis.length ? mis.slice(-6).reverse().map((z, k) => `<button data-ir="${z.la},${z.lo}"><i class="${k ? '' : 'on'}"></i><span><b>${esc(z.c || 'Sin identificar')}</b><em>${esc(fU(z.t))} · ${esc(hU(z.t))}</em></span></button>`).join('') : '<p class="sub">Sin registros todavía.</p>'}</div>
+        <div class="ub-acc"><button class="btn" data-cen ${ok ? '' : 'disabled'}>${UI.tgt} Centrar</button>${ok ? `<a class="us-b" href="https://www.google.com/maps/search/?api=1&query=${x.lat}%2C${x.lon}" target="_blank" rel="noopener">${SS.ic.mapa} Google Maps</a>` : ''}</div>`;
+      q('#ubLista').innerHTML = U.map(u => `<button class="ub-fila${u.usuario === sel ? ' on' : ''}" data-uu="${esc(u.usuario)}">${av(u.usuario, 34)}<span class="us-n"><b>${esc(u.usuario)}</b><small>${esc(u.ciudad || 'Sin ubicación')}${u.provincia ? ' · ' + esc(u.provincia) : ''}</small></span>${activo(u) ? '<em class="us-bdg ve">● En línea</em>' : `<small class="sub">${haceU(u.ms)}</small>`}</button>`).join('');
+    }
+    function marcas() {
+      if (!mapa) return;
+      if (capa) capa.clearLayers(); else capa = window.L.layerGroup().addTo(mapa);
+      const Lf = window.L, mis = P.filter(z => z.u === sel).sort((a, b) => a.ms - b.ms);
+      lugares.forEach(l => Lf.marker([l.lat, l.lon], { icon: Lf.divIcon({ className: 'ub-ic', html: '<span class="ub-lug"></span>', iconSize: [16, 16], iconAnchor: [8, 8] }) }).addTo(capa).bindTooltip(esc(l.nombre)));
+      if (mis.length > 1) Lf.polyline(mis.map(z => [z.la, z.lo]), { color: '#9CA3AF', weight: 2.5, opacity: .9, dashArray: '6 6' }).addTo(capa);
+      mis.slice(0, -1).forEach(z => Lf.circleMarker([z.la, z.lo], { radius: 4, color: '#fff', weight: 1, fillColor: '#9CA3AF', fillOpacity: .9 }).addTo(capa).bindTooltip(esc(fU(z.t)) + ' ' + esc(hU(z.t))));
+      U.filter(conC).forEach(x => {
+        const es = x.usuario === sel;
+        const m = Lf.marker([x.lat, x.lon], { icon: Lf.divIcon({ className: 'ub-ic', html: '<span class="ub-pt' + (es ? ' sel' : '') + (activo(x) ? ' act' : '') + '"></span>', iconSize: [30, 30], iconAnchor: [15, 15] }), zIndexOffset: es ? 1000 : 0, title: x.usuario }).addTo(capa);
+        m.on('click', () => elegir(x.usuario, true));
+        if (es) m.bindTooltip('<b>' + esc(x.usuario) + '</b><br>' + esc(x.ciudad || '') + ' · ' + (x.online ? 'En línea' : haceU(x.ms)), { permanent: true, direction: 'top', offset: [0, -14], className: 'ub-etq' });
+      });
+    }
+    const centrar = z => { const x = U.find(u => u.usuario === sel); if (mapa && x && conC(x)) mapa.flyTo([x.lat, x.lon], z || 12, { duration: .8 }); };
+    const verTodos = () => { if (!mapa) return; const pts = U.filter(conC).map(x => [x.lat, x.lon]).concat(lugares.map(l => [l.lat, l.lon])); if (pts.length) try { mapa.fitBounds(pts, { padding: [50, 50], maxZoom: 11 }); } catch (_) { } };
+    const elegir = (n, volar) => { sel = n; panel(); marcas(); if (volar) centrar(12); };
+    const capaBase = () => {
+      if (!mapa) return; if (base) mapa.removeLayer(base);
+      base = sat ? window.L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18, attribution: 'Imágenes © Esri' })
+        : window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' });
+      base.addTo(mapa); base.bringToBack();
+    };
+    // estadísticas
+    const maxC = Math.max(1, ...C.map(x => x.visitas));
+    q('#ubCiu').innerHTML = C.slice(0, 8).map(x => `<div class="ub-ci"><div><b>${esc(x.ciudad)}</b>${x.provincia ? ' <small>· ' + esc(x.provincia) + '</small>' : ''}<span>${x.visitas} ${x.visitas === 1 ? 'uso' : 'usos'}</span></div><div class="ub-bar"><i style="width:${Math.max(4, Math.round(x.visitas / maxC * 100))}%"></i></div><small>${x.usuarios.map(esc).join(', ')} · último: ${fU(x.ultima)}</small></div>`).join('') || '<p class="sub">Sin datos.</p>';
+    const d14 = []; for (let i = 13; i >= 0; i--) { const d = new Date(ahora - i * 864e5); d14.push({ k: d.getFullYear() + '-' + SS.pad(d.getMonth() + 1) + '-' + SS.pad(d.getDate()), n: 0, d: d.getDate() }); }
+    P.forEach(z => { const o = d14.find(d => d.k === String(z.t || '').split(' ')[0]); if (o) o.n++; });
+    const mx = Math.max(1, ...d14.map(d => d.n));
+    q('#ubAct').innerHTML = '<div class="ub-col">' + d14.map(d => `<div data-tip="${esc('<b>' + fU(d.k) + '</b><div>' + d.n + ' registros</div>')}"><i style="height:${d.n ? Math.max(8, Math.round(d.n / mx * 100)) : 3}%" class="${d.n ? '' : 'z'}"></i><span>${d.d}</span></div>`).join('') + '</div>';
+    const dv = {}; U.forEach(u => { const k = String(u.dispositivo || 'Sin dato').split(' ')[0] || 'Sin dato'; dv[k] = (dv[k] || 0) + 1; });
+    q('#ubDis').innerHTML = Object.keys(dv).sort((a, b) => dv[b] - dv[a]).map(k => `<div class="fila"><span>${esc(k)}</span><b class="num">${dv[k]}</b></div>`).join('');
+    // eventos
+    cont.addEventListener('click', e => {
+      const t = e.target; let b;
+      if ((b = t.closest('[data-uu]'))) return elegir(b.dataset.uu, true);
+      if ((b = t.closest('[data-n]'))) { const i = U.findIndex(u => u.usuario === sel); return elegir(U[(i + Number(b.dataset.n) + U.length) % U.length].usuario, true); }
+      if ((b = t.closest('[data-ir]'))) { const [la, lo] = b.dataset.ir.split(',').map(Number); if (mapa) mapa.flyTo([la, lo], 14, { duration: .8 }); return; }
+      if (t.closest('[data-cen]')) return centrar(14);
+      if (t.closest('[data-todos]')) return verTodos();
+      if ((b = t.closest('[data-cap]'))) { sat = b.dataset.cap === 's'; cont.querySelectorAll('[data-cap]').forEach(z => z.classList.toggle('on', z === b)); return capaBase(); }
+      if ((b = t.closest('[data-rs]'))) { q('#ubRes').hidden = true; q('#ubBus').value = ''; return elegir(b.dataset.rs, true); }
+    });
+    const bus = q('#ubBus'), res = q('#ubRes');
+    bus.addEventListener('input', () => {
+      const t = bus.value.trim().toLowerCase(); if (!t) { res.hidden = true; return; }
+      const f = U.filter(u => (u.usuario + ' ' + (u.ciudad || '') + ' ' + (u.provincia || '') + ' ' + ((info[u.usuario] || {}).nombre || '')).toLowerCase().includes(t)).slice(0, 6);
+      res.innerHTML = f.length ? f.map(u => `<button data-rs="${esc(u.usuario)}"><b>${esc(u.usuario)}</b><span>${esc(u.ciudad || '')}</span></button>`).join('') : '<p>Sin resultados</p>'; res.hidden = false;
+    });
+    bus.addEventListener('keydown', e => { if (e.key === 'Enter') { const x = res.querySelector('[data-rs]'); if (x) x.click(); } });
+    panel();
+    const el = q('#ubMapa');
+    if (!await cargarLeaflet() || !el.isConnected) { if (el.isConnected) el.innerHTML = '<p class="vacio">No se pudo cargar el mapa. Revisá tu conexión.</p>'; return; }
+    mapa = window.L.map(el, { zoomControl: true, worldCopyJump: true }).setView([-38.9, -68.6], 6);
+    capaBase(); marcas(); verTodos();
+    [60, 400, 900].forEach(t => setTimeout(() => { try { mapa.invalidateSize(); } catch (_) { } }, t));
+  };
+  function distKm(a, b, c, d) { const r = x => x * Math.PI / 180, R = 6371, dl = r(c - a), dn = r(d - b); const h = Math.sin(dl / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
+
   // ================= COMPARAR USUARIOS (como Finance: uso de la app; y además horas y sueldos) =================
   const fDur = m => { m = Math.round(m); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : ''); };
   const fEje = n => SS.fmtN(n, n > 0 && n < 10 && n % 1 ? 1 : 0);
@@ -190,8 +378,8 @@
   }
   SS.pantallas['admin-comparar'] = async () => {
     const modo = SS.estado.cmpUModo || 'uso', dias = SS.estado.cmpUDias || 30, mes = SS.estado.mesCmp || SS.masMeses(SS.mesISO(), -1);
-    const v = SS.pintar('admin-comparar', 'Comparar usuarios', modo === 'uso' ? 'Tiempo de uso y horarios entre los usuarios que elijas' : 'Horas y sueldo de cada uno · ' + nombreMes(mes),
-      `<div class="ub-top">${volverUsu}<div class="segs ub-seg"><button data-m="uso" class="${modo === 'uso' ? 'on' : ''}">Uso de la app</button><button data-m="sueldo" class="${modo === 'sueldo' ? 'on' : ''}">Horas y sueldos</button></div><span class="esp"></span>
+    const v = SS.pintar('admin-comparar', 'Usuarios', 'Administración de cuentas',
+      cabSub('Comparar usuarios', modo === 'uso' ? 'Tiempo de uso y horarios entre los usuarios que elijas' : 'Horas y sueldo de cada uno · ' + nombreMes(mes)) + `<div class="ub-top"><div class="segs ub-seg"><button data-m="uso" class="${modo === 'uso' ? 'on' : ''}">Uso de la app</button><button data-m="sueldo" class="${modo === 'sueldo' ? 'on' : ''}">Horas y sueldos</button></div><span class="esp"></span>
         ${modo === 'uso' ? `<div class="chips">${[7, 30, 90, 365].map(d => `<button class="chip${d === dias ? ' on' : ''}" data-d="${d}">${d === 365 ? '1 año' : d + ' días'}</button>`).join('')}</div>` : SS.mesbarHTML(mes)}</div><div id="cc"><div class="esqueleto"></div></div>`);
     if (modo === 'sueldo') SS.conectarMesbar(v, () => mes, m => { SS.estado.mesCmp = m; SS.ir(); });
     v.addEventListener('click', e => {
