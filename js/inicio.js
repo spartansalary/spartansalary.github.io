@@ -112,7 +112,7 @@
       <div class="solo-web hero-mes">${SS.mesbarHTML(mes)}</div>
       <div class="hero-g">
         <a href="#francos"><small>Francos a favor</small><b class="h" style="color:var(--c100)">${pend}</b></a>
-        <a href="#deuda"><small>Te deben</small><b class="h" style="color:${totDeuda > 0 ? 'var(--fer)' : 'var(--tx)'}">${totDeuda > 0 ? fmtPesos(totDeuda) : '$ 0'}</b></a>
+        <a href="#deuda"><small>Te deben</small><b class="h" style="color:${totDeuda > 0 ? 'var(--fer)' : 'var(--tx)'}">${totDeuda > 0 ? fmtPesos(totDeuda) : '0$'}</b></a>
         <a href="#recibo?m=${mes}"><small>Recibo ${esc(SS.MESES[Number(SS.masMeses(mes, SS.desfasePago()).slice(5)) - 1].toLowerCase())}</small><b class="h" style="color:${rec ? (rec.resumen.bruto - L.bruto < -1 ? 'var(--bad)' : 'var(--acc)') : 'var(--tx3)'}">${rec ? (rec.resumen.bruto - L.bruto < -1 ? 'Revisar' : 'OK') : 'Subir'}</b></a>
       </div>
     </section>

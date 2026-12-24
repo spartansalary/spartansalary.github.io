@@ -180,7 +180,7 @@
 
     // revisar y corregir lo leído antes de guardar
     function revisar(r) {
-      const campo = (k, n, valor, tipo) => `<label class="campo" style="margin-bottom:8px"><span>${esc(n)}</span><input class="in num" inputmode="decimal" data-${tipo}="${k}" value="${valor == null ? '' : String(valor).replace('.', ',')}"></label>`;
+      const campo = (k, n, valor, tipo) => `<label class="campo" style="margin-bottom:8px"><span>${esc(n)}</span><input class="in num${tipo === 'm' ? ' monto' : ''}" inputmode="decimal" data-${tipo}="${k}" value="${valor == null ? '' : tipo === 'm' ? SS.fmtMonto(valor) : String(valor).replace('.', ',')}"></label>`;
       const { h, cerrar } = SS.hoja(`<h2>Revisá el recibo de ${esc(nombreMes(mesRec))}</h2><p class="sub" style="margin-top:-6px">Se compara con las horas de ${esc(nombreMes(mes).toLowerCase())}.</p>
         <p class="sub" style="margin-top:-6px">${r.conceptos ? 'Esto es lo que se leyó del PDF. Corregí lo que haga falta.' : 'Escribí lo que dice tu recibo.'}</p>
         <p class="k" style="margin:12px 0 8px">Horas</p><div class="segs" style="flex-wrap:wrap">${['e50', 'e50n', 'e100', 'e100n'].map(k => `<div style="flex:1 1 45%">${campo(k, { e50: 'Extras 50%', e50n: '50% nocturnas', e100: 'Extras 100%', e100n: '100% nocturnas' }[k], r.horas[k], 'h')}</div>`).join('')}</div>
@@ -285,13 +285,13 @@
       const { h, cerrar } = SS.hoja(`<h2>${x.id ? 'Editar' : 'Nueva'} deuda</h2>
         <label class="campo"><span>Período (mes trabajado)</span><input class="in" type="month" name="periodo" value="${x.periodo}"></label>
         <label class="campo"><span>Concepto</span><input class="in" name="concepto" maxlength="80" value="${esc(x.concepto)}"></label>
-        <div class="segs"><label class="campo" style="flex:1"><span>Horas</span><input class="in" type="number" step="0.25" name="horas" value="${x.horas}"></label><label class="campo" style="flex:1"><span>Monto $</span><input class="in" type="number" step="0.01" name="monto" value="${x.monto}"></label></div>
+        <div class="segs"><label class="campo" style="flex:1"><span>Horas</span><input class="in" type="number" step="0.25" name="horas" value="${x.horas}"></label><label class="campo" style="flex:1"><span>Monto</span><input class="in monto" inputmode="decimal" name="monto" value="${x.monto ? SS.fmtMonto(x.monto) : ''}"></label></div>
         <label class="campo"><span>Estado</span><select class="in" name="estado">${['pendiente', 'cobrado', 'perdido'].map(s => `<option ${x.estado === s ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
         <label class="campo"><span>Cobrado en (si ya lo cobraste)</span><input class="in" type="month" name="cobradoEn" value="${x.cobradoEn || ''}"></label>
         <div class="acciones">${x.id ? '<button class="btn peligro" data-borrar>Borrar</button>' : '<button class="btn sec" data-cerrar>Cancelar</button>'}<button class="btn" data-ok>Guardar</button></div>`);
       h.querySelector('[data-ok]').onclick = e => SS.conBoton(e.currentTarget, async () => {
         const q = n => h.querySelector(`[name=${n}]`).value;
-        SS.D().deuda = await SS.api('guardarDeuda', { id: x.id, periodo: q('periodo'), concepto: q('concepto'), horas: Number(q('horas')) || 0, monto: Number(q('monto')) || 0, estado: q('estado'), cobradoEn: q('cobradoEn') });
+        SS.D().deuda = await SS.api('guardarDeuda', { id: x.id, periodo: q('periodo'), concepto: q('concepto'), horas: Number(q('horas')) || 0, monto: SS.numAR(q('monto')) || 0, estado: q('estado'), cobradoEn: q('cobradoEn') });
         cerrar(); SS.toast('Guardado'); SS.ir();
       });
       const b = h.querySelector('[data-borrar]'); if (b) b.onclick = e => SS.conBoton(e.currentTarget, async () => { SS.D().deuda = await SS.api('borrarDeuda', x.id); cerrar(); SS.ir(); });

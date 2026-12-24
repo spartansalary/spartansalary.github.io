@@ -83,12 +83,12 @@
       if (a === 'cobrar') {
         const c = u.cobro || {};
         const { h, cerrar } = SS.hoja(`<h2>Cobrar · ${esc(u.usuario)}</h2><p class="sub" style="margin-top:-6px">Se paga el día 1 de cada mes. Mientras no pague, la app le pide el pago y no lo deja seguir.</p>
-          <label class="campo"><span>Monto mensual a cobrar ($) · 0 para dejar de cobrar</span><input class="in num" name="monto" inputmode="numeric" value="${c.monto ? Math.round(c.monto) : ''}"></label>
+          <label class="campo"><span>Monto mensual a cobrar ($) · 0 para dejar de cobrar</span><input class="in num monto" name="monto" inputmode="decimal" value="${c.monto ? SS.fmtMonto(Math.round(c.monto)) : ''}"></label>
           <label class="campo"><span>Alias o CBU donde recibir la transferencia</span><input class="in" name="destino" autocapitalize="none" value="${esc(c.destino || L.destinoCobro || '')}" placeholder="tu.alias o 22 números"></label>
           <p class="sub" style="font-size:12px">Queda guardado solo en tu planilla, no en el código de la app.</p>
           <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Guardar</button></div>`);
         h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => {
-          const m = Number(String(h.querySelector('[name=monto]').value).replace(/\./g, '').replace(',', '.')) || 0;
+          const m = SS.numAR(h.querySelector('[name=monto]').value) || 0;
           await SS.api('adminCobrar', u.usuario, m, h.querySelector('[name=destino]').value); cerrar(); SS.toast(m > 0 ? 'Cobro guardado. Le avisamos a ' + u.usuario : 'Ya no se le cobra'); await recargar();
         });
         return;
@@ -148,10 +148,10 @@
       <section class="c g6"><div class="tit"><h3>Escala salarial y bono productividad</h3><span class="tag">Desde ${esc(nombreMes(mes))}</span></div>
         <p class="sub" style="margin-top:0">Si dejás un valor igual al que rige, no cambia nada. Las paritarias cargadas después de esta escala se suman solas.</p>
         <div class="esc-fila esc-cab"><span>Cat.</span><span>Básico</span><span>Bono prod. / unidad</span><span></span></div>
-        ${CATS.map(c => { const e = esc1(c), bp = val('bonoProd_' + c); return `<div class="esc-fila"><b>${c}</b><input class="in num" inputmode="decimal" data-cat="${c}" value="${e ? e.basico : ''}" placeholder="Básico ${c}" aria-label="Básico ${c}"><input class="in num" inputmode="decimal" data-prod="${c}" value="${bp ? bp.valor : ''}" placeholder="—" aria-label="Bono productividad ${c} por unidad"><small class="sub">${e ? 'rige ' + MES_C[Number(e.desde.slice(5)) - 1].toLowerCase() + ' ' + e.desde.slice(2, 4) : ''}</small></div>`; }).join('')}
+        ${CATS.map(c => { const e = esc1(c), bp = val('bonoProd_' + c); return `<div class="esc-fila"><b>${c}</b><input class="in num monto" inputmode="decimal" data-cat="${c}" value="${e ? SS.fmtMonto(e.basico) : ''}" placeholder="Básico ${c}" aria-label="Básico ${c}"><input class="in num monto" inputmode="decimal" data-prod="${c}" value="${bp ? SS.fmtMonto(bp.valor) : ''}" placeholder="—" aria-label="Bono productividad ${c} por unidad"><small class="sub">${e ? 'rige ' + MES_C[Number(e.desde.slice(5)) - 1].toLowerCase() + ' ' + e.desde.slice(2, 4) : ''}</small></div>`; }).join('')}
         <button class="btn ancho" data-escala>Guardar escala desde ${esc(nombreMes(mes))}</button></section>
       <section class="c g6"><div class="tit"><h3>Valores generales</h3><span class="tag">Desde ${esc(nombreMes(mes))}</span></div>
-        ${Object.keys(claves).filter(k => !/^bonoProd_/.test(k)).map(k => { const x = val(k); return `<label class="campo" style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><span style="flex:1;margin:0">${esc(claves[k])}</span><input class="in num" style="max-width:170px" inputmode="decimal" data-val="${k}" value="${x ? x.valor : ''}" placeholder="${k === 'presentismo' ? '0,06' : '0'}"></label>`; }).join('')}
+        ${Object.keys(claves).filter(k => !/^bonoProd_/.test(k)).map(k => { const x = val(k); return `<label class="campo" style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><span style="flex:1;margin:0">${esc(claves[k])}</span><input class="in num${['antiguedadPct', 'presentismo', 'pctSindical', 'pctSolidario', 'pctMutual'].includes(k) ? '' : ' monto'}" style="max-width:170px" inputmode="decimal" data-val="${k}" value="${x ? (['antiguedadPct', 'presentismo', 'pctSindical', 'pctSolidario', 'pctMutual'].includes(k) ? String(x.valor).replace('.', ',') : SS.fmtMonto(x.valor)) : ''}" placeholder="${k === 'presentismo' ? '0,06' : '0'}"></label>`; }).join('')}
         <p class="sub">Presentismo como fracción (0,06 = 6%). Antigüedad en % por año.</p><button class="btn ancho" data-valores>Guardar valores desde ${esc(nombreMes(mes))}</button></section>
       <section class="c g6"><div class="tit"><h3>Paritarias</h3><button class="btn chico" data-npar>Nueva</button></div>
         ${(cfg.paritarias || []).slice().sort((a, b) => b.mes.localeCompare(a.mes)).map(p => `<div class="fila"><span><b>${esc(p.nombre)}</b> · ${esc(nombreMes(p.mes))} · +${SS.fmtN(p.pct)}%<br><small class="sub">${p.remunerativo ? 'Remunerativo' : 'No remunerativo' + (p.pasaAlBasico ? ', pasa al básico en ' + esc(nombreMes(p.pasaAlBasico)) : '')}</small></span>

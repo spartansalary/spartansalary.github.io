@@ -150,7 +150,7 @@
     const tot = (L, k, hastaMes) => L.filter(m => !hastaMes || m.mes.slice(5) <= hastaMes).reduce((t, m) => t + (m[k] || 0), 0);
     const pct = (a, b) => b ? Math.round((a / b - 1) * 100) : null;
     const delta = (a, b, txt, menosEsMejor) => { const p = pct(a, b); if (p == null || !isFinite(p)) return '<small class="cmp-d">Sin datos para comparar</small>'; const bueno = menosEsMejor ? p <= 0 : p >= 0; return `<small class="cmp-d ${bueno ? 'pos' : 'neg'}">${p >= 0 ? '▲' : '▼'} ${Math.abs(p)}% ${txt}</small>`; };
-    const millones = n => '$ ' + SS.fmtN(n / 1e6, 1) + ' M';
+    const millones = n => SS.fmtN(n / 1e6, 1) + ' M$';
     let graf, kpis, tablaTit, A, B, nA, nB;
     if (modo === 'anio') {
       const hastaMes = anio === mesHoy.slice(0, 4) ? mesHoy.slice(5) : '12';
