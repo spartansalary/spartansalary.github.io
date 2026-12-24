@@ -168,14 +168,25 @@
       try { datos = JSON.parse(decodeURIComponent(escape(atob(cod.replace(/-/g, '+').replace(/_/g, '/'))))); } catch (_) { SS.toast('El enlace de valores no es válido', true); return; }
       const meses = Object.keys(datos).filter(m => /^\d{4}-\d{2}$/.test(m)).sort();
       const ks = [...new Set(meses.flatMap(m => Object.keys(datos[m]).filter(k => claves[k])))];
-      if (!meses.length || !ks.length) { SS.toast('El enlace no trae valores', true); return; }
+      // básicos de la escala: claves escala_<CAT>
+      const es = [...new Set(meses.flatMap(m => Object.keys(datos[m]).filter(k => /^escala_/.test(k) && CATS.includes(k.slice(7)))))];
+      const nom = k => /^escala_/.test(k) ? 'Básico ' + k.slice(7) : claves[k];
+      if (!meses.length || (!ks.length && !es.length)) { SS.toast('El enlace no trae valores', true); return; }
       const { h, cerrar } = SS.hoja(`<h2>Cargar valores de referencia</h2><p class="sub" style="margin-top:-6px">Se guardan desde cada mes y los podés cambiar cuando quieras en esta pantalla.</p>
-        <div class="scrollx"><table class="tabla"><thead><tr><th>Desde</th>${ks.map(k => `<th class="d">${esc(claves[k])}</th>`).join('')}</tr></thead>
-        <tbody>${meses.map(m => `<tr><td>${esc(nombreMes(m))}</td>${ks.map(k => `<td class="d">${datos[m][k] == null ? '' : SS.fmtPesos(datos[m][k], true)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+        <div class="scrollx"><table class="tabla"><thead><tr><th>Desde</th>${es.concat(ks).map(k => `<th class="d">${esc(nom(k))}</th>`).join('')}</tr></thead>
+        <tbody>${meses.map(m => `<tr><td>${esc(nombreMes(m))}</td>${es.concat(ks).map(k => `<td class="d">${datos[m][k] == null ? '' : SS.fmtPesos(datos[m][k], true)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
         <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Cargar valores</button></div>`);
       h.querySelector('[data-cerrar]').addEventListener('click', () => { history.replaceState(null, '', '#admin-config'); });
       h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => {
         let c;
+        for (const m of meses) {
+          // la escala de un mes se guarda entera: se suman las categorías que ya estaban cargadas ese mes
+          const nuevas = es.filter(k => datos[m][k] != null).map(k => ({ cat: k.slice(7), basico: Number(datos[m][k]) }));
+          if (nuevas.length) {
+            const prev = (cfg.escala || []).filter(x => x.desde === m && !nuevas.some(n => n.cat === x.cat)).map(x => ({ cat: x.cat, basico: x.basico }));
+            c = await SS.api('adminGuardarEscala', m, prev.concat(nuevas)); cfg.escala = c.escala;
+          }
+        }
         for (const m of meses) { const o = {}; ks.forEach(k => { if (datos[m][k] != null) o[k] = Number(datos[m][k]); }); if (Object.keys(o).length) c = await SS.api('adminGuardarValores', m, o); }
         cerrar(); SS.toast('Valores cargados'); SS.D().config = c; history.replaceState(null, '', '#admin-config'); SS.ir();
       });

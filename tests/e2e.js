@@ -56,6 +56,15 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     const s = await a.evaluate(() => SSMotor.sueldoDe('2026-07', 'VI', SS.D().config, {}).viandas);
     if (s.v8 !== 3333 || s.v10 !== 2222 || s.desayuno !== 444) throw new Error('valores importados: ' + JSON.stringify(s));
   });
+  await paso('importar escala por enlace (sin borrar las otras categorías)', async () => {
+    const antes = await a.evaluate(() => SS.D().config.escala.filter(x => x.desde === '2026-01').length);
+    const cod = Buffer.from(JSON.stringify({ '2026-01': { escala_XII: 5150000 }, '2026-05': { escala_XII: 5500000 } })).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    await a.goto(B + '#inicio'); await a.goto(B + '#admin-config?importar=' + cod); await a.waitForSelector('.hoja [data-ok]'); await foto(a, '05c-importar-escala');
+    await a.click('.hoja [data-ok]'); await a.waitForFunction(() => location.hash === '#admin-config' && !document.querySelector('.hoja'));
+    const r = await a.evaluate(() => ({ ene: SS.D().config.escala.filter(x => x.desde === '2026-01'), xii: SSMotor.sueldoDe('2026-06', 'XII', SS.D().config, {}).basico, vi: SSMotor.sueldoDe('2026-01', 'VI', SS.D().config, {}).basico }));
+    if (r.ene.length !== antes || r.ene.find(x => x.cat === 'XII').basico !== 5150000 || r.vi !== 3900000) throw new Error('escala importada: ' + JSON.stringify(r));
+    if (!(r.xii >= 5500000)) throw new Error('escala mayo: ' + r.xii);
+  });
   await paso('registro', async () => {
     await u.goto(B); await u.waitForSelector('#aReg'); await u.click('#aReg');
     await u.fill('[name=nombre]', 'Juan'); await u.fill('[name=apellido]', 'Ejemplo'); await u.fill('[name=usuario]', 'juan'); await u.fill('[name=email]', 'juan@gmail.com');

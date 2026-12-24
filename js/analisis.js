@@ -213,6 +213,28 @@
     const totalPar = par.reduce((t, p) => t + p.pct, 0);
     const evol = Array.from({ length: 12 }, (_, i) => { const m = masMeses(hoy, i - 9); const s = SSMotor.sueldoDe(m, cat, cfg, SS.perfilCalc()); return { mes: m, etiqueta: nombreMes(m), corto: MES_C[Number(m.slice(5)) - 1], b: s.basico, nr: s.paritariaNoRem }; });
     const a = evol[0].b, z = evol[9].b;
+    // Historial de aumentos: se deduce de la escala y de los valores que cargó el administrador (cuándo, cuánto y en qué ítems)
+    const historial = (() => {
+      const series = { basico: (cfg.escala || []).filter(x => x.cat === cat).map(x => ({ desde: x.desde, v: x.basico })) };
+      ['pazSocial', 'adicionalCampo', 'asigVdaCompFija', 'asigVacaMuerta', 'v8', 'v10', 'desayuno', 'merienda', 'v22'].forEach(k => { series[k] = (cfg.valores || []).filter(x => x.clave === k).map(x => ({ desde: x.desde, v: Number(x.valor) })); });
+      const NOM = { basico: 'Básico', pazSocial: 'Paz social', adicionalCampo: 'Adicional torre/campo', asigVdaCompFija: 'Asig. vianda comp. fija', asigVacaMuerta: 'Asignación Vaca Muerta' };
+      const VI = ['v8', 'v10', 'desayuno', 'merienda', 'v22'];
+      const porMes = {};
+      Object.entries(series).forEach(([k, arr]) => {
+        arr = arr.filter(x => x.v > 0).sort((a, b) => a.desde.localeCompare(b.desde));
+        for (let i = 1; i < arr.length; i++) {
+          const pct = Math.round((arr[i].v / arr[i - 1].v - 1) * 10000) / 100;
+          (porMes[arr[i].desde] = porMes[arr[i].desde] || []).push({ k, pct, de: arr[i - 1].v, a: arr[i].v });
+        }
+      });
+      return Object.keys(porMes).sort().reverse().map(m => {
+        const it = porMes[m], grupos = {};
+        it.forEach(x => { const g = SS.fmtN(x.pct, 2); (grupos[g] = grupos[g] || []).push(x.k); });
+        const nombres = ks => { const vi = ks.filter(k => VI.includes(k)); return ks.filter(k => !VI.includes(k)).map(k => NOM[k]).concat(vi.length === VI.length ? ['Viandas y comidas'] : vi.map(k => ({ v8: 'Vianda 8 h', v10: 'Vianda 10 h', desayuno: 'Desayuno', merienda: 'Merienda', v22: 'Vianda 22 h' })[k])); };
+        const b = it.find(x => x.k === 'basico');
+        return { mes: m, b, grupos: Object.entries(grupos).sort((x, y) => parseFloat(y[0].replace(',', '.')) - parseFloat(x[0].replace(',', '.'))).map(([g, ks]) => ({ pct: g, items: nombres(ks) })) };
+      }).filter(h => h.grupos.some(g => g.pct !== '0' && g.pct !== '0,00'));
+    })();
     const opcMes = (val, vacio) => (vacio ? `<option value="">Sin fecha de fin</option>` : '') + Array.from({ length: 31 }, (_, i) => masMeses(hoy, i - 18)).map(m => `<option value="${m}"${m === val ? ' selected' : ''}>${esc(nombreMes(m))}</option>`).join('');
     const v = SS.pintar('aumentos', 'Aumentos y paritarias', 'Paritaria vigente · ' + SS.CAT_LBL(cat), '<div id="au"></div>');
     const cont = v.querySelector('#au');
@@ -236,6 +258,10 @@
         <span class="k" style="margin:14px 0 8px">¿A qué ítems se aplica?</span>
         <div class="au-items">${ITEMS_AUM.map(([k, n, d]) => `<label class="chk"><input type="checkbox" data-item="${k}" ${nuevo.items.includes(k) ? 'checked' : ''}><span><b>${n}</b><small>${d}</small></span></label>`).join('')}</div>
         <button class="btn ancho al-pie" data-guardar-aum style="margin-top:16px">Guardar aumento</button></section>
+      <section class="c g12 col au-hist"><div class="tit"><span class="k">Historial de aumentos · ${esc(SS.CAT_LBL(cat).toLowerCase())}</span><span class="sub">Sale de las escalas y valores cargados</span></div>
+        ${historial.length ? historial.map(h => `<div class="auh-f"><div class="auh-m"><b class="h">${esc(nombreMes(h.mes))}</b>${h.b ? `<small>Básico ${fmtPesos(h.b.de)} → ${fmtPesos(h.b.a)}</small>` : ''}</div>
+          <div class="auh-g">${h.grupos.map(g => `<div class="${g.pct === '0' || g.pct === '0,00' ? 'auh-0' : g.pct.startsWith('-') ? 'auh-neg' : ''}"><b class="num">${g.pct === '0' || g.pct === '0,00' ? 'Sin cambio' : (g.pct.startsWith('-') ? '' : '+') + g.pct + '%'}</b><span>${g.items.map(esc).join(' · ')}</span></div>`).join('')}</div></div>`).join('')
+        : '<p class="vacio">Todavía no hay aumentos para mostrar: aparecen cuando el administrador carga escalas o valores de más de un mes.</p>'}</section>
       <section class="c g5 col"><div class="tit"><span class="k">Tus aumentos</span><span class="sub">Se suman a la paritaria en todos los cálculos</span></div>
         ${propios.length ? `<div class="au-lista">${propios.slice().sort((x, y) => y.desde.localeCompare(x.desde)).map(p => `<div class="au-f ${p.desde > hoy ? 'prox' : 'ok'}"><b class="au-pct h">${SS.fmtN(p.pct)}%</b>
           <div><b>${esc(periodo(p.desde, p.rem ? '' : p.hasta))}</b><small>${p.rem ? 'Remunerativo' : 'No remunerativo' + (p.pasaAlBasico && p.hasta ? ' · pasa al básico en ' + MES_C[Number(masMeses(p.hasta, 1).slice(5)) - 1].toLowerCase() : '')} · ${(p.items || []).map(k => (ITEMS_AUM.find(x => x[0] === k) || [k, k])[1].split(',')[0].toLowerCase()).join(', ')}</small></div>

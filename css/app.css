@@ -1336,3 +1336,14 @@ html[data-tema="dia"] .mcal .mc .ci.sol { color: #C98A00; } html[data-tema="dia"
 .dg-atras-f .btn { width: auto; margin: 0; }
 @media (max-width: 560px) { .dg-atras-f .btn { width: 100%; } }
 .sem6 small em { font-style: normal; }
+
+/* ===== Aumentos: historial deducido de escalas y valores ===== */
+.auh-f { display: grid; grid-template-columns: 220px 1fr; gap: 16px; padding: 14px 0; border-top: 1px solid var(--line3); }
+.auh-f:first-of-type { border-top: 0; }
+.auh-m b { display: block; font-size: 17px; } .auh-m small { font-size: 12px; color: var(--tx3); }
+.auh-g { display: flex; flex-direction: column; gap: 8px; }
+.auh-g > div { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: baseline; }
+.auh-g b { color: var(--acc); font-size: 17px; } .auh-g span { font-size: 13.5px; color: var(--tx2); }
+.auh-g .auh-0 b { color: var(--tx3); font-size: 14px; }
+@media (max-width: 700px) { .auh-f { grid-template-columns: 1fr; gap: 8px; } .auh-g > div { grid-template-columns: 84px 1fr; } }
+.auh-g .auh-neg b { color: var(--bad); }
