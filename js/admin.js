@@ -175,21 +175,26 @@
       const { h, cerrar } = SS.hoja(`<h2>Cargar valores de referencia</h2><p class="sub" style="margin-top:-6px">Se guardan desde cada mes y los podés cambiar cuando quieras en esta pantalla.</p>
         <div class="scrollx"><table class="tabla"><thead><tr><th>Desde</th>${es.concat(ks).map(k => `<th class="d">${esc(nom(k))}</th>`).join('')}</tr></thead>
         <tbody>${meses.map(m => `<tr><td>${esc(nombreMes(m))}</td>${es.concat(ks).map(k => `<td class="d">${datos[m][k] == null ? '' : SS.fmtPesos(datos[m][k], true)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+        <p class="sub imp-aviso" hidden style="margin:10px 0 0">Se guarda mes por mes en el servidor. Puede tardar alrededor de un minuto: no cierres esta ventana.</p>
         <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Cargar valores</button></div>`);
       h.querySelector('[data-cerrar]').addEventListener('click', () => { history.replaceState(null, '', '#admin-config'); });
-      h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => {
-        let c;
+      h.querySelector('[data-ok]').onclick = ev => { const btn = ev.currentTarget; SS.conBoton(btn, async () => {
+        // cada mes son uno o dos pedidos al servidor: se muestra el avance para que no parezca trabado
+        const total = meses.filter(m => es.some(k => datos[m][k] != null)).length + meses.filter(m => ks.some(k => datos[m][k] != null)).length;
+        let hechos = 0; const avance = () => { btn.innerHTML = `<span class="loader"><i></i><i></i><i></i></span> Guardando ${Math.min(hechos + 1, total)} de ${total}…`; hechos++; };
+        const aviso = h.querySelector('.imp-aviso'); if (aviso) aviso.hidden = false;
+        let c; avance();
         for (const m of meses) {
           // la escala de un mes se guarda entera: se suman las categorías que ya estaban cargadas ese mes
           const nuevas = es.filter(k => datos[m][k] != null).map(k => ({ cat: k.slice(7), basico: Number(datos[m][k]) }));
           if (nuevas.length) {
             const prev = (cfg.escala || []).filter(x => x.desde === m && !nuevas.some(n => n.cat === x.cat)).map(x => ({ cat: x.cat, basico: x.basico }));
-            c = await SS.api('adminGuardarEscala', m, prev.concat(nuevas)); cfg.escala = c.escala;
+            c = await SS.api('adminGuardarEscala', m, prev.concat(nuevas)); cfg.escala = c.escala; avance();
           }
         }
-        for (const m of meses) { const o = {}; ks.forEach(k => { if (datos[m][k] != null) o[k] = Number(datos[m][k]); }); if (Object.keys(o).length) c = await SS.api('adminGuardarValores', m, o); }
+        for (const m of meses) { const o = {}; ks.forEach(k => { if (datos[m][k] != null) o[k] = Number(datos[m][k]); }); if (Object.keys(o).length) { c = await SS.api('adminGuardarValores', m, o); avance(); } }
         cerrar(); SS.toast('Valores cargados'); SS.D().config = c; history.replaceState(null, '', '#admin-config'); SS.ir();
-      });
+      }); };
     }
     const editarPar = p => {
       p = p || { nombre: '', mes, pct: '', remunerativo: true, pasaAlBasico: '', nota: '' };
