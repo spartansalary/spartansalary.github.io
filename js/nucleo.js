@@ -20,8 +20,8 @@
   const nombreMes = m => { const [y, mm] = m.split('-').map(Number); return MESES[mm - 1].replace(/^./, c => c.toUpperCase()) + ' ' + y; };
   const fechaLarga = f => { const d = new Date(f + 'T12:00:00'); return DIAS[d.getDay()] + ' ' + d.getDate() + ' de ' + MESES[d.getMonth()]; };
   const fechaCorta = f => f ? f.split('-').reverse().join('/') : '';
-  // Montos como en el recibo: puntos de miles, coma decimal y el signo $ al final (1.100.500,20$)
-  const fmtPesos = (n, dec) => (n < 0 ? '−' : '') + Math.abs(Number(n) || 0).toLocaleString('es-AR', { minimumFractionDigits: dec ? 2 : 0, maximumFractionDigits: dec ? 2 : 0 }) + '$';
+  // Montos como en el recibo: puntos de miles, coma decimal y el signo $ adelante ($ 1.100.500,20)
+  const fmtPesos = (n, dec) => (n < 0 ? '−' : '') + '$ ' + Math.abs(Number(n) || 0).toLocaleString('es-AR', { minimumFractionDigits: dec ? 2 : 0, maximumFractionDigits: dec ? 2 : 0 });
   const fmtH = n => { n = Math.round((Number(n) || 0) * 100) / 100; return (Number.isInteger(n) ? n : n.toLocaleString('es-AR', { maximumFractionDigits: 2 })) + ' h'; };
   const fmtN = (n, d) => (Number(n) || 0).toLocaleString('es-AR', { maximumFractionDigits: d == null ? 2 : d });
   /** Número escrito como en Argentina (1.234.567,89) o con punto decimal (0.06). */
@@ -31,8 +31,8 @@
     else if ((t.match(/\./g) || []).length > 1 || /^\d{1,3}\.\d{3}$/.test(t)) t = t.replace(/\./g, '');
     const n = Number(t); return isFinite(n) ? n : null;
   };
-  /** Valor para un campo de monto: 1.201.130$ o 5.500,50$ (vacío si no hay número). */
-  const fmtMonto = v => { const n = typeof v === 'number' ? v : numAR(v); if (n == null || v === '' || v == null) return ''; const d = Math.round(n * 100) % 100 !== 0; return n.toLocaleString('es-AR', { minimumFractionDigits: d ? 2 : 0, maximumFractionDigits: 2 }) + '$'; };
+  /** Valor para un campo de monto: $ 1.201.130 o $ 5.500,50 (vacío si no hay número). */
+  const fmtMonto = v => { const n = typeof v === 'number' ? v : numAR(v); if (n == null || v === '' || v == null) return ''; const d = Math.round(n * 100) % 100 !== 0; return '$ ' + n.toLocaleString('es-AR', { minimumFractionDigits: d ? 2 : 0, maximumFractionDigits: 2 }); };
   // los campos con clase "monto" se ordenan solos al salir: puntos de miles y $
   document.addEventListener('focusout', e => { const i = e.target; if (i && i.classList && i.classList.contains('monto') && i.value.trim()) { const f = fmtMonto(i.value); if (f) i.value = f; } });
   const CAT_LBL = c => c ? 'Categoría ' + c : 'Sin categoría';
