@@ -592,10 +592,22 @@
     let bloques = vig ? JSON.parse(JSON.stringify(vig.bloques)).map(b => b.tipo === 'franco' ? b : { tipo: 'trabajo', dias: b.dias, turno: b.turno || (['dia', 'noche', 'base'].includes(b.tipo) ? b.tipo : 'dia') })
       : [{ tipo: 'trabajo', dias: 14, turno: 'dia' }, { tipo: 'franco', dias: 7 }, { tipo: 'trabajo', dias: 14, turno: 'noche' }, { tipo: 'franco', dias: 7 }];
     let desde = vig ? vig.desde : hoy;
-    let atrasF = vig ? (vig.desde.slice(0, 4) + '-01-01' < vig.desde ? vig.desde.slice(0, 4) + '-01-01' : (Number(vig.desde.slice(0, 4)) - 1) + '-01-01') : '';
+    const eneroAntes = d => d.slice(0, 4) + '-01-01' < d ? d.slice(0, 4) + '-01-01' : (Number(d.slice(0, 4)) - 1) + '-01-01';
+    let atrasF = eneroAntes(desde);
     const hor = SS.horarios();
     const v = SS.pintar('diagrama', 'Mi diagrama', 'Se repite sin fin', '<div id="dg"></div>');
     const cont = v.querySelector('#dg');
+    /** Los n tramos que quedan justo antes de `d` si el diagrama del formulario se repite hacia atrás. */
+    const antes = (d, n) => {
+      const h = [{ desde: masDias(d, -420), bloques }], out = []; let f = masDias(d, -1), cur = null, fin = f, ini = f;
+      for (let i = 0; i < 400 && out.length < n; i++, f = masDias(f, -1)) {
+        const t = SSMotor.tipoDelDia(f, h), k = !t ? '' : t.tipo === 'franco' ? 'franco' : t.turno === 'noche' ? 'noche' : t.turno === 'base' ? 'base' : 'día';
+        if (cur === null) cur = k;
+        if (k !== cur) { out.push(fechaCorta(ini).slice(0, 5) + ' al ' + fechaCorta(fin).slice(0, 5) + ' ' + cur); cur = k; fin = f; }
+        ini = f;
+      }
+      return out;
+    };
     const pintar = () => {
       const ciclo = bloques.reduce((s, b) => s + (Number(b.dias) || 0), 0);
       const prueba = [{ desde, bloques }];
@@ -626,8 +638,9 @@
         <div class="chips" style="margin-top:14px"><button class="chip" data-mas="trabajo">+ Agregar trabajo</button><button class="chip" data-mas="franco">+ Agregar franco</button>
           <span style="flex:1"></span><span class="sub" style="align-self:center">Modelos:</span><button class="chip" data-tpl="14x7">14×7 día/noche</button><button class="chip" data-tpl="7x7">7×7</button><button class="chip" data-tpl="base">Base L a V</button></div>
         <div class="vig-desde"><span>Vigente desde</span><input class="in" type="date" name="desde" value="${desde}" aria-label="Rige desde"><span class="sub" style="flex-basis:100%">Empieza con <b>${t0 ? esc(KN[kind(t0)].toLowerCase()) : '—'}</b>. Los días anteriores siguen con el diagrama que tenían.</span></div>
-        ${vig ? `<div class="dg-atras"><b>Repetir hacia atrás</b><span class="sub">Si ya tenías este mismo diagrama antes, repetilo hacia atrás para cargar los días anteriores (por ejemplo, todo el año).</span>
-          <div class="dg-atras-f"><label class="campo"><span>Desde</span><input class="in" type="date" name="atras" value="${esc(atrasF)}" max="${esc(masDias(vig.desde, -1))}"></label><button type="button" class="btn sec" data-atras>Repetir hacia atrás</button></div></div>` : ''}
+        <div class="dg-atras"><b>Repetir hacia atrás</b><span class="sub">Armá arriba el diagrama y el "Vigente desde" para que coincidan con los días que ya cargaste. Después elegí hasta qué fecha repetirlo hacia atrás: el ciclo sigue para atrás desde ese día, sin cortes.</span>
+          <div class="dg-atras-f"><label class="campo"><span>Hasta</span><input class="in" type="date" name="atras" value="${esc(atrasF < desde ? atrasF : eneroAntes(desde))}" max="${esc(masDias(desde, -1))}"></label><button type="button" class="btn sec" data-atras>Repetir hacia atrás</button></div>
+          <div class="dg-atras-p sub">${(() => { const ant = antes(desde, 3); return ant.length ? 'Antes del ' + fechaCorta(desde) + ' queda: ' + ant.map(x => esc(x)).join(' · ') + '…' : ''; })()}</div></div>
         <button class="btn ancho al-pie" style="margin-top:16px" data-guardar>Guardar diagrama</button></section>
         <section class="c g5 col"><div class="tit"><span class="k">Así quedan las próximas 6 semanas</span></div>
           ${proxTxt}
@@ -663,13 +676,20 @@
         await SS.conBoton(b, async () => { localStorage.setItem('ss-horarios', JSON.stringify(hor)); try { const pf = await SS.api('guardarPerfil', { horarios: hor }); SS.D().perfil = Object.assign({}, pf, pf && pf.horarios ? {} : { horarios: hor }); } catch (_) { SS.D().perfil = Object.assign({}, SS.D().perfil, { horarios: hor }); } SS.D().diagrama = await SS.api('guardarDiagrama', desde, bloques); SS.toast('Diagrama guardado'); pintar(); SS.ir(); });
       } else if ('atras' in b.dataset) {
         const ini = (cont.querySelector('[name=atras]') || {}).value || atrasF;
-        if (!vig || !ini || ini >= vig.desde) { SS.toast('Elegí una fecha anterior al ' + fechaCorta(vig ? vig.desde : hoy), true); return; }
-        const cic = vig.bloques.reduce((t, x) => t + (Number(x.dias) || 0), 0);
-        const dias = Math.round((new Date(vig.desde + 'T12:00:00') - new Date(ini + 'T12:00:00')) / 864e5);
-        const nuevo = masDias(vig.desde, -Math.ceil(dias / cic) * cic);
-        const viejos = hist.filter(h => h.desde < vig.desde && h.desde > nuevo).length;
-        if (!await SS.confirmar('Repetir hacia atrás', 'Tu diagrama actual se repite igual hacia atrás hasta el ' + fechaCorta(ini) + ' (el ciclo arranca el ' + fechaCorta(nuevo) + '). Los días que ya cargaste no cambian.' + (viejos ? ' Los diagramas anteriores que tenías guardados siguen rigiendo desde su fecha.' : ''), 'Repetir')) return;
-        await SS.conBoton(b, async () => { SS.D().diagrama = await SS.api('guardarDiagrama', nuevo, vig.bloques); SS.toast('Diagrama repetido desde el ' + fechaCorta(nuevo)); SS.ir(); });
+        if (!ini || ini >= desde) { SS.toast('Elegí una fecha anterior al ' + fechaCorta(desde), true); return; }
+        const cic = bloques.reduce((t, x) => t + (Number(x.dias) || 0), 0);
+        if (!cic || !bloques.some(x => x.tipo === 'franco')) { SS.toast('El diagrama necesita al menos un bloque de franco', true); return; }
+        const dias = Math.round((new Date(desde + 'T12:00:00') - new Date(ini + 'T12:00:00')) / 864e5);
+        const nuevo = masDias(desde, -Math.ceil(dias / cic) * cic);
+        const pisa = hist.filter(h => h.desde >= nuevo && h.desde < desde);
+        const ant = antes(desde, 3);
+        if (!await SS.confirmar('Repetir hacia atrás', 'El diagrama de arriba, vigente desde el ' + fechaCorta(desde) + ', se repite hacia atrás hasta el ' + fechaCorta(ini) + '. Antes del ' + fechaCorta(desde) + ' queda: ' + ant.join(' · ') + '… Los días que ya cargaste no cambian.' + (pisa.length ? ' Se reemplaza' + (pisa.length === 1 ? ' el diagrama anterior que regía' : 'n los ' + pisa.length + ' diagramas anteriores que regían') + ' en esas fechas.' : ''), 'Repetir')) return;
+        await SS.conBoton(b, async () => {
+          await SS.api('guardarDiagrama', desde, bloques);
+          let h = await SS.api('guardarDiagrama', nuevo, bloques);
+          for (const x of pisa) if (x.desde !== nuevo) h = await SS.api('borrarDiagrama', x.desde);
+          SS.D().diagrama = h; SS.toast('Diagrama repetido hacia atrás'); SS.ir();
+        });
       } else if (b.dataset.borrar) {
         if (!await SS.confirmar('Borrar diagrama', 'Se borra el diagrama que regía desde el ' + fechaCorta(b.dataset.borrar) + '.', 'Borrar', true)) return;
         await SS.conBoton(b, async () => { SS.D().diagrama = await SS.api('borrarDiagrama', b.dataset.borrar); SS.ir(); });

@@ -298,6 +298,23 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await l.evaluate(() => { document.getElementById('splash').hidden = false; SS.splash(); }); await l.waitForTimeout(1400); await l.screenshot({ path: `${SHOTS}/46-carga-rojo.png` });
   });
 
+  await paso('repetir hacia atrás enganchado', async () => {
+    // Caso real: 1/12 noche, 2-8 franco, 9-22 día, 23-29 franco, 30-31 noche. Hacia atrás: 18/11-1/12 noche, 11-17/11 franco, 28/10-10/11 día.
+    await w.evaluate(() => localStorage.removeItem('ss_marca'));
+    await w.goto(B + '#diagrama'); await w.waitForSelector('[data-atras]');
+    await w.fill('[name=desde]', '2026-12-09'); await w.dispatchEvent('[name=desde]', 'change'); await w.waitForTimeout(200);
+    await w.fill('[name=atras]', '2026-01-01'); await w.dispatchEvent('[name=atras]', 'change');
+    await foto(w, '47-web-atras'); await w.click('[data-atras]'); await w.waitForSelector('.hoja [data-r="1"]'); await foto(w, '47b-web-atras-confirmar');
+    await w.click('.hoja [data-r="1"]'); await w.waitForFunction(() => !document.querySelector('.hoja')); await w.waitForTimeout(800);
+    const r = await w.evaluate(() => { const L = f => { const t = SS.tipoDia(f); return !t ? '-' : t.tipo === 'franco' ? 'F' : t.turno === 'noche' ? 'N' : 'D'; };
+      const fila = (a, b) => { let s = ''; for (let f = a; f <= b; f = SS.masDias(f, 1)) s += L(f); return s; };
+      return { nov: fila('2026-10-28', '2026-11-30'), dic: fila('2026-12-01', '2026-12-31'), n: SS.D().diagrama.map(h => h.desde) }; });
+    const esp = { nov: 'D'.repeat(14) + 'F'.repeat(7) + 'N'.repeat(13), dic: 'N' + 'F'.repeat(7) + 'D'.repeat(14) + 'F'.repeat(7) + 'NN' };
+    if (r.nov !== esp.nov || r.dic !== esp.dic) throw new Error('no engancha: ' + JSON.stringify(r));
+    if (r.n.includes('2026-12-01')) throw new Error('quedó el diagrama viejo: ' + r.n);
+    await w.goto(B + '#diagrama'); await w.waitForSelector('[data-atras]'); await foto(w, '47c-web-atras-hecho');
+  });
+
   await browser.close(); srv.close();
   console.log(errores.length ? '\nERRORES:\n' + errores.join('\n') : '\nSin errores');
   process.exit(errores.length ? 1 : 0);
