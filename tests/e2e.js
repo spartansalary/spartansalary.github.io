@@ -82,6 +82,12 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await u.fill('[name=desde]', '2026-12-01'); await u.dispatchEvent('[name=desde]', 'change'); await u.click('[data-guardar]'); await u.waitForTimeout(500);
     await foto(u, '08-diagrama');
     const n = await u.evaluate(() => SS.D().diagrama.length); if (n !== 1) throw new Error('diagrama no guardado');
+    const antes = await u.evaluate(() => JSON.stringify(SS.tipoDia('2026-12-20')));
+    await u.fill('[name=atras]', '2026-01-01'); await u.dispatchEvent('[name=atras]', 'change'); await u.click('[data-atras]');
+    await u.waitForSelector('.hoja [data-r="1"]'); await foto(u, '08b-diagrama-atras'); await u.click('.hoja [data-r="1"]');
+    await u.waitForFunction(() => SS.D().diagrama.length === 2);
+    const r = await u.evaluate(() => ({ prim: SS.D().diagrama[0].desde, ene: SS.tipoDia('2026-01-01'), dic: JSON.stringify(SS.tipoDia('2026-12-20')) }));
+    if (!(r.prim <= '2026-01-01') || !r.ene || r.dic !== antes) throw new Error('repetir hacia atrás: ' + JSON.stringify(r));
   });
   await paso('cargar días', async () => {
     for (const f of ['2026-12-01', '2026-12-02', '2026-12-03']) {

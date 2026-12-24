@@ -592,6 +592,7 @@
     let bloques = vig ? JSON.parse(JSON.stringify(vig.bloques)).map(b => b.tipo === 'franco' ? b : { tipo: 'trabajo', dias: b.dias, turno: b.turno || (['dia', 'noche', 'base'].includes(b.tipo) ? b.tipo : 'dia') })
       : [{ tipo: 'trabajo', dias: 14, turno: 'dia' }, { tipo: 'franco', dias: 7 }, { tipo: 'trabajo', dias: 14, turno: 'noche' }, { tipo: 'franco', dias: 7 }];
     let desde = vig ? vig.desde : hoy;
+    let atrasF = vig ? (vig.desde.slice(0, 4) + '-01-01' < vig.desde ? vig.desde.slice(0, 4) + '-01-01' : (Number(vig.desde.slice(0, 4)) - 1) + '-01-01') : '';
     const hor = SS.horarios();
     const v = SS.pintar('diagrama', 'Mi diagrama', 'Se repite sin fin', '<div id="dg"></div>');
     const cont = v.querySelector('#dg');
@@ -606,7 +607,7 @@
         const k = !t || f < desde ? 'k-nada' : t.tipo === 'franco' ? 'k-franco' : t.turno === 'noche' ? 'k-noche' : 'k-dia';
         const hh = t && t.tipo === 'trabajo' && f >= desde && t.turno !== 'base' ? hor[t.turno === 'noche' ? 'noche' : 'dia'] : null;
         const nota = hh && t.primero ? (t.turno === 'noche' ? 'entra ' : 'sale ') + hh.sale : hh && t.ultimo ? 'llega ' + hh.llega : '';
-        return `<span class="${k}${f === hoy ? ' hoy' : ''}${nota ? ' marca' : ''}" title="${esc(fechaLarga(f) + (nota ? ' · ' + nota : ''))}">${Number(f.slice(8))}${nota ? `<small><span class="solo-web">${esc(nota.split(' ')[0])} </span>${esc(nota.split(' ')[1])}</small>` : ''}</span>`; }).join('');
+        return `<span class="${k}${f === hoy ? ' hoy' : ''}${nota ? ' marca' : ''}" title="${esc(fechaLarga(f) + (nota ? ' · ' + nota : ''))}">${Number(f.slice(8))}${nota ? `<small><em class="solo-web">${esc(nota.split(' ')[0])} </em>${esc(nota.split(' ')[1])}</small>` : ''}</span>`; }).join('');
       // próximo ingreso: el primer día de bloque de trabajo desde hoy
       let prox = null;
       for (let i = 0; i < 120 && !prox; i++) { const f = masDias(hoy, i), t = SSMotor.tipoDelDia(f, prueba); if (t && t.tipo === 'trabajo' && t.primero && f >= desde) prox = { f, t }; }
@@ -625,6 +626,8 @@
         <div class="chips" style="margin-top:14px"><button class="chip" data-mas="trabajo">+ Agregar trabajo</button><button class="chip" data-mas="franco">+ Agregar franco</button>
           <span style="flex:1"></span><span class="sub" style="align-self:center">Modelos:</span><button class="chip" data-tpl="14x7">14×7 día/noche</button><button class="chip" data-tpl="7x7">7×7</button><button class="chip" data-tpl="base">Base L a V</button></div>
         <div class="vig-desde"><span>Vigente desde</span><input class="in" type="date" name="desde" value="${desde}" aria-label="Rige desde"><span class="sub" style="flex-basis:100%">Empieza con <b>${t0 ? esc(KN[kind(t0)].toLowerCase()) : '—'}</b>. Los días anteriores siguen con el diagrama que tenían.</span></div>
+        ${vig ? `<div class="dg-atras"><b>Repetir hacia atrás</b><span class="sub">Si ya tenías este mismo diagrama antes, repetilo hacia atrás para cargar los días anteriores (por ejemplo, todo el año).</span>
+          <div class="dg-atras-f"><label class="campo"><span>Desde</span><input class="in" type="date" name="atras" value="${esc(atrasF)}" max="${esc(masDias(vig.desde, -1))}"></label><button type="button" class="btn sec" data-atras>Repetir hacia atrás</button></div></div>` : ''}
         <button class="btn ancho al-pie" style="margin-top:16px" data-guardar>Guardar diagrama</button></section>
         <section class="c g5 col"><div class="tit"><span class="k">Así quedan las próximas 6 semanas</span></div>
           ${proxTxt}
@@ -632,7 +635,7 @@
           <div class="ley-w" style="margin-top:12px"><span><i class="lc k-dia"></i>Turno día</span><span><i class="lc k-noche"></i>Turno noche</span><span><i class="lc k-franco"></i>Franco</span></div>
           <p class="k" style="margin:20px 0 4px">Historial</p>
           ${hist.length ? hist.slice().reverse().map(h => `<div class="fila"><span><b>${esc(h.bloques.map(b => b.dias + ' ' + (b.tipo === 'franco' ? 'franco' : b.turno === 'noche' ? 'noche' : b.turno === 'base' ? 'base' : 'día')).join(' / '))}</b><br><small class="sub">desde ${fechaCorta(h.desde)}</small></span>
-            <span style="display:flex;align-items:center;gap:8px">${vig && h.desde === vig.desde ? '<span class="pill p-vig">Vigente</span>' : h.desde > hoy ? '<span class="pill p-pend">Futuro</span>' : '<span class="pill p-cob">Cerrado</span>'}${hist.length > 1 ? `<button class="btn-ic" data-borrar="${h.desde}" aria-label="Borrar">${SS.ic.basura}</button>` : ''}</span></div>`).join('') : '<p class="sub">Todavía no guardaste ningún diagrama.</p>'}
+            <span style="display:flex;align-items:center;gap:8px">${vig && h.desde === vig.desde ? '<span class="pill p-vig">Vigente</span>' : (() => { const sig = hist[hist.indexOf(h) + 1]; return sig && JSON.stringify(sig.bloques) === JSON.stringify(h.bloques); })() ? '<span class="pill p-vig">Repetido</span>' : h.desde > hoy ? '<span class="pill p-pend">Futuro</span>' : '<span class="pill p-cob">Cerrado</span>'}${hist.length > 1 ? `<button class="btn-ic" data-borrar="${h.desde}" aria-label="Borrar">${SS.ic.basura}</button>` : ''}</span></div>`).join('') : '<p class="sub">Todavía no guardaste ningún diagrama.</p>'}
         </section>
         <section class="c g6 hor-c k-dia"><div class="tit"><span class="k">Horario día</span><span class="sub">Lo usa Cargar día para los horarios por defecto</span></div>
           ${campoH('dia', 'sale', '1.º día sale')}${campoH('dia', 'ini', 'Jornada desde')}${campoH('dia', 'fin', 'Jornada hasta')}${campoH('dia', 'llega', 'Último día llega')}</section>
@@ -646,6 +649,7 @@
       if (x.dataset.b && x.dataset.c === 'kind') { const b = bloques[+x.dataset.b]; if (x.value === 'franco') { b.tipo = 'franco'; delete b.turno; } else { b.tipo = 'trabajo'; b.turno = x.value; } pintar(); return; }
       if (x.dataset.b) { const b = bloques[+x.dataset.b]; if (x.dataset.c === 'dias') b.dias = Math.max(1, Math.min(60, Number(x.value) || 1)); else if (x.dataset.c === 'tipo') { b.tipo = x.value; if (x.value === 'franco') delete b.turno; else b.turno = b.turno || 'dia'; } else b.turno = x.value; pintar(); }
       if (x.name === 'desde' && x.value) { desde = x.value; pintar(); }
+      if (x.name === 'atras' && x.value) atrasF = x.value;
     });
     cont.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
@@ -657,6 +661,15 @@
           '7x7': [{ tipo: 'trabajo', dias: 7, turno: 'dia' }, { tipo: 'franco', dias: 7 }], base: [{ tipo: 'trabajo', dias: 5, turno: 'base' }, { tipo: 'franco', dias: 2 }] }[b.dataset.tpl]; pintar();
       } else if ('guardar' in b.dataset) {
         await SS.conBoton(b, async () => { localStorage.setItem('ss-horarios', JSON.stringify(hor)); try { const pf = await SS.api('guardarPerfil', { horarios: hor }); SS.D().perfil = Object.assign({}, pf, pf && pf.horarios ? {} : { horarios: hor }); } catch (_) { SS.D().perfil = Object.assign({}, SS.D().perfil, { horarios: hor }); } SS.D().diagrama = await SS.api('guardarDiagrama', desde, bloques); SS.toast('Diagrama guardado'); pintar(); SS.ir(); });
+      } else if ('atras' in b.dataset) {
+        const ini = (cont.querySelector('[name=atras]') || {}).value || atrasF;
+        if (!vig || !ini || ini >= vig.desde) { SS.toast('Elegí una fecha anterior al ' + fechaCorta(vig ? vig.desde : hoy), true); return; }
+        const cic = vig.bloques.reduce((t, x) => t + (Number(x.dias) || 0), 0);
+        const dias = Math.round((new Date(vig.desde + 'T12:00:00') - new Date(ini + 'T12:00:00')) / 864e5);
+        const nuevo = masDias(vig.desde, -Math.ceil(dias / cic) * cic);
+        const viejos = hist.filter(h => h.desde < vig.desde && h.desde > nuevo).length;
+        if (!await SS.confirmar('Repetir hacia atrás', 'Tu diagrama actual se repite igual hacia atrás hasta el ' + fechaCorta(ini) + ' (el ciclo arranca el ' + fechaCorta(nuevo) + '). Los días que ya cargaste no cambian.' + (viejos ? ' Los diagramas anteriores que tenías guardados siguen rigiendo desde su fecha.' : ''), 'Repetir')) return;
+        await SS.conBoton(b, async () => { SS.D().diagrama = await SS.api('guardarDiagrama', nuevo, vig.bloques); SS.toast('Diagrama repetido desde el ' + fechaCorta(nuevo)); SS.ir(); });
       } else if (b.dataset.borrar) {
         if (!await SS.confirmar('Borrar diagrama', 'Se borra el diagrama que regía desde el ' + fechaCorta(b.dataset.borrar) + '.', 'Borrar', true)) return;
         await SS.conBoton(b, async () => { SS.D().diagrama = await SS.api('borrarDiagrama', b.dataset.borrar); SS.ir(); });
