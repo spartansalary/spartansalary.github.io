@@ -324,6 +324,17 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await w.goto(B + '#diagrama'); await w.waitForSelector('[data-atras]'); await foto(w, '47c-web-atras-hecho');
   });
 
+  await paso('cartel de paritaria y tramos de la escala', async () => {
+    const ej = { '2026-04': { escala_VI: 4300000, v8: 10500, pazSocial: 330000 }, '2026-07': { escala_VI: 4558000, v8: 11130, pazSocial: 349800 }, '2026-10': { escala_VI: 4730000, v8: 11550, pazSocial: 349800 } };
+    const cod = Buffer.from(JSON.stringify(ej)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    await a.goto(B + '#inicio'); await a.goto(B + '#admin-config?importar=' + cod); await a.waitForSelector('.hoja [data-ok]');
+    await a.click('.hoja [data-ok]'); await a.waitForFunction(() => location.hash === '#admin-config' && !document.querySelector('.hoja'));
+    await w.evaluate(async () => { SS.D().config = await SS.api('config'); }).catch(() => {});
+    await w.reload(); await w.waitForSelector('.cab'); await w.goto(B + '#aumentos'); await w.waitForSelector('.au-banner'); await w.waitForTimeout(300); await foto(w, '48-web-paritaria');
+    const n = await w.evaluate(() => document.querySelectorAll('.aub-f').length); if (n !== 3) throw new Error('tramos en el cartel: ' + n);
+    await u.reload(); await u.waitForSelector('.cab'); await u.goto(B + '#aumentos'); await u.waitForSelector('.au-banner'); await u.waitForTimeout(300); await foto(u, '48b-paritaria');
+  });
+
   await browser.close(); srv.close();
   console.log(errores.length ? '\nERRORES:\n' + errores.join('\n') : '\nSin errores');
   process.exit(errores.length ? 1 : 0);

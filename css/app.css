@@ -1347,3 +1347,15 @@ html[data-tema="dia"] .mcal .mc .ci.sol { color: #C98A00; } html[data-tema="dia"
 .auh-g .auh-0 b { color: var(--tx3); font-size: 14px; }
 @media (max-width: 700px) { .auh-f { grid-template-columns: 1fr; gap: 8px; } .auh-g > div { grid-template-columns: 84px 1fr; } }
 .auh-g .auh-neg b { color: var(--bad); }
+
+/* ===== Aumentos: cartel de la paritaria del año ===== */
+.au-banner { background: linear-gradient(160deg, color-mix(in srgb, var(--acc) 14%, var(--s2)), var(--s2) 70%); border-color: color-mix(in srgb, var(--acc) 35%, var(--line)); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 18px; align-items: center; }
+.aub-cab { display: flex; flex-direction: column; gap: 6px; }
+.aub-tag { align-self: flex-start; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--acc); }
+.aub-cab .h { font-size: 22px; } .aub-cab .sub { font-size: 13.5px; line-height: 1.45; } .aub-cab .pos { color: var(--acc); }
+.aub-l { display: flex; flex-direction: column; gap: 8px; }
+.aub-f { display: grid; grid-template-columns: 120px 1fr 80px 1.3fr; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--s1); border: 1px solid var(--line3); font-size: 13.5px; }
+.aub-n { color: var(--tx3); font-size: 12px; font-weight: 700; } .aub-p { color: var(--acc); font-size: 16px; } .aub-f span.num { color: var(--tx2); text-align: right; }
+@media (max-width: 1023px) { .au-banner { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .aub-f { grid-template-columns: 1fr auto; row-gap: 2px; } .aub-f .aub-n { grid-column: 1 / -1; } .aub-f span.num { grid-column: 1 / -1; text-align: left; } }
+.aub-it { grid-column: 1 / -1; font-size: 12px; color: var(--tx3); line-height: 1.35; }
