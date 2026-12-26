@@ -1489,3 +1489,20 @@ html[data-tema="dia"] .pl-tot.neto b { color: var(--ok); }
 .pl-imp.neg, .pl-tot.desc b { color: var(--bad) !important; } .pl-imp.pos { color: var(--ok); }
 .pl-f > span small { display: block; font-size: 10.5px; color: var(--ok); }
 .pl-tots { gap: 8px; } .pl-tot + .pl-tot { border-top: 1px solid var(--line3); padding-top: 8px; }
+/* Recibo: "Según la app" a lo ancho, centrado; lo leído abajo en dos columnas sin tarjetas anidadas */
+.rc-app-in { max-width: 860px; margin: 0 auto; width: 100%; }
+.rc-leido .pdf-lee.pl2 { background: none; border: 0; padding: 0; margin-top: 4px; gap: 0; }
+.rc-leido .pdf-lee.pl2 > .pl-par { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; padding: 14px 0; border-top: 1px solid var(--line3); }
+.rc-leido .pdf-lee.pl2 > .pl-par:first-child { border-top: 0; padding-top: 4px; }
+.rc-leido .pdf-lee.pl2 > .pl-par.uno { grid-template-columns: 1fr; }
+.rc-leido .pl-par > div { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.rc-leido .pdf-lee.pl2 .pl-sec { background: none; border: 0; padding: 0; border-radius: 0; }
+.rc-leido .pl-tit { padding-bottom: 6px; border-bottom: 2px solid var(--line2); margin-bottom: 2px; }
+.rc-leido .pl-desc .pl-tit { border-bottom-color: color-mix(in srgb, var(--bad) 45%, transparent); }
+.rc-leido .pl-cab { border-bottom: 0; }
+.rc-leido .pdf-lee.pl2 .pl-tots { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 6px; padding: 14px 0 0; border-top: 1px solid var(--line3); background: none; border-radius: 0; }
+.rc-leido .pl-tot { flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 14px !important; border: 1px solid var(--line3) !important; border-radius: 12px; background: var(--s1); }
+.rc-leido .pl-tot.neto { background: color-mix(in srgb, var(--ok) 10%, var(--s1)); border-color: color-mix(in srgb, var(--ok) 40%, transparent) !important; }
+.rc-leido .pl-tot b { font-size: 18px; } .rc-leido .pl-tot.neto b { font-size: 22px; }
+@media (max-width: 900px) { .rc-leido .pdf-lee.pl2 > .pl-par { grid-template-columns: 1fr; gap: 18px; } }
+@media (max-width: 560px) { .rc-leido .pdf-lee.pl2 .pl-tots { grid-template-columns: 1fr 1fr; } .rc-leido .pl-tot.neto { grid-column: 1 / -1; } .rc-leido .pl-tot b { font-size: 16px; } }

@@ -64,15 +64,18 @@
     const suma = cs => cs.reduce((a, c) => a + (c.monto || 0), 0);
     const sec = (t, sub, filas, tot, cls) => filas ? `<div class="pl-sec${cls ? ' ' + cls : ''}"><div class="pl-tit"><b>${t}</b><small>${sub}</small>${tot != null ? `<span>${tot}</span>` : ''}</div>${cab}${filas}</div>` : '';
     const esDesc = c => c.g === 'desc' || (!c.g && /^d_/.test(c.k));
-    let html = '';
+    const G = {};
     for (const g of GRUPOS_LEE) {
       const cs = conceptos.filter(c => !usados.has(c) && !esDesc(c) && c.k !== 'bruto' && c.k !== 'neto' && g.es(c));
       cs.forEach(c => usados.add(c));
-      html += sec(g.t, g.s, cs.map(c => filaL(c, g.u)).join(''), cs.length > 1 ? sg(suma(cs)) : null);
+      G[g.t] = sec(g.t, g.s, cs.map(c => filaL(c, g.u)).join(''), cs.length > 1 ? sg(suma(cs)) : null);
     }
     const desc = conceptos.filter(c => esDesc(c) && c.k !== 'd_tot'), dTot = conceptos.find(c => c.k === 'd_tot');
     const totDesc = dTot ? dTot.monto : totales && totales.desc != null ? totales.desc : suma(desc);
-    if (desc.length || dTot) html += sec('Descuentos', 'Aportes y retenciones', desc.map(c => filaL(c, null, true)).join(''), '− ' + SS.fmtPesos(totDesc), 'pl-desc');
+    G.Descuentos = desc.length || dTot ? sec('Descuentos', 'Aportes y retenciones', desc.map(c => filaL(c, null, true)).join(''), '− ' + SS.fmtPesos(totDesc), 'pl-desc') : '';
+    // de a dos por renglón: sueldo | licencias · extras | viandas · no remunerativos | descuentos
+    const par = (a, b) => a || b ? `<div class="pl-par${a && b ? '' : ' uno'}">${a ? `<div>${a}</div>` : ''}${b ? `<div>${b}</div>` : ''}</div>` : '';
+    let html = par(G['Sueldo y adicionales'], G.Licencias) + par(G['Horas extras'] + G.Desarraigo, G['Viandas y comidas']) + par(G['No remunerativos'] + G['Otros conceptos'], G.Descuentos);
     const tB = conceptos.find(c => c.k === 'bruto'), tN = conceptos.find(c => c.k === 'neto');
     const ft = (n, sub, v, cls) => `<div class="pl-tot${cls ? ' ' + cls : ''}"><span>${n}<small>${sub}</small></span><b>${v}</b></div>`;
     let tots = '';
@@ -256,10 +259,10 @@
           : `<button class="btn sec chico" data-manual>Cargar a mano</button><label class="btn chico" style="cursor:pointer"><span>Subir PDF</span><input type="file" accept="application/pdf" class="sr" data-pdf></label>`}</div>
         ${datos ? '' : `<div class="g12 rc-guia">${SS.ic.recibo || ''}<p>Estos montos se calcularon con las horas <b>${esc(SS.rangoTxt(mes) || 'de ' + nombreMes(mes).toLowerCase())}</b>. Para que coincida, subí el recibo de <b>${esc(nombreMes(mesRec).toLowerCase())}</b>. <a href="#perfil">¿Te pagan distinto?</a></p></div>`}
         <div class="rc-kpis">${kpis}</div>
-        <section class="c g7 col"><div class="cmp-t cmp-cab"><span>Concepto</span><span>La app calculó</span><span>El recibo dice</span><span></span></div>
+        <section class="c ${datos ? 'g12 rc-app' : 'g7 col'}">${datos ? `<div class="tit"><span class="k">Según la app</span><span class="sub">Lo que calculó con tus días cargados</span></div>` : ''}<div class="rc-app-in"><div class="cmp-t cmp-cab"><span>Concepto</span><span>La app calculó</span><span>El recibo dice</span><span></span></div>
           ${filas.map(f => `<div class="cmp-t${f.total ? ' tot' : ''}"><span>${esc(f.n)}${f.nota ? `<small class="${f.ok === false ? 'mal' : ''}">${esc(f.nota)}</small>` : ''}</span><span>${f.app}</span><span class="${f.ok === false ? 'mal' : ''}">${f.rec}</span><span class="${f.ok === false ? 'x' : f.ok ? 'ok' : ''}">${f.ok === false ? '✕' : f.ok ? '✓' : '·'}</span></div>`).join('')}
-          ${datos && datos.neto ? `<div class="cmp-t neto"><span>Neto<small>La diferencia incluye ganancias</small></span><span>${fmtPesos(L.neto)}</span><span>${fmtPesos(datos.neto)}</span><span></span></div>` : ''}</section>
-        <section class="c g5 col"><div class="tit"><span class="k">${datos ? 'Lo que leyó del recibo' : 'Recibo de ' + esc(nombreMes(mesRec).toLowerCase())}</span><span class="sub">${datos ? 'Recibo de ' + esc(nombreMes(mesRec).toLowerCase()) : 'Horas de ' + esc(nombreMes(mes).toLowerCase())}</span></div>${leido}
+          ${datos && datos.neto ? `<div class="cmp-t neto"><span>Neto<small>La diferencia incluye ganancias</small></span><span>${fmtPesos(L.neto)}</span><span>${fmtPesos(datos.neto)}</span><span></span></div>` : ''}</div></section>
+        <section class="c ${datos ? 'g12 rc-leido' : 'g5 col'}"><div class="tit"><span class="k">${datos ? 'Lo que leyó del recibo' : 'Recibo de ' + esc(nombreMes(mesRec).toLowerCase())}</span><span class="sub">${datos ? 'Recibo de ' + esc(nombreMes(mesRec).toLowerCase()) : 'Horas de ' + esc(nombreMes(mes).toLowerCase())}</span></div>${leido}
           <p class="sub" style="margin:12px 0 0">El recibo de <b>${esc(nombreMes(mesRec).toLowerCase())}</b> trae las horas de <b>${esc(nombreMes(mes).toLowerCase())}</b> (${SS.desfasePago() ? 'se cobra a mes vencido' : 'se cobra en el mismo mes'}).</p></section></div>`;
     };
     pintar();
