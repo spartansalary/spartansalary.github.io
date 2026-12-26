@@ -404,6 +404,23 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     if (n !== 3) throw new Error('licencias copiadas: ' + n);
   });
 
+  await paso('inicio: licencia en el mini calendario', async () => {
+    await u.goto(B + '#inicio'); await u.waitForSelector('.mc');
+    const k = await u.$eval('[data-dsel="2026-12-14"]', a => a.className);
+    if (!/k-lic/.test(k)) throw new Error('clase en inicio: ' + k);
+  });
+
+  await paso('copiar hasta fin de diagrama en base: sin bajada', async () => {
+    await u.goto(B + '#cargar?f=2026-12-10'); await u.waitForSelector('[data-clase=normal]'); await u.click('[data-clase=normal]'); await u.waitForTimeout(200);
+    await u.click('[data-copiar=fin]'); await u.waitForSelector('.hoja [data-ok]');
+    if (/bajada/i.test(await u.$eval('.hoja', h => h.textContent))) throw new Error('la hoja habla de bajada');
+    await u.check('.hoja [name=reemp]'); await u.click('.hoja [data-ok]');
+    await u.waitForFunction(() => location.hash === '#calendario', null, { timeout: 30000 });
+    const cl = await u.evaluate(() => (SS.D().dias || []).filter(d => d.fecha > '2026-12-10' && d.fecha <= '2026-12-31').map(d => d.clase));
+    if (cl.includes('bajada')) throw new Error('quedó una bajada: ' + cl.join(','));
+  });
+
+
   await browser.close(); srv.close();
   console.log(errores.length ? '\nERRORES:\n' + errores.join('\n') : '\nSin errores');
   process.exit(errores.length ? 1 : 0);

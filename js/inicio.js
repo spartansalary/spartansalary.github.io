@@ -72,6 +72,8 @@
       const f = mes + '-' + String(d).padStart(2, '0'), x = SS.tipoDia(f), c = porFecha[f], r = regs[f], fe = SS.feriadoDe(f);
       let cat = '', et = '';
       if (SS.vacacionesEn(f)) { cat = 'vac'; et = 'Vac'; }
+      else if (r && r.clase === 'licencia') { cat = 'lic'; et = 'Licencia'; }
+      else if (r && r.clase === 'compensatorio') { cat = 'comp'; et = 'Compens.'; }
       else if (r && (r.clase === 'feriado' || fe)) { cat = 'fer'; et = 'Feriado'; }
       else if (r && r.clase === 'franco_trabajado') { cat = 'ft'; et = 'F. trab.'; }
       else if (r && r.clase === 'subida') { cat = 'sub'; et = 'Subida'; }
@@ -87,17 +89,17 @@
       if (f === hoy) cls += ' mc-hoy';
       const tu = r ? r.turno : c && c.total ? c.turno : x && x.tipo === 'trabajo' ? x.turno : null;
       const ic = tu === 'noche' ? `<i class="ci noche">${SS.ic.luna}</i>` : tu ? `<i class="ci sol">${SS.ic.sol}</i>` : '';
-      const corto = { Subida: 'Sub', Bajada: 'Baj', Feriado: 'Fer', 'F. trab.': 'FT', Franco: 'Fco', Noche: 'Noc' }[et];
+      const corto = { Licencia: 'Lic', 'Compens.': 'Comp', Subida: 'Sub', Bajada: 'Baj', Feriado: 'Fer', 'F. trab.': 'FT', Franco: 'Fco', Noche: 'Noc' }[et];
       celdas += `<a href="#calendario" data-dsel="${f}" class="${cls}" title="${esc(fechaLarga(f))}"><b>${d}</b>${ic}<small>${corto ? `<span class="mc-l">${esc(et)}</span><span class="mc-c">${corto}</span>` : esc(et)}</small></a>`;
     }
 
     // últimos días cargados
     const ult = (D.dias || []).filter(r => r.fecha <= hoy).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 5);
-    const CL = { normal: 'Base', pozo: 'Pozo', subida: 'Subida', bajada: 'Bajada', feriado: 'Feriado', franco_trabajado: 'Franco trabajado' };
+    const CL = { normal: 'Base', pozo: 'Pozo', subida: 'Subida', bajada: 'Bajada', feriado: 'Feriado', franco_trabajado: 'Franco trabajado', licencia: 'Licencia', compensatorio: 'Compensatorio' };
     const ALO = { casa: 'casa', hotel: 'hotel', trailer: 'tráiler' };
     const filasUlt = ult.map(r => {
       const c = porFecha[r.fecha] || {}; const vi = c.viandas ? Object.values(c.viandas).reduce((a, b) => a + b, 0) : 0;
-      const col = r.clase === 'feriado' ? 'var(--fer)' : r.clase === 'franco_trabajado' ? 'var(--c100)' : r.clase === 'subida' || r.clase === 'bajada' ? 'var(--vac)' : 'var(--acc)';
+      const col = r.clase === 'licencia' ? '#E879F9' : r.clase === 'compensatorio' ? '#2DD4BF' : r.clase === 'feriado' ? 'var(--fer)' : r.clase === 'franco_trabajado' ? 'var(--c100)' : r.clase === 'subida' || r.clase === 'bajada' ? 'var(--vac)' : 'var(--acc)';
       return `<a class="ult" href="#calendario" data-dsel="${r.fecha}"><b>${esc(dmd(r.fecha))}</b><span class="sub2">${esc([CL[r.clase] || r.clase, 'turno ' + (r.turno === 'noche' ? 'noche' : 'día'), r.lugar, ALO[r.alojamiento]].filter(Boolean).join(' · '))}</span>
         <span>${c.normales ? fmtH(c.normales) + ' normales' : '—'}</span><span>${(c.e50 || 0) + (c.e50n || 0) ? fmtH((c.e50 || 0) + (c.e50n || 0)) + ' al 50%' : '—'}</span><span>${(c.e100 || 0) + (c.e100n || 0) ? fmtH((c.e100 || 0) + (c.e100n || 0)) + ' al 100%' : '—'}</span>
         <span>${vi ? vi + (vi === 1 ? ' vianda' : ' viandas') : '—'}</span><span class="ult-e" style="color:${col}">${esc(CL[r.clase] || 'Cargado')}</span></a>`;
@@ -135,7 +137,7 @@
     </section>
     <section class="c g5" aria-labelledby="tCal">
       <div class="tit"><span class="k" id="tCal">${esc(nombreMes(mes))}</span><a href="#calendario" class="sub">Abrir calendario</a></div>
-      <div class="ley-w ley-rep" style="margin:0 0 10px">${[['dia', 'Día'], ['noche', 'Noche'], ['franco', 'Franco'], ['fer', 'Feriado'], ['ft', 'Franco trab.'], ['sub', 'Subida'], ['baj', 'Bajada'], ['vac', 'Vacaciones']].map(([k, n]) => `<span><i class="lc k-${k}"></i>${n}</span>`).join('')}</div>
+      <div class="ley-w ley-rep" style="margin:0 0 10px">${[['dia', 'Día'], ['noche', 'Noche'], ['franco', 'Franco'], ['fer', 'Feriado'], ['ft', 'Franco trab.'], ['lic', 'Licencia'], ['comp', 'Compensatorio'], ['sub', 'Subida'], ['baj', 'Bajada'], ['vac', 'Vacaciones']].filter(([k]) => k !== 'lic' && k !== 'comp' || celdas.includes('k-' + k + ' ') || celdas.includes('k-' + k + '"')).map(([k, n]) => `<span><i class="lc k-${k}"></i>${n}</span>`).join('')}</div>
       <div class="mcal"><span class="dn">L</span><span class="dn">M</span><span class="dn">M</span><span class="dn">J</span><span class="dn">V</span><span class="dn">S</span><span class="dn">D</span>${celdas}</div>
       <div class="cal-cnt">${[['dia', 'turno día'], ['noche', 'turno noche'], ['franco', 'de franco'], ['ft', 'franco trab.']].map(([k, n]) => `<div class="k-${k}"><b class="h">${conteo[k]}</b><span>${n}</span></div>`).join('')}</div>
     </section>

@@ -309,8 +309,10 @@
       if (modo === 'fin' && !fin) return SS.toast('Este día no está en un bloque de trabajo de tu diagrama', true);
       const cargados = new Set((SS.D().dias || []).map(d => d.fecha));
       const tu = st.turno === 'noche' ? 'noche' : 'dia';
+      // la bajada del último día solo corresponde si estás en pozo (o subiste)
+      const conBajada = modo === 'fin' && (st.clase === 'pozo' || st.clase === 'subida');
       const { h, cerrar } = SS.hoja(`<h2>${modo === 'fin' ? 'Copiar hasta fin de diagrama' : 'Copiar a días siguientes'}</h2>
-        ${modo === 'fin' ? `<p class="sub">Se guarda este día y se copia del ${esc(fechaCorta(masDias(st.fecha, 1)))} al ${esc(fechaCorta(fin))}. El ${esc(fechaLarga(fin).toLowerCase())} queda como <b>bajada</b> (${tu === 'noche' ? 'trabajo de 00 a 08 y viaje de 08 a 10' : 'viaje de 06 a 08, trabajo de 08 a 20 y viaje de 20 a 22'}).</p>`
+        ${modo === 'fin' ? `<p class="sub">Se guarda este día y se copia del ${esc(fechaCorta(masDias(st.fecha, 1)))} al ${esc(fechaCorta(fin))}.${conBajada ? ` El ${esc(fechaLarga(fin).toLowerCase())} queda como <b>bajada</b> (${tu === 'noche' ? 'trabajo de 00 a 08 y viaje de 08 a 10' : 'viaje de 06 a 08, trabajo de 08 a 20 y viaje de 20 a 22'}).` : ' Todos los días quedan igual que este.'}</p>`
           : `<label class="campo"><span>¿Cuántos días siguientes?</span><input class="in num" type="number" min="1" max="31" name="n" value="${fin ? Math.round((new Date(fin + 'T12:00:00') - new Date(st.fecha + 'T12:00:00')) / 864e5) : 1}"></label>`}
         ${st.clase === 'subida' || st.clase === 'bajada' ? '<p class="sub">Como este día es de ' + (st.clase === 'subida' ? 'subida' : 'bajada') + ', los días copiados quedan como <b>pozo</b> con los horarios por defecto del turno ' + (tu === 'noche' ? 'noche' : 'día') + '.</p>' : ''}
         <label class="chk"><input type="checkbox" name="reemp"> Reemplazar los días que ya tienen horas cargadas</label>
@@ -323,7 +325,7 @@
         for (let i = 1; i <= n; i++) {
           const f2 = masDias(st.fecha, i);
           if (cargados.has(f2) && !reemp) { salteados++; continue; }
-          lista.push(copiaPara(f2, modo === 'fin' && f2 === fin));
+          lista.push(copiaPara(f2, conBajada && f2 === fin));
         }
         await guardarVarios(lista, e.currentTarget);
         cerrar();

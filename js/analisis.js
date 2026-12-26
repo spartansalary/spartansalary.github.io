@@ -39,7 +39,7 @@
     const hasta = anio === hoy.slice(0, 4) ? hoy : anio + '-12-31';
     const catDe = f => {
       const d = cargado[f];
-      if (d) return d.clase === 'franco_trabajado' ? 'ft' : d.clase === 'feriado' ? 'fer' : d.turno === 'noche' ? 'noche' : 'dia';
+      if (d) return d.clase === 'licencia' ? 'lic' : d.clase === 'compensatorio' ? 'comp' : d.clase === 'franco_trabajado' ? 'ft' : d.clase === 'feriado' ? 'fer' : d.turno === 'noche' ? 'noche' : 'dia';
       if (SS.vacacionesEn(f)) return 'vac';
       const t = SSMotor.tipoDelDia(f, hist); if (!t) return 'nada';
       return t.tipo === 'franco' ? 'franco' : t.turno === 'noche' ? 'noche' : 'dia';
@@ -53,7 +53,7 @@
     const SER = [{ k: 'e50', n: 'Al 50%', c: '#2EB82E' }, { k: 'normales', n: 'Normales', c: '#5B8DEF' }, { k: 'e100', n: 'Al 100%', c: '#E07B2C' }];
     const anchoG = Math.min(900, Math.max(340, Math.round((cont.clientWidth || 360) * (matchMedia('(min-width:1024px)').matches ? 0.64 : 1)) - 40));
     // año de un vistazo: una fila por mes, una celda por día
-    const CAT_K = { dia: 'k-dia', noche: 'k-noche', franco: 'k-franco', fer: 'k-fer', vac: 'k-vac', ft: 'k-ft', nada: 'k-nada' };
+    const CAT_K = { dia: 'k-dia', noche: 'k-noche', franco: 'k-franco', fer: 'k-fer', vac: 'k-vac', ft: 'k-ft', lic: 'k-lic', comp: 'k-comp', nada: 'k-nada' };
     const vistazo = MES_C.map((mc, i) => {
       const m = anio + '-' + SS.pad(i + 1), n = SS.diasDelMes(m);
       let celdas = '';
@@ -89,7 +89,7 @@
       </div>
       <section class="c g12"><div class="tit"><span class="k">Tu año de un vistazo</span><a href="#calendario">Abrir calendario</a></div>
         <div class="es-vis">${vistazo}</div>
-        <div class="ley-w" style="margin-top:12px"><span><i class="lc k-dia"></i>Día</span><span><i class="lc k-noche"></i>Noche</span><span><i class="lc k-franco"></i>Franco</span><span><i class="lc k-fer"></i>Feriado</span><span><i class="lc k-vac"></i>Vacaciones</span><span><i class="lc k-ft"></i>Franco trab.</span><span class="sub">Los días sin cargar salen de tu diagrama y se ven más claros</span></div></section>
+        <div class="ley-w" style="margin-top:12px"><span><i class="lc k-dia"></i>Día</span><span><i class="lc k-noche"></i>Noche</span><span><i class="lc k-franco"></i>Franco</span><span><i class="lc k-fer"></i>Feriado</span><span><i class="lc k-vac"></i>Vacaciones</span><span><i class="lc k-ft"></i>Franco trab.</span><span><i class="lc k-lic"></i>Licencia</span><span><i class="lc k-comp"></i>Compensatorio</span><span class="sub">Los días sin cargar salen de tu diagrama y se ven más claros</span></div></section>
     </div>`;
     cont.querySelector('[data-tabla]').onclick = e => { const t = cont.querySelector('[data-t]'); t.classList.toggle('oculto'); e.target.textContent = t.classList.contains('oculto') ? 'Ver tabla' : 'Ocultar tabla'; };
 
