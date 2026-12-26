@@ -33,7 +33,15 @@ assert.equal(I(['Fecha de ingreso 15/03/2022', 'Periodo de Pago Categoria', 'FEB
 assert.equal(I(['Fecha de ingreso 15/03/2022', 'Lugar y Fecha de Pago 05/03/2026', 'Fecha deposito 02/03/2026']).periodo, '2026-03');
 // descuentos aparte (valores de ejemplo)
 { const d = I(['0300 JUBILACION 11% 500.000,00', '0301 LEY 19032 3% 100.000,00', '0302 OBRA SOCIAL 3% 100.000,00', '0310 DIAS NO TRABAJADOS 2,00 200.000,00', '0001 SUELDO BASICO 30,00 4.000.000,00', 'TOTAL DESCUENTOS 900.000,00']);
-  assert.equal(d.descuentos.d_jub, 500000); assert.equal(d.descuentos.d_pami, 100000); assert.equal(d.descuentos.d_os, 100000); assert.equal(d.descuentos.d_dnt, 200000); assert.equal(d.descuentos.d_tot, 900000);
+  assert.equal(d.descuentos.d_jub, 500000); assert.equal(d.descuentos.d_pami, 100000); assert.equal(d.descuentos.d_os, 100000); assert.equal(d.descuentos.d_tot, 900000);
   assert.equal(d.montos.basico, 4000000); assert.equal(d.montos.e50, undefined);
-  assert.equal(d.conceptos.find(c => c.k === 'd_dnt').cantidad, 2); }
+  const dnt = d.conceptos.find(c => /no trabajados/i.test(c.nombre)); assert.equal(dnt.g, 'lic'); assert.equal(dnt.cantidad, 2); }
+// con las columnas del PDF (remunerativo / exento / descuentos), valores de ejemplo
+{ const L = ['Cod. Concepto Cant. Sujeto Ret. Exentos Descuentos', '0202 SUELDO BASICO 1.000.000,00', '0216 LIC POR ACCIDENTE 2 200.000,00', '0220 DIAS NO TRABAJADOS P/LIC -100.000,00', '0863 HE 50% ZNC 4 50.000,00',
+    '0342 VIANDA 8HS 4 40.000,00', '1405 ASIGNACION VACA MUERTA 300.000,00', '0401 JUBILACION 120.000,00', '0408 OBRA SOCIAL (Sind) 30.000,00', '1222 IMP INGRESO PERSONAL LEY 27743 -10.000,00', '1.150.000,00 340.000,00 140.000,00', 'Total Neto $ 1.350.000,00'];
+  L.cols = [null, 'rem', 'rem', 'rem', 'rem', 'nr', 'nr', 'desc', 'desc', 'desc', 'desc', null];
+  const d = I(L);
+  assert.deepEqual(JSON.parse(JSON.stringify(d.totales)), { rem: 1150000, nr: 340000, desc: 140000 });
+  assert.equal(d.montos.bruto, 1490000); assert.equal(d.montos.neto, 1350000); assert.equal(d.horas.e50, 4); assert.equal(d.cantidades.v8, 4);
+  assert.equal(d.descuentos.d_gan, -10000); assert.equal(d.conceptos.filter(c => c.g === 'lic').length, 2); assert.equal(d.conceptos.find(c => c.cod === '1405').g, 'nr'); }
 console.log('lectura de recibo OK');

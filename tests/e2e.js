@@ -424,10 +424,12 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   await paso('recibo: lo leído en secciones con títulos', async () => {
     await w.goto(B + '#inicio'); await w.waitForTimeout(500);
     await w.evaluate(async () => {
-      const L = ['Período: 11/2026', '0001 SUELDO BASICO 4.000.000,00', '0005 ANTIGUEDAD 40.000,00', '0030 PAZ SOCIAL 300.000,00', '0040 ADICIONAL TORRE/CAMPO 250.000,00', '0010 HS EXTRAS 50% 20,00 600.000,00', '0020 HS EXTRAS 100% 8,00 300.000,00',
-        '0100 VIANDA 8 HS 10,00 95.000,00', '0102 DESAYUNO 10,00 40.000,00', '0300 JUBILACION 11% 600.000,00', '0301 LEY 19032 3% 160.000,00', '0302 OBRA SOCIAL 3% 160.000,00', '0310 DIAS NO TRABAJADOS 1,00 130.000,00', 'TOTAL HABERES 5.625.000,00', 'NETO A COBRAR 4.575.000,00'];
+      const L = ['OCTUBRE 2026 IX', 'Cod. Concepto Cant. Sujeto Ret. Exentos Descuentos', '0202 SUELDO BASICO 4.000.000,00', '0216 LIC POR ACCIDENTE 2 280.000,00', '0220 DIAS NO TRABAJADOS P/LIC -130.000,00', '0227 ANTIGUEDAD 40.000,00', '0263 BONO PAZ SOCIAL 300.000,00',
+        '0863 HE 50% ZNC 20 600.000,00', '1096 ADICIONAL TORRE SE CAMPO 250.000,00', '0342 VIANDA 8HS 10 95.000,00', '0344 VIANDA DESAYUNO 10 40.000,00', '1388 ASIG VDA COMP FIJA 400.000,00', '1405 ASIGNACION VACA MUERTA 300.000,00',
+        '0401 JUBILACION 600.000,00', '0402 LEY 19032 160.000,00', '0408 OBRA SOCIAL (Sind) 160.000,00', '0424 CUOTA SINDICAL NQ 80.000,00', '1222 IMP INGRESO PERSONAL LEY 27743 -50.000,00', 'Total Neto $ 4.425.000,00'];
+      L.cols = [null, null, 'rem', 'rem', 'rem', 'rem', 'rem', 'rem', 'rem', 'nr', 'nr', 'nr', 'nr', 'desc', 'desc', 'desc', 'desc', 'desc', null];
       const r = SS.reciboInterpretar(L);
-      const d = { periodo: '2026-10', horas: r.horas, montos: r.montos, cantidades: r.cantidades, conceptos: r.conceptos, bruto: r.montos.bruto, neto: r.montos.neto, archivo: 'recibo-ejemplo.pdf' };
+      const d = { periodo: '2026-10', totales: r.totales, horas: r.horas, montos: r.montos, cantidades: r.cantidades, conceptos: r.conceptos, bruto: r.montos.bruto, neto: r.montos.neto, archivo: 'recibo-ejemplo.pdf' };
       SS.D().recibos = await SS.api('guardarRecibo', d, { difs: [], brutoApp: 0 });
     });
     await w.goto(B + '#recibo?m=2026-10'); await w.waitForSelector('.pl-desc'); await w.waitForTimeout(300); await foto(w, '60-web-recibo-leido');

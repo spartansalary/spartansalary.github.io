@@ -16,11 +16,12 @@
     { k: 'adicionalCampo', n: 'Adicional torre/campo', re: /ADIC.*(TORRE|CAMPO|YACIM)/ },
     { k: 'antiguedad', n: 'Antigüedad', re: /ANTIG/ },
     { k: 'basico', n: 'Básico', re: /BASICO|SUELDO\s*BAS/ },
-    { k: 'v22', n: 'Vianda 22 h', re: /VIANDA.*22|22\s*H.*VIANDA/, cant: true },
-    { k: 'v10', n: 'Vianda 10 h', re: /VIANDA.*10|10\s*H.*VIANDA/, cant: true },
-    { k: 'v8', n: 'Vianda 8 h', re: /VIANDA.*\b8\s*(H|\b)|\b8\s*H.*VIANDA|^VIANDA$/, cant: true },
     { k: 'desayuno', n: 'Desayuno', re: /DESAYUNO/, cant: true },
     { k: 'merienda', n: 'Merienda', re: /MERIENDA/, cant: true },
+    // la hora va pegada a la H ("8HS", "22 HS"): así la cantidad (10, 22) no se confunde con el tipo de vianda
+    { k: 'v22', n: 'Vianda 22 h', re: /VIANDA.*\b22\s*H|\b22\s*H.*VIANDA/, cant: true },
+    { k: 'v10', n: 'Vianda 10 h', re: /VIANDA.*\b10\s*H|\b10\s*H.*VIANDA/, cant: true },
+    { k: 'v8', n: 'Vianda 8 h', re: /VIANDA.*\b8\s*H|\b8\s*H.*VIANDA|^VIANDA$/, cant: true },
     { k: 'bruto', n: 'Total bruto', re: /TOTAL\s*(HABERES|BRUTO|REMUNERACIONES)|^BRUTO/ },
     { k: 'neto', n: 'Neto', re: /NETO/ }
   ];
@@ -31,8 +32,8 @@
     { k: 'd_jub', n: 'Jubilación', re: /JUBIL|\bSIPA\b/ },
     { k: 'd_pami', n: 'Ley 19.032 (PAMI)', re: /19\.?032|INSSJP|\bPAMI\b/ },
     { k: 'd_os', n: 'Obra social', re: /OBRA\s*SOC|\bO\.?\s?S\.?\b.*(APORTE|LEY)|ANSSAL|23\.?660/ },
-    { k: 'd_sind', n: 'Cuota sindical', re: /SINDIC|GREMI|CUOTA\s*SIND/ },
-    { k: 'd_gan', n: 'Impuesto a las ganancias', re: /GANANCIA|IMP.*4.?\s*CAT/ },
+    { k: 'd_sind', n: 'Cuota sindical', re: /CUOTA\s*SIND|GREMI|MUTUAL|SOLIDARIO/ },
+    { k: 'd_gan', n: 'Impuesto a las ganancias', re: /GANANCIA|IMP.*4.?\s*CAT|INGRESO\s*PERSONAL|27\.?743/ },
     { k: 'd_ant', n: 'Anticipo', re: /ANTICIPO|ADELANTO/ },
     { k: 'd_seg', n: 'Seguro', re: /SEGURO/ }
   ];
@@ -41,28 +42,45 @@
   const numeros = l => (l.match(/-?\d{1,3}(?:\.\d{3})*,\d{2}|-?\d+,\d{1,2}|-?\d+(?:\.\d+)?/g) || []).map(aNum).filter(n => isFinite(n));
 
   /** Lo leído del PDF, separado en secciones con títulos de columna. */
+  const K_EXT = ['e50', 'e100', 'e50n', 'e100n'], K_VIA = ['v8', 'v10', 'v22', 'desayuno', 'merienda'];
   const GRUPOS_LEE = [
-    { t: 'Sueldo y adicionales', s: 'Lo fijo del mes', ks: ['basico', 'antiguedad', 'pazSocial', 'adicionalCampo', 'presentismo'] },
-    { t: 'Horas extras', s: 'Cantidad en horas', u: 'h', ks: ['e50', 'e100', 'e50n', 'e100n'] },
-    { t: 'Desarraigo', s: 'Cantidad en días', u: 'días', ks: ['desarraigo'] },
-    { t: 'Viandas y comidas', s: 'Cantidad en unidades', u: 'u.', ks: ['v8', 'v10', 'v22', 'desayuno', 'merienda'] }
+    { t: 'Sueldo y adicionales', s: 'Remunerativo', es: c => (c.g === 'rem' && !K_EXT.includes(c.k) && !K_VIA.includes(c.k) && c.k !== 'desarraigo') || (!c.g && ['basico', 'antiguedad', 'pazSocial', 'adicionalCampo', 'presentismo'].includes(c.k)) },
+    { t: 'Licencias', s: 'Días pagados y descontados', u: 'días', es: c => c.g === 'lic' },
+    { t: 'Horas extras', s: 'Cantidad en horas', u: 'h', es: c => K_EXT.includes(c.k) },
+    { t: 'Desarraigo', s: 'Cantidad en días', u: 'días', es: c => c.k === 'desarraigo' },
+    { t: 'Viandas y comidas', s: 'Cantidad en unidades', u: 'u.', es: c => K_VIA.includes(c.k) },
+    { t: 'No remunerativos', s: 'Sumas exentas', es: c => c.g === 'nr' && c.k !== 'desarraigo' },
+    { t: 'Otros conceptos', s: 'Lo que no se pudo ubicar', es: c => c.g === 'otro' || (!c.g && c.k === 'x') }
   ];
-  function leidoAgrupado(conceptos, malK) {
-    const usados = new Set(), filaL = (c, u) => { if (u === 'días' && c.cantidad === 1) u = 'día'; return filaL0(c, u); }, filaL0 = (c, u) => { usados.add(c); return `<div class="pl-f${malK.has(c.k) ? ' mal' : ''}"><span class="pl-cod">${esc(c.cod || '')}</span><span>${esc(c.nombre)}</span><span class="pl-cant">${c.cantidad == null ? '' : SS.fmtN(c.cantidad) + (u ? ' ' + u : '')}</span><span class="pl-imp">${c.monto == null ? '—' : SS.fmtPesos(c.monto)}</span></div>`; };
+  function leidoAgrupado(conceptos, malK, totales) {
+    const usados = new Set(), sg = v => (v < 0 ? '− ' : '') + SS.fmtPesos(Math.abs(v));
+    const filaL = (c, u, desc) => {
+      usados.add(c);
+      if (u === 'días' && c.cantidad === 1) u = 'día';
+      const neg = desc ? c.monto > 0 : c.monto < 0, imp = c.monto == null ? '—' : desc ? (c.monto < 0 ? '+ ' : '− ') + SS.fmtPesos(Math.abs(c.monto)) : sg(c.monto);
+      return `<div class="pl-f${malK.has(c.k) ? ' mal' : ''}"><span class="pl-cod">${esc(c.cod || '')}</span><span>${esc(c.nombre)}${desc && c.monto < 0 ? '<small>Devolución</small>' : ''}</span><span class="pl-cant">${c.cantidad == null ? '' : SS.fmtN(c.cantidad) + (u ? ' ' + u : '')}</span><span class="pl-imp${neg ? ' neg' : desc ? ' pos' : ''}">${imp}</span></div>`;
+    };
     const cab = '<div class="pl-cab"><span>Cód.</span><span>Concepto</span><span>Cant.</span><span>Importe</span></div>';
+    const suma = cs => cs.reduce((a, c) => a + (c.monto || 0), 0);
+    const sec = (t, sub, filas, tot, cls) => filas ? `<div class="pl-sec${cls ? ' ' + cls : ''}"><div class="pl-tit"><b>${t}</b><small>${sub}</small>${tot != null ? `<span>${tot}</span>` : ''}</div>${cab}${filas}</div>` : '';
+    const esDesc = c => c.g === 'desc' || (!c.g && /^d_/.test(c.k));
     let html = '';
-    const sec = (t, sub, filas, tot) => filas ? `<div class="pl-sec"><div class="pl-tit"><b>${t}</b><small>${sub}</small>${tot != null ? `<span>${SS.fmtPesos(tot)}</span>` : ''}</div>${cab}${filas}</div>` : '';
     for (const g of GRUPOS_LEE) {
-      const cs = conceptos.filter(c => g.ks.includes(c.k));
-      html += sec(g.t, g.s, cs.map(c => filaL(c, g.u)).join(''), cs.length > 1 ? cs.reduce((a, c) => a + (c.monto || 0), 0) : null);
+      const cs = conceptos.filter(c => !usados.has(c) && !esDesc(c) && c.k !== 'bruto' && c.k !== 'neto' && g.es(c));
+      cs.forEach(c => usados.add(c));
+      html += sec(g.t, g.s, cs.map(c => filaL(c, g.u)).join(''), cs.length > 1 ? sg(suma(cs)) : null);
     }
-    const desc = conceptos.filter(c => /^d_/.test(c.k) && c.k !== 'd_tot'), dTot = conceptos.find(c => c.k === 'd_tot');
-    desc.forEach(c => usados.add(c)); if (dTot) usados.add(dTot);
-    const otros = conceptos.filter(c => !usados.has(c) && c.k !== 'bruto' && c.k !== 'neto');
-    html += sec('Otros conceptos', 'Lo que no se reconoció', otros.map(c => filaL(c)).join(''), null);
-    if (desc.length || dTot) html += `<div class="pl-sec pl-desc"><div class="pl-tit"><b>Descuentos</b><small>Aportes y retenciones</small><span>− ${SS.fmtPesos(dTot ? dTot.monto : desc.reduce((a, c) => a + (c.monto || 0), 0))}</span></div>${cab}${desc.map(c => `<div class="pl-f"><span class="pl-cod">${esc(c.cod || '')}</span><span>${esc(c.nombre)}</span><span class="pl-cant">${c.cantidad == null ? '' : SS.fmtN(c.cantidad) + (c.cantidad === 1 ? ' día' : ' días')}</span><span class="pl-imp">− ${SS.fmtPesos(c.monto)}</span></div>`).join('')}</div>`;
-    const tots = conceptos.filter(c => c.k === 'bruto' || c.k === 'neto');
-    if (tots.length) html += `<div class="pl-sec pl-tots">${tots.map(c => `<div class="pl-tot${c.k === 'neto' ? ' neto' : ''}"><span>${c.k === 'neto' ? 'Neto a cobrar' : 'Total bruto'}<small>${c.k === 'neto' ? 'Lo que te depositan' : 'Antes de los descuentos'}</small></span><b>${SS.fmtPesos(c.monto)}</b></div>`).join('')}</div>`;
+    const desc = conceptos.filter(c => esDesc(c) && c.k !== 'd_tot'), dTot = conceptos.find(c => c.k === 'd_tot');
+    const totDesc = dTot ? dTot.monto : totales && totales.desc != null ? totales.desc : suma(desc);
+    if (desc.length || dTot) html += sec('Descuentos', 'Aportes y retenciones', desc.map(c => filaL(c, null, true)).join(''), '− ' + SS.fmtPesos(totDesc), 'pl-desc');
+    const tB = conceptos.find(c => c.k === 'bruto'), tN = conceptos.find(c => c.k === 'neto');
+    const ft = (n, sub, v, cls) => `<div class="pl-tot${cls ? ' ' + cls : ''}"><span>${n}<small>${sub}</small></span><b>${v}</b></div>`;
+    let tots = '';
+    if (totales) tots += ft('Total remunerativo', 'Sujeto a aportes', SS.fmtPesos(totales.rem)) + ft('Total no remunerativo', 'Exento', SS.fmtPesos(totales.nr));
+    if (tB) tots += ft('Total bruto', 'Antes de los descuentos', SS.fmtPesos(tB.monto));
+    if (desc.length || dTot) tots += ft('Total descuentos', 'Aportes y retenciones', '− ' + SS.fmtPesos(totDesc), 'desc');
+    if (tN) tots += ft('Neto a cobrar', 'Lo que te depositan', SS.fmtPesos(tN.monto), 'neto');
+    if (tots) html += `<div class="pl-sec pl-tots">${tots}</div>`;
     return html;
   }
 
@@ -77,12 +95,23 @@
     for (let p = 1; p <= Math.min(pdf.numPages, 4); p++) {
       const tc = await (await pdf.getPage(p)).getTextContent();
       // se agrupan los textos por renglón con tolerancia (antes, si el importe quedaba un poco más arriba o abajo que el concepto, se separaban)
-      const its = tc.items.filter(it => String(it.str).trim()).map(it => ({ x: it.transform[4], y: it.transform[5], s: it.str })).sort((a, b) => b.y - a.y);
+      const its = tc.items.filter(it => String(it.str).trim()).map(it => ({ x: it.transform[4], y: it.transform[5], w: it.width || 0, s: it.str })).sort((a, b) => b.y - a.y);
       const filas = [];
       its.forEach(it => { const f = filas.find(f => Math.abs(f.y - it.y) <= 3.5); if (f) f.it.push(it); else filas.push({ y: it.y, it: [it] }); });
-      filas.sort((a, b) => b.y - a.y).forEach(f => out.push(f.it.sort((a, b) => a.x - b.x).map(i => i.s).join(' ').replace(/\s+/g, ' ').trim()));
+      // columnas del recibo (remunerativo / exento / descuentos): se ubican por los títulos y cada importe va a la columna donde termina
+      const hx = re => { const h = its.find(it => it.s.length < 30 && re.test(norm(it.s))); return h ? h.x : null; };
+      const xNR = hx(/EXENTO|NO\s*REMUN/), xDesc = hx(/^DESCUENTOS?\b|DEDUCCION|RETENCIONES/);
+      filas.sort((a, b) => b.y - a.y).forEach(f => {
+        f.it.sort((a, b) => a.x - b.x);
+        const nums = f.it.filter(i => /-?\d,\d{2}\s*$/.test(i.s.trim())), u = nums[nums.length - 1];
+        let col = null;
+        if (u && xNR != null && xDesc != null && xNR < xDesc) { const der = u.x + (u.w || 0); col = der < xNR ? 'rem' : der < xDesc ? 'nr' : 'desc'; }
+        out.push({ t: f.it.map(i => i.s).join(' ').replace(/\s+/g, ' ').trim(), col });
+      });
     }
-    return out.filter(Boolean);
+    const ok = out.filter(o => o.t), lineas = ok.map(o => o.t);
+    lineas.cols = ok.map(o => o.col);
+    return lineas;
   }
   /** Interpreta el recibo: conceptos encontrados, horas (cantidad) y montos (último número de la línea). */
   function interpretar(lineas) {
@@ -105,35 +134,58 @@
     const mc = txt.match(new RegExp('CATEGORIA\\s*:?\\s*' + ROM + '\\b')) || txt.match(new RegExp('(?:ENERO|FEBRERO|MARZO|ABRIL|MAYO|JUNIO|JULIO|AGOSTO|SEPTIEMBRE|SETIEMBRE|OCTUBRE|NOVIEMBRE|DICIEMBRE)\\s+20\\d{2}\\s+' + ROM + '\\b'));
     r.categoria = mc ? mc[1] : '';
     const soloNum = l => /^[\s\d.,\-]+$/.test(l || '') && /\d,\d{2}/.test(l || '');
+    const cols = Array.isArray(lineas.cols) && lineas.cols.some(Boolean) ? lineas.cols : null;
+    const LIC = /\bLIC\b|LICENC|ENFERM|ACCIDENT|NO\s*TRAB/;
+    const bonito = t => { const x = t.toLowerCase().replace(/\s+/g, ' ').trim(); return x.charAt(0).toUpperCase() + x.slice(1); };
+    const limpia = x => x.replace(/^\s*\d{2,6}\s+/, '').replace(/\b(50|100)\s*%/g, '').replace(/\b(22|10|8)\s*H(S)?\b/gi, '').replace(/\b\d{1,2}\s*%/g, '');
+    r.descuentos = {};
     lineas.forEach((l, li) => {
       // el nombre del concepto: sin el código del principio ni los importes (se dejan los "50%", "8 HS", etc.)
       const nombre = norm(l).replace(/^\s*\d{2,6}\s+/, '').replace(/-?\b\d{1,3}(?:\.\d{3})*,\d{1,2}\b/g, ' ').replace(/\s+/g, ' ').trim();
+      const nomPDF = String(l).replace(/^\s*\d{2,6}\s+/, '').replace(/-?\b\d{1,3}(?:\.\d{3})*,\d{1,2}\b/g, ' ').replace(/\s+\d{1,3}\s*$/, '').replace(/\s+/g, ' ').trim();
+      const cod = (l.match(/^\s*(\d{3,6})\s/) || [])[1] || '';
+      let ns = numeros(limpia(l));
+      // sin importe con decimales en el renglón: el importe quedó en el renglón de al lado (pasa con algunos PDF)
+      const sinImp = !/\d,\d{2}/.test(limpia(l));
+      if (sinImp) { const vec = [lineas[li + 1], lineas[li - 1]].find(soloNum); if (vec) ns = ns.concat(numeros(vec)); }
       const dsc = DESCUENTOS.find(x => x.re.test(nombre));
-      if (dsc) {
-        r.descuentos = r.descuentos || {};
-        if (r.descuentos[dsc.k] != null) return;
-        let nd = numeros(l.replace(/^\s*\d{2,6}\s+/, '').replace(/\b\d{1,2}(,\d+)?\s*%/g, ''));
-        if (!/\d,\d{2}/.test(l)) { const vec = [lineas[li + 1], lineas[li - 1]].find(soloNum); if (!vec) return; nd = numeros(vec); }
-        if (!nd.length) return;
-        const m = Math.abs(nd[nd.length - 1]); r.descuentos[dsc.k] = m;
-        r.conceptos.push({ k: dsc.k, cod: (l.match(/^\s*(\d{2,6})\s/) || [])[1] || '', nombre: dsc.n, linea: l.slice(0, 120), monto: m, cantidad: dsc.k === 'd_dnt' && nd.length >= 2 && nd[nd.length - 2] > 0 && nd[nd.length - 2] < 32 ? nd[nd.length - 2] : null });
+      const col = cols ? cols[li] : dsc && dsc.k !== 'd_tot' && !LIC.test(nombre) ? 'desc' : null;
+      const cantDe = () => ns.length >= 2 && ns[ns.length - 2] > 0 && ns[ns.length - 2] < 500 && Number.isInteger(ns[ns.length - 2]) ? ns[ns.length - 2] : null;
+      if (dsc && dsc.k === 'd_tot') {
+        if (!ns.length || r.descuentos.d_tot != null) return;
+        r.descuentos.d_tot = Math.abs(ns[ns.length - 1]); r.conceptos.push({ k: 'd_tot', g: 'desc', cod, nombre: dsc.n, monto: r.descuentos.d_tot }); return;
+      }
+      if (col === 'desc' && (cod || !cols)) {
+        if (!ns.length || (cols && !cod) || (sinImp && !cod)) return;
+        const m = ns[ns.length - 1], k = dsc ? dsc.k : 'd_otro';
+        r.descuentos[k] = Math.round(((r.descuentos[k] || 0) + m) * 100) / 100;
+        r.conceptos.push({ k, g: 'desc', cod, nombre: cols ? bonito(nomPDF) : dsc ? dsc.n : bonito(nomPDF), linea: l.slice(0, 120), monto: m, cantidad: null });
         return;
       }
       const c = CONCEPTOS.find(x => x.re.test(nombre));
-      if (!c || r.montos[c.k] != null) return;
-      const limpia = x => x.replace(/^\s*\d{2,6}\s+/, '').replace(/\b(50|100)\s*%/g, '').replace(/\b(22|10|8)\s*H(S)?\b/gi, '').replace(/\b\d{1,2}\s*%/g, '');
-      let ns = numeros(limpia(l));
-      // sin importe con decimales en el renglón: el importe quedó en el renglón de al lado (pasa con algunos PDF)
-      if (!/\d,\d{2}/.test(limpia(l))) { const vec = [lineas[li + 1], lineas[li - 1]].find(soloNum); if (vec) ns = ns.concat(numeros(vec)); else if (!ns.length || ns.every(n => Number.isInteger(n) && n < 1000)) return; }
-      if (!ns.length) return;
-      const monto = ns[ns.length - 1];
-      r.montos[c.k] = monto;
-      if ((c.horas || c.cant) && ns.length >= 2) { const q = ns[ns.length - 2]; if (q > 0 && q < 500) (c.horas ? r.horas : r.cantidades)[c.k] = q; }
-      r.conceptos.push({ k: c.k, cod: (l.match(/^\s*(\d{2,6})\s/) || [])[1] || '', nombre: c.n, linea: l.slice(0, 120), monto, cantidad: (c.horas ? r.horas : r.cantidades)[c.k] || null });
+      if (c && r.montos[c.k] == null && !(LIC.test(nombre) && cod)) {
+        if (sinImp && (!ns.length || ns.every(n => Number.isInteger(n) && n < 1000))) return;
+        if (!ns.length) return;
+        const monto = ns[ns.length - 1];
+        r.montos[c.k] = monto;
+        if ((c.horas || c.cant) && ns.length >= 2) { const q = ns[ns.length - 2]; if (q > 0 && q < 500) (c.horas ? r.horas : r.cantidades)[c.k] = q; }
+        r.conceptos.push({ k: c.k, g: c.k === 'bruto' || c.k === 'neto' ? 'tot' : col === 'nr' ? 'nr' : 'rem', cod, nombre: c.n, linea: l.slice(0, 120), monto, cantidad: (c.horas ? r.horas : r.cantidades)[c.k] || null });
+        return;
+      }
+      // cualquier otro renglón con código: se muestra igual, con el nombre del recibo
+      if (!cod || !ns.length || (sinImp && ns.every(n => Number.isInteger(n) && n < 1000))) return;
+      r.conceptos.push({ k: 'x', g: LIC.test(nombre) ? 'lic' : col === 'nr' ? 'nr' : col === 'rem' ? 'rem' : 'otro', cod, nombre: bonito(nomPDF), linea: l.slice(0, 120), monto: ns[ns.length - 1], cantidad: cantDe() });
     });
+    // totales por columna: si el recibo no trae "total haberes", el bruto es remunerativo + no remunerativo
+    if (cols) {
+      const suma = g => Math.round(r.conceptos.filter(c => g.includes(c.g)).reduce((a, c) => a + (c.monto || 0), 0) * 100) / 100;
+      r.totales = { rem: suma(['rem', 'lic']), nr: suma(['nr']), desc: suma(['desc']) };
+      if (r.montos.bruto == null) { r.montos.bruto = Math.round((r.totales.rem + r.totales.nr) * 100) / 100; r.conceptos.push({ k: 'bruto', g: 'tot', cod: '', nombre: 'Total bruto', monto: r.montos.bruto }); }
+      if (r.descuentos.d_tot == null && r.totales.desc) r.descuentos.d_tot = r.totales.desc;
+    }
     return r;
   }
-  SS.reciboInterpretar = interpretar; // para las pruebas
+  SS.reciboInterpretar = interpretar; SS.reciboLineas = lineasPDF; // para las pruebas
 
   /** Si el recibo es de una categoría cuyos valores todavía no ve, el servidor la habilita cuando el básico coincide con la escala. */
   async function habilitarCategoria(r) {
@@ -188,7 +240,7 @@
       }
       const malK = new Set(malos.flatMap(f => f.keys || []));
       const leido = datos && nConc
-        ? `<div class="pdf-lee pl2">${leidoAgrupado(datos.conceptos, malK)}</div>
+        ? `<div class="pdf-lee pl2">${leidoAgrupado(datos.conceptos, malK, datos.totales)}</div>
           <p class="sub" style="margin:10px 0 0">Las líneas en naranja son las que no coinciden con tus días cargados.</p>`
         : datos ? `<div class="pdf-lee pl2">${leidoAgrupado(CONCEPTOS.filter(c => datos.montos[c.k] != null || datos.horas[c.k] != null || (datos.cantidades || {})[c.k] != null).map(c => ({ k: c.k, nombre: c.n, cantidad: datos.horas[c.k] != null ? datos.horas[c.k] : (datos.cantidades || {})[c.k], monto: datos.montos[c.k] != null ? datos.montos[c.k] : null })), malK)}</div>
           <p class="sub" style="margin:10px 0 0">Estos números los cargaste a mano. Las líneas en naranja no coinciden con tus días.</p>`
@@ -255,7 +307,8 @@
         <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Comparar y guardar</button></div>`);
       h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => {
         const lee = a => { const o = {}; h.querySelectorAll(`[data-${a}]`).forEach(i => { const t = i.value.trim(); if (t !== '') { const n = aNum(t); if (isFinite(n)) o[i.dataset[a]] = n; } }); return o; };
-        const d = { periodo: mes, horas: lee('h'), montos: lee('m'), cantidades: lee('q'), conceptos: (r.conceptos || []).map(c => ({ k: c.k, cod: c.cod || '', nombre: c.nombre, monto: c.monto, cantidad: c.cantidad })) };
+        const d = { periodo: mes, horas: lee('h'), montos: lee('m'), cantidades: lee('q'), conceptos: (r.conceptos || []).map(c => ({ k: c.k, g: c.g || '', cod: c.cod || '', nombre: c.nombre, monto: c.monto, cantidad: c.cantidad })) };
+        if (r.totales) d.totales = r.totales;
         if (r.archivo) d.archivo = r.archivo;
         if (d.montos.bruto == null) d.montos.bruto = ['basico', 'antiguedad', 'pazSocial', 'adicionalCampo', 'e50', 'e50n', 'e100', 'e100n', 'desarraigo', 'presentismo'].reduce((s, k) => s + (d.montos[k] || 0), 0);
         d.bruto = d.montos.bruto || 0; d.neto = d.montos.neto || 0;
