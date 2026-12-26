@@ -611,11 +611,13 @@
           <li><span>2</span><div>Elegís el arreglo: <b>Pago al 100% y franco</b> o <b>Franco compensatorio</b> te dejan un día <b class="c-gen">a favor</b>; <b>Se paga al 100%</b> queda como <b class="c-pag">pagado</b>.</div></li>
           <li><span>3</span><div>El día que te lo tomás, cargalo como <b>Compensatorio</b> en Cargar día. Se descuenta el más viejo y pasa a <b class="c-tom">día tomado</b>.</div></li></ol></div>
       </section>
+      <div class="g12 frx-cols">
       ${grupo('A favor', 'Te los tienen que dar', pend, 'pend', 'No tenés francos a favor.', pend.length ? '<button class="btn sec ancho tomar" data-tomar style="margin-top:12px">Marcar un franco como tomado</button>' : '')}
       ${grupo('Tomados', 'Días que ya te tomaste', tomados, 'tom', 'Todavía no te tomaste ninguno.')}
       ${grupo('Pagados', 'Te los pagaron al 100%, sin día a favor', pagados, 'pag', 'No hay francos pagados sin día.')}
-      ${borrados.length ? `<section class="c g12"><div class="tit"><span class="k">Eliminados</span><span class="sub">Si te equivocaste, revertilo</span></div>
-        <div class="frx-lista">${borrados.map((f, i) => `<div class="frx-f borr"><div class="frx-fecha"><b class="h">${f.fecha.slice(8)}</b><small>${MES_C[Number(f.fecha.slice(5, 7)) - 1]} ${f.fecha.slice(2, 4)}</small></div><div class="frx-txt"><b>${dsem(f.fecha)} ${fechaCorta(f.fecha)}</b><small>${esc(ARREGLOS[f.arreglo] || f.arreglo)}${f.borrado ? ' · eliminado el ' + fechaCorta(f.borrado) : ''}</small></div><span></span><button class="btn sec chico" data-revertir="${i}">Revertir</button></div>`).join('')}</div></section>` : ''}
+      </div>
+      <section class="c g12 frx-g borr"><div class="tit"><span class="k">Eliminados <span class="frx-n">${borrados.length}</span></span><span class="sub">Si eliminaste uno por error, revertilo</span></div>
+        ${borrados.length ? `<div class="frx-lista">${borrados.map((f, i) => `<div class="frx-f borr"><div class="frx-fecha"><b class="h">${f.fecha.slice(8)}</b><small>${MES_C[Number(f.fecha.slice(5, 7)) - 1]} ${f.fecha.slice(2, 4)}</small></div><div class="frx-txt"><b>${dsem(f.fecha)} ${fechaCorta(f.fecha)}</b><small>${esc(ARREGLOS[f.arreglo] || f.arreglo)}${f.borrado ? ' · eliminado el ' + fechaCorta(f.borrado) : ''}</small></div><span></span><button class="btn sec chico" data-revertir="${i}">Revertir</button></div>`).join('')}</div>` : '<p class="vacio">No eliminaste ningún franco.</p>'}</section>
     </div>`; };
     pintar();
     const editar = (f) => {
