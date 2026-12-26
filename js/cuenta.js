@@ -56,7 +56,8 @@
             <label class="campo pf-corte" style="margin:8px 0 0${corte > 1 ? '' : ';display:none'}"><span>Empieza el día</span><select class="in" name="corte">${Array.from({ length: 27 }, (_, i) => i + 2).map(d => `<option value="${d}"${d === (corte > 1 ? corte : 16) ? ' selected' : ''}>${d} (hasta el ${d - 1} del mes siguiente)</option>`).join('')}</select></label>
             <p class="sub pf-pago" style="margin:8px 0 0"></p>
             <label class="campo" style="margin:12px 0 0"><span>Valor por día de licencia (opcional)</span><input class="in num monto" inputmode="decimal" name="valorLicencia" value="${Number(pf0.valorLicencia) > 0 ? SS.fmtMonto(Number(pf0.valorLicencia)) : ''}" placeholder="La app usa tu promedio de 6 meses"></label>
-            <p class="sub" style="margin:6px 0 0">Está en tu recibo: el importe de "Días enfermedad" dividido por la cantidad de días.</p></div>
+            <label class="campo" style="margin:8px 0 0"><span>¿De qué recibo sacaste ese valor?</span><input class="in" type="month" name="valorLicenciaMes" value="${esc(pf0.valorLicenciaMes || '')}"></label>
+            <p class="sub" style="margin:6px 0 0">Está en tu recibo: el importe de "Días enfermedad" dividido por la cantidad de días. Con el mes, la app lo sube sola con cada aumento.</p></div>
           <div><label class="campo" style="margin:0"><span>Fecha de ingreso a la empresa</span><input class="in" type="date" name="ingreso" value="${esc(ingreso)}" max="${hoy}"></label>
             <p class="sub pf-ant" style="margin:8px 0 0"></p></div>
         </div>
@@ -151,8 +152,9 @@
         await SS.api('cambiarMiCategoria', cat, ingreso);
         localStorage.setItem('ss-pago', pago); localStorage.setItem('ss-corte', String(corte)); SS.estado.mesRecibo = '';
         const valorLicencia = SS.numAR(v.querySelector('[name=valorLicencia]').value) || 0;
-        const pf = await SS.api('guardarPerfil', { pago, corte, valorLicencia });
-        SS.D().perfil = Object.assign({}, pf, pf && pf.pago ? {} : { pago }, pf && pf.corte ? {} : { corte }, pf && 'valorLicencia' in pf ? {} : { valorLicencia });
+        const valorLicenciaMes = v.querySelector('[name=valorLicenciaMes]').value || (valorLicencia ? SS.mesISO() : '');
+        const pf = await SS.api('guardarPerfil', { pago, corte, valorLicencia, valorLicenciaMes });
+        SS.D().perfil = Object.assign({}, pf, pf && pf.pago ? {} : { pago }, pf && pf.corte ? {} : { corte }, pf && 'valorLicencia' in pf ? {} : { valorLicencia, valorLicenciaMes });
         Object.assign(SS.sesion, { categoria: cat, ingreso }); SS.guardarSesion(SS.sesion, !!localStorage.getItem('ss_ses'));
         SS.toast('Datos guardados'); SS.ir();
       });

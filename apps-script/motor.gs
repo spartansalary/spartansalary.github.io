@@ -264,7 +264,11 @@
       c.fecha = f; c.clase = clase; c.turno = d.turno;
       return c;
     });
+    // con licencia por enfermedad o accidente se pierde el presentismo (así figura en el recibo; con mudanza u otras se mantiene)
+    const licPierde = (registros || []).some(r => r.clase === 'licencia' && r.fecha >= rg.desde && r.fecha <= rg.hasta && /enfermedad|accidente/i.test(r.lugar || 'Enfermedad'));
+    if (licPierde) sueldo = Object.assign({}, sueldo, { presentismo: 0 });
     const liq = liquidar(dias, sueldo);
+    if (licPierde) liq.presentismoPerdido = true;
     // días de licencia (enfermedad, accidente, mudanza…): se descuenta el día del sueldo fijo (fijo ÷ 30) y se paga el promedio diario
     // (como en el recibo: "Días enfermedad" / "Lic. por …" y "Días no trabajados p/lic.")
     const lic = (registros || []).filter(r => r.clase === 'licencia' && r.fecha >= rg.desde && r.fecha <= rg.hasta);

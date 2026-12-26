@@ -481,8 +481,14 @@
   };
   /** Lo que se paga por cada día de licencia: el valor que cargó el usuario (lo ve en su recibo) o el promedio del remunerativo de los 6 meses anteriores ÷ 30. */
   SS.valorDiaLicencia = (mes, dias) => {
-    const manual = Number((SS.D().perfil || {}).valorLicencia) || 0;
-    if (manual > 0) return { valor: manual, como: 'manual' };
+    const pf = SS.D().perfil || {}, manual = Number(pf.valorLicencia) || 0;
+    if (manual > 0) {
+      // el valor del recibo sube con los aumentos: se ajusta por cuánto cambió el sueldo fijo desde el mes de ese recibo
+      const ref = /^\d{4}-\d{2}$/.test(pf.valorLicenciaMes || '') ? pf.valorLicenciaMes : '';
+      const fijo = m => { const x = SSMotor.sueldoDe(m, (SS.sesion || {}).categoria, SS.D().config, SS.perfilCalc()); return x.basico + x.antiguedad + x.pazSocial + x.adicionalCampo; };
+      const f0 = ref ? fijo(ref) : 0, f1 = fijo(mes);
+      return { valor: f0 > 0 && f1 > 0 ? Math.round(manual * f1 / f0 * 100) / 100 : manual, como: 'manual', ref };
+    }
     const rems = [];
     for (let i = 1; i <= 6; i++) { const m = masMeses(mes, -i), c = SS.calcularMes(m, dias, true).liquidacion; if (c.diasTrabajados > 0) rems.push(c.remunerativo); }
     return rems.length ? { valor: Math.round(rems.reduce((a, b) => a + b, 0) / rems.length / 30 * 100) / 100, como: 'promedio', meses: rems.length } : { valor: 0, como: 'fijo' };

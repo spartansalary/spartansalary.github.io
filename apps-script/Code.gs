@@ -1795,7 +1795,8 @@ const PERFIL_CLAVES = {
   antiguedadAnios: v => num_(v, 0, 60), lugar: v => texto_(v, 60), alojamiento: v => ALOJ.indexOf(v) >= 0 ? v : 'casa',
   recordatorio: v => /^([01]\d|2[0-3]):00$/.test(String(v)) || v === '' ? String(v) : '21:00',
   pago: v => v === 'mismo' ? 'mismo' : 'vencido',
-  valorLicencia: v => num_(v || 0, 0, 1e9),   // $ por día de licencia que figura en el recibo (0 = lo calcula la app)
+  valorLicencia: v => num_(v || 0, 0, 1e9),
+  valorLicenciaMes: v => /^\d{4}-\d{2}$/.test(String(v)) ? String(v) : '',   // mes del recibo de donde salió ese valor (se ajusta con los aumentos)   // $ por día de licencia que figura en el recibo (0 = lo calcula la app)
   corte: v => Math.min(28, Math.max(1, Math.round(Number(v) || 1))),   // día en que empieza el período de horas (1 = mes calendario; 16 = del 16 al 15)
   avisoSubida: v => v === false || v === 'false' || v === 'no' ? 'no' : 'si',
   avisoCobro: v => v === false || v === 'false' || v === 'no' ? 'no' : 'si',

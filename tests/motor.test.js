@@ -106,5 +106,8 @@ t('licencia: se descuenta el día (fijo ÷ 30) y se paga el valor por día', () 
   const L = M.calcularMes('2026-02', regs, s, []).liquidacion;
   assert.equal(L.licencia.dias, 2); assert.equal(L.licencia.pago, 200000); assert.equal(L.licencia.descuento, -100000);
   assert.equal(L.remunerativo, 1600000);
+  const conPres = Object.assign({}, s, { presentismo: 0.06 });
+  assert.equal(M.calcularMes('2026-02', regs, conPres, []).liquidacion.montos.presentismo, 0);
+  assert.ok(M.calcularMes('2026-02', [{ fecha: '2026-02-03', clase: 'licencia', lugar: 'Mudanza', tramos: [] }], conPres, []).liquidacion.montos.presentismo > 0);
 });
 console.log(n + ' pruebas OK');

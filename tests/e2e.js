@@ -396,6 +396,14 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await u.click('[data-guardar]'); await u.waitForFunction(() => location.hash === '#calendario', null, { timeout: 8000 }); await u.waitForSelector('.cal .k-comp');
   });
 
+  await paso('licencia: copiar a días siguientes sin horarios', async () => {
+    await u.goto(B + '#cargar?f=2026-12-14'); await u.waitForSelector('[data-clase=licencia]'); await u.click('[data-clase=licencia]'); await u.waitForSelector('[data-lic]');
+    await u.click('[data-copiar=n]'); await u.waitForSelector('.hoja [name=n]'); await u.fill('.hoja [name=n]', '2'); await u.click('.hoja [data-ok]');
+    await u.waitForFunction(() => location.hash === '#calendario', null, { timeout: 15000 });
+    const n = await u.evaluate(() => (SS.D().dias || []).filter(d => d.clase === 'licencia' && d.fecha >= '2026-12-14' && d.fecha <= '2026-12-16').length);
+    if (n !== 3) throw new Error('licencias copiadas: ' + n);
+  });
+
   await browser.close(); srv.close();
   console.log(errores.length ? '\nERRORES:\n' + errores.join('\n') : '\nSin errores');
   process.exit(errores.length ? 1 : 0);

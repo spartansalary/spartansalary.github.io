@@ -286,6 +286,8 @@
     const copiaPara = (fecha, bajada) => {
       const tu = st.turno === 'noche' ? 'noche' : 'dia', fer = !!SS.feriadoDe(fecha);
       const base = { fecha, turno: tu, lugar: (st.lugar || '').trim(), nota: '' };
+      // licencia y compensatorio se copian tal cual, sin horarios (el último día no pasa a bajada)
+      if (SIN_HORAS.includes(st.clase)) return Object.assign(base, { clase: st.clase, alojamiento: 'casa', tramos: [] });
       if (bajada) return Object.assign(base, { clase: 'bajada', alojamiento: 'casa', tramos: JSON.parse(JSON.stringify(presets()['bajada_' + tu])) });
       if (st.clase === 'subida' || st.clase === 'bajada') return Object.assign(base, { clase: fer ? 'feriado' : 'pozo', alojamiento: DEF_TIPO.pozo.alojamiento, tramos: JSON.parse(JSON.stringify(presets()['pozo_' + tu])) });
       const clase = fer ? 'feriado' : st.clase === 'feriado' ? 'pozo' : st.clase;
@@ -302,7 +304,7 @@
       D2.dias.sort((a, b) => a.fecha.localeCompare(b.fecha));
     }
     function copiar(modo) {
-      if (!st.tramos.length) return SS.toast('Agregá al menos un horario', true);
+      if (!st.tramos.length && !SIN_HORAS.includes(st.clase)) return SS.toast('Agregá al menos un horario', true);
       const fin = finBloque();
       if (modo === 'fin' && !fin) return SS.toast('Este día no está en un bloque de trabajo de tu diagrama', true);
       const cargados = new Set((SS.D().dias || []).map(d => d.fecha));
@@ -380,9 +382,10 @@
           const m = st.fecha.slice(0, 7), su = SSMotor.sueldoDe(m, (SS.sesion || {}).categoria, D.config, SS.perfilCalc()), vl = SS.valorDiaLicencia(m);
           const fijoDia = (su.basico + su.antiguedad + su.pazSocial + su.adicionalCampo) / 30, pago = vl.valor > 0 ? vl.valor : fijoDia;
           cuerpo = `<div class="lic-res"><b class="h">🩺 Licencia · ${esc(st.lugar || 'Enfermedad')}</b>
-            <div class="fila" style="margin-top:10px"><span>Se paga por día${vl.como === 'manual' ? ' (valor de tu recibo)' : vl.como === 'promedio' ? ' (promedio de ' + vl.meses + (vl.meses === 1 ? ' mes' : ' meses') + ' ÷ 30)' : ''}</span><b class="num pos">${SS.fmtPesos(pago, true)}</b></div>
+            <div class="fila" style="margin-top:10px"><span>Se paga por día${vl.como === 'manual' ? (vl.ref ? ' (tu recibo de ' + nombreMes(vl.ref).toLowerCase() + ', con aumentos)' : ' (valor de tu recibo)') : vl.como === 'promedio' ? ' (promedio de ' + vl.meses + (vl.meses === 1 ? ' mes' : ' meses') + ' ÷ 30)' : ''}</span><b class="num pos">${SS.fmtPesos(pago, true)}</b></div>
             <div class="fila"><span>Día no trabajado (sueldo fijo ÷ 30)</span><b class="num neg">− ${SS.fmtPesos(fijoDia, true)}</b></div>
             <div class="fila"><span><b>Este día suma</b></span><b class="num">${SS.fmtPesos(pago - fijoDia, true)}</b></div>
+            ${/enfermedad|accidente/i.test(st.lugar || '') ? '<p class="sub" style="color:var(--bad)">Con licencia por enfermedad o accidente se pierde el presentismo del mes.</p>' : ''}
             <p class="sub">Como en el recibo: "Días enfermedad" o "Lic. por…" y "Días no trabajados p/lic.". No suma extras ni viandas. Si tu recibo trae otro valor por día, cargalo en <a href="#perfil">Mi perfil</a>.</p></div>`;
         }
         else if (!st.tramos.length) cuerpo = '<p class="vacio">Agregá al menos un horario para ver cómo se liquida.</p>';
