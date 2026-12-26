@@ -155,6 +155,15 @@
     let a = py - iy; if (pm < im || (pm === im && ult < id)) a--;
     return Math.max(0, a);
   }
+  /** Bono que define cada usuario: valor fijo por unidad, o por tramos según un promedio (ej.: horas de bombeo de 12 a 13,99 → $ por hora). */
+  function valorBono(def, x) {
+    if (!def) return 0;
+    const tr = (def.tramos || []).filter(t => t && t.valor > 0).sort((a, b) => a.desde - b.desde);
+    if (!tr.length) return Number(def.valor) || 0;
+    if (x < tr[0].desde) return 0;
+    const t = tr.find(t => x >= t.desde && (t.hasta == null || t.hasta === '' || x <= t.hasta)) || tr.filter(t => x >= t.desde).slice(-1)[0];
+    return t ? t.valor : 0;
+  }
   function sueldoDe(periodo, categoria, cfg, perfil) {
     cfg = cfg || {}; perfil = perfil || {};
     const esc = vigente(cfg.escala || [], periodo, x => x.cat === categoria);
@@ -191,7 +200,10 @@
     const basico = r2(base * (1 + pctRem / 100) * fBas * fPar);
     const anios = perfil.ingreso ? aniosCumplidos(perfil.ingreso, periodo) : (Number(perfil.antiguedadAnios) || 0);
     const antiguedad = r2(basico * (val.antiguedadPct || 0) / 100 * anios);
-    const bonos = (perfil.bonos || []).filter(b => b.mes === periodo).map(b => r2(b.cantidad * (b.tipo === 'productividad' ? (val['bonoProd_' + categoria] || val.bonoProductividad) : val.bonoDesmontaje) || 0));
+    const bonos = (perfil.bonos || []).filter(b => b.mes === periodo).map(b => {
+      if (/^u:/.test(b.tipo || '')) { const def = (perfil.misBonos || []).find(x => 'u:' + x.id === b.tipo); return r2(b.cantidad * valorBono(def, b.promedio != null && b.promedio !== '' ? Number(b.promedio) : b.cantidad) || 0); }
+      return r2(b.cantidad * (b.tipo === 'productividad' ? (val['bonoProd_' + categoria] || val.bonoProductividad) : val.bonoDesmontaje) || 0);
+    });
     const pazSocial = r2((val.pazSocial || 0) * fAdi * fPar), adicionalCampo = r2((val.adicionalCampo || 0) * fAdi * fPar);
     const fV = fVia * fPar, asigVda = r2((val.asigVdaCompFija || 0) * fPar), asigVM = r2((val.asigVacaMuerta || 0) * fPar);
     noRem += basico * nrPct.basico / 100 + (pazSocial + adicionalCampo) * nrPct.adicionales / 100;
@@ -269,6 +281,6 @@
     return { dias, liquidacion: liq };
   }
 
-  const API = { rangoPeriodo, aniosCumplidos, descuentos, partirTramos, clasificarDia, valorHora, liquidar, tipoDelDia, claseSugerida, claseEfectiva, sueldoDe, calcularMes, COEF };
+  const API = { valorBono, rangoPeriodo, aniosCumplidos, descuentos, partirTramos, clasificarDia, valorHora, liquidar, tipoDelDia, claseSugerida, claseEfectiva, sueldoDe, calcularMes, COEF };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else raiz.SSMotor = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

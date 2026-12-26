@@ -129,6 +129,16 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await u.goto(B + '#francos?nuevo=1'); await u.waitForSelector('[data-guardar-fr]'); await u.fill('[name=fecha]', '2026-12-16'); await u.dispatchEvent('[name=fecha]', 'change'); await u.click('[data-arr=franco_compensatorio]'); await u.click('[data-guardar-fr]'); await u.waitForTimeout(500);
     await foto(u, '17-francos');
   });
+  await paso('franco: eliminar con alerta y revertir', async () => {
+    await u.goto(B + '#francos'); await u.waitForSelector('[data-eliminar]');
+    const antes = await u.$$eval('.fr-f:not(.fr-borr)', x => x.length);
+    await u.click('[data-eliminar]'); await u.waitForSelector('[data-r="1"]'); await u.click('[data-r="1"]');
+    await u.waitForSelector('[data-revertir]', { timeout: 8000 }); await foto(u, '17b-francos-eliminados');
+    if (await u.$$eval('.fr-f:not(.fr-borr)', x => x.length) !== antes - 1) throw new Error('no se eliminó');
+    await u.click('[data-revertir]'); await u.waitForTimeout(900);
+    if (await u.$$eval('.fr-f:not(.fr-borr)', x => x.length) !== antes) throw new Error('no se revirtió');
+    if (await u.$('[data-revertir]')) throw new Error('quedó en eliminados');
+  });
   await paso('recibo manual y deuda', async () => {
     await u.goto(B + '#recibo?m=2026-12'); await u.waitForSelector('[data-manual]'); await foto(u, '18-recibo');
     await u.click('[data-manual]'); await u.waitForSelector('.hoja [data-ok]');
@@ -333,6 +343,52 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await w.reload(); await w.waitForSelector('.cab'); await w.goto(B + '#aumentos'); await w.waitForSelector('.au-banner'); await w.waitForTimeout(300); await foto(w, '48-web-paritaria');
     const n = await w.evaluate(() => document.querySelectorAll('.aub-f').length); if (n !== 3) throw new Error('tramos en el cartel: ' + n);
     await u.reload(); await u.waitForSelector('.cab'); await u.goto(B + '#aumentos'); await u.waitForSelector('.au-banner'); await u.waitForTimeout(300); await foto(u, '48b-paritaria');
+  });
+
+  await paso('paritaria por tramos con no remunerativos (enlace)', async () => {
+    const G = 'Paritaria de prueba';
+    const ej = { paritarias: [{ grupo: G, mes: '2026-07', pct: 6, remunerativo: true }, { grupo: G, mes: '2026-08', pct: 4, remunerativo: false, pasaAlBasico: '2026-10' },
+      { grupo: G, mes: '2026-10', pct: 4, remunerativo: true }, { grupo: G, mes: '2026-10', pct: 3, remunerativo: false, pasaAlBasico: '2027-01' },
+      { grupo: G, mes: '2027-01', pct: 3, remunerativo: true }, { grupo: G, mes: '2027-01', pct: 3, remunerativo: false, pasaAlBasico: '2027-04' }, { grupo: G, mes: '2027-04', pct: 3, remunerativo: true }] };
+    const cod = Buffer.from(JSON.stringify(ej)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    await a.goto(B + '#inicio'); await a.goto(B + '#admin-config?importar=' + cod); await a.waitForSelector('.hoja [data-ok]'); await foto(a, '49-importar-paritaria');
+    await a.click('.hoja [data-ok]'); await a.waitForFunction(() => location.hash === '#admin-config' && !document.querySelector('.hoja'), null, { timeout: 20000 });
+    await w.reload(); await w.waitForSelector('.cab'); await w.goto(B + '#aumentos'); await w.waitForSelector('.aub-g'); await w.waitForTimeout(300); await foto(w, '49-web-paritaria-tramos');
+    const t = await w.evaluate(() => document.querySelector('.aub-cab .h').textContent); if (!/16/.test(t)) throw new Error('total: ' + t);
+    const n = await w.evaluate(() => document.querySelectorAll('.aub-g').length); if (n !== 5) throw new Error('filas del cartel: ' + n);
+    await u.reload(); await u.waitForSelector('.cab'); await u.goto(B + '#aumentos'); await u.waitForSelector('.aub-g'); await u.waitForTimeout(300); await foto(u, '49b-paritaria-tramos');
+  });
+  await paso('licencia al cargar un día', async () => {
+    await u.goto(B + '#cargar?f=2026-12-09'); await u.waitForSelector('[data-clase=licencia]'); await u.click('[data-clase=licencia]'); await u.waitForSelector('[data-lic]');
+    await u.click('[data-lic="Accidente de trabajo"]'); await foto(u, '50-licencia');
+    await u.click('[data-guardar]'); await u.waitForFunction(() => location.hash === '#calendario', null, { timeout: 8000 });
+    await u.waitForSelector('.cal .k-lic'); await foto(u, '50b-calendario-licencia');
+  });
+  await paso('bono propio con tabla por tramos', async () => {
+    await u.goto(B + '#perfil'); await u.waitForSelector('[data-mb-nuevo]'); await u.click('[data-mb-nuevo]'); await u.waitForSelector('.hoja [name=nombre]');
+    await u.fill('.hoja [name=nombre]', 'Bono bombeo'); await u.fill('.hoja .mb-tf [name=tv]', '3000');
+    await u.click('.hoja [data-tmas]'); const fs = await u.$$('.hoja .mb-tf'); await (await fs[1].$('[name=th]')).fill('13,99'); await (await fs[1].$('[name=tv]')).fill('3500');
+    await foto(u, '51-bono-propio'); await u.click('.hoja [data-ok]'); await u.waitForSelector('.mb-f'); await foto(u, '51b-mis-bonos');
+    await u.goto(B + '#cargar?f=2026-12-11'); await u.waitForSelector('[data-bono]'); await u.click('[data-bono]'); await u.waitForSelector('.hoja [name=bcant]');
+    await u.fill('.hoja [name=bcant]', '20'); await u.fill('.hoja [name=bprom]', '12,5'); await u.waitForTimeout(200);
+    const t = await u.evaluate(() => document.querySelector('.hoja .bval').textContent); if (!/70\.000/.test(t)) throw new Error('valor: ' + t);
+    await u.click('.hoja [data-ok]'); await u.waitForFunction(() => !document.querySelector('.hoja')); await u.waitForTimeout(300);
+    const s = await u.evaluate(() => SSMotor.sueldoDe('2026-12', SS.sesion.categoria, SS.D().config, SS.perfilCalc()).bonos.reduce((a, b) => a + b, 0));
+    if (s < 70000) throw new Error('bonos del mes: ' + s);
+  });
+  await paso('período de horas del 16 al 15', async () => {
+    await u.goto(B + '#perfil'); await u.waitForSelector('[data-corte]');
+    await u.click('[data-corte]:not([data-corte="1"])'); await u.selectOption('[name=corte]', '16'); await foto(u, '52-perfil-periodo');
+    await u.click('[data-guardar]'); await u.waitForTimeout(800);
+    await u.goto(B + '#recibo'); await u.waitForSelector('.rc-guia'); const t = await u.evaluate(() => document.querySelector('.rc-guia').textContent);
+    if (!/del 16\/\d\d al 15\/\d\d/.test(t)) throw new Error('guía: ' + t); await foto(u, '52b-recibo-guia');
+    const r = await u.evaluate(() => SS.calcularMes('2026-12').liquidacion.rango); if (r.desde !== '2026-11-16' || r.hasta !== '2026-12-15') throw new Error(JSON.stringify(r));
+    await u.click('[data-mespick]'); await u.waitForSelector('.mespick-fondo .mespick'); await u.waitForTimeout(300); await u.screenshot({ path: SHOTS + '/52c-selector-centrado.png' }); await u.keyboard.press('Escape');
+    await u.goto(B + '#perfil'); await u.waitForSelector('[data-corte="1"]'); await u.click('[data-corte="1"]'); await u.click('[data-guardar]'); await u.waitForTimeout(800);
+  });
+  await paso('calendario del celular con colores', async () => {
+    await u.goto(B + '#calendario'); await u.waitForSelector('.cal-m .cal'); await u.waitForTimeout(300); await foto(u, '53-calendario-movil');
+    await u.goto(B + '#francos'); await u.waitForSelector('[data-eliminar]'); await foto(u, '53b-francos');
   });
 
   await browser.close(); srv.close();

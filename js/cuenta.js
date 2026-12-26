@@ -71,7 +71,56 @@
         ${acceso('aumentos', 'aumento', 'Aumentos', (cfg.paritarias || []).length ? SS.fmtN(totPar) + '% de paritaria' + (nProp ? ' · ' + nProp + (nProp === 1 ? ' aumento propio' : ' aumentos propios') : '') : 'Sin paritarias cargadas')}
         ${acceso('vacaciones', 'vac', 'Vacaciones', 'Te corresponden ' + (ant0 ? [14, 21, 28, 35][ant0.a < 5 ? 0 : ant0.a < 10 ? 1 : ant0.a < 20 ? 2 : 3] : 14) + ' días por año')}
         ${acceso('ajustes', 'ajustes', 'Configuraciones', 'Tema, avisos, ubicación y contador de cobro')}</section>
+      <section class="c g12 mb-card"><div class="tit"><span class="k">Mis bonos</span><span class="sub">Cómo te pagan los bonos en tu empresa</span></div><div class="mb-lista"></div>
+        <button class="btn sec chico" data-mb-nuevo style="margin-top:12px">+ Agregar bono</button></section>
     </div>`);
+    // ----- bonos propios: cada usuario explica cómo se paga y carga sus valores -----
+    const misBonos = () => (SS.D().perfil || {}).misBonos || [];
+    const pintarBonos = () => {
+      const ls = misBonos();
+      v.querySelector('.mb-lista').innerHTML = ls.length ? ls.map(b => `<div class="mb-f"><div><b>${esc(b.nombre)}</b><small>${esc(b.como || '')}</small>
+          ${b.tramos && b.tramos.length ? `<div class="mb-tr">${b.tramos.map(t => `<span><small>${SS.fmtN(t.desde)}${t.hasta !== '' && t.hasta != null ? ' a ' + SS.fmtN(t.hasta) : ' o más'}</small><b class="num">${SS.fmtPesos(t.valor)}</b></span>`).join('')}</div>` : `<small>${SS.fmtPesos(b.valor)} por ${esc(b.unidad || 'unidad')}</small>`}</div>
+          <button class="btn-ic" data-mb-ed="${b.id}" aria-label="Editar">${SS.ic.lapiz}</button><button class="btn-ic borrar-r" data-mb-del="${b.id}" aria-label="Eliminar">${SS.ic.basura}</button></div>`).join('')
+        : '<p class="sub" style="margin:0">Si tu empresa paga un bono por horas de bombeo, por etapa o por pozo, cargalo acá con su tabla. Después lo sumás en Cargar día, en el mes que corresponde.</p>';
+    };
+    pintarBonos();
+    const guardarMisBonos = async ls => { const pf = await SS.api('guardarPerfil', { misBonos: ls }); SS.D().perfil = Object.assign({}, SS.D().perfil, pf && pf.misBonos ? pf : { misBonos: ls }); pintarBonos(); };
+    const editarBono = b => {
+      b = b ? JSON.parse(JSON.stringify(b)) : { id: Date.now(), nombre: '', unidad: 'horas de bombeo', criterio: 'Promedio de horas de bombeo del mes', como: '', valor: 0, tramos: [{ desde: 10, hasta: 11.99, valor: 0 }] };
+      let modo = b.tramos && b.tramos.length ? 'tabla' : 'fijo';
+      const filaT = (t, i) => `<div class="mb-tf" data-i="${i}"><input class="in num" inputmode="decimal" name="td" value="${t.desde === '' ? '' : String(t.desde).replace('.', ',')}" aria-label="Desde"><span>a</span><input class="in num" inputmode="decimal" name="th" value="${t.hasta === '' || t.hasta == null ? '' : String(t.hasta).replace('.', ',')}" placeholder="o más" aria-label="Hasta"><input class="in num monto" inputmode="decimal" name="tv" value="${t.valor ? SS.fmtMonto(t.valor) : ''}" placeholder="$ por unidad" aria-label="Valor"><button type="button" class="btn-ic" data-tq="${i}" aria-label="Quitar">${SS.ic.x}</button></div>`;
+      const { h, cerrar } = SS.hoja(`<h2>${b.nombre ? 'Editar bono' : 'Nuevo bono'}</h2>
+        <label class="campo"><span>Nombre</span><input class="in" name="nombre" maxlength="40" value="${esc(b.nombre)}" placeholder="Ej.: Bono productividad"></label>
+        <label class="campo"><span>¿Cómo se paga? (explicalo con tus palabras)</span><textarea class="in" name="como" rows="3" maxlength="400" placeholder="Ej.: Por cada hora de bombeo. El valor sale de la tabla de mi categoría (VII a IX) y mi cuadrilla (16), según el promedio de horas de bombeo del mes.">${esc(b.como || '')}</textarea></label>
+        <label class="campo"><span>Se cuenta en</span><input class="in" name="unidad" maxlength="30" value="${esc(b.unidad || '')}" placeholder="Ej.: horas de bombeo, etapas, pozos"></label>
+        <div class="segs" style="margin:4px 0 12px"><button type="button" class="seg${modo === 'fijo' ? ' on' : ''}" data-modo="fijo">Valor fijo</button><button type="button" class="seg${modo === 'tabla' ? ' on' : ''}" data-modo="tabla">Tabla por tramos</button></div>
+        <div class="mb-fijo"${modo === 'fijo' ? '' : ' hidden'}><label class="campo"><span>Valor por unidad</span><input class="in num monto" inputmode="decimal" name="valor" value="${b.valor ? SS.fmtMonto(b.valor) : ''}"></label></div>
+        <div class="mb-tabla"${modo === 'tabla' ? '' : ' hidden'}><label class="campo"><span>¿Qué número elige el tramo?</span><input class="in" name="criterio" maxlength="40" value="${esc(b.criterio || '')}" placeholder="Ej.: Promedio de horas de bombeo"></label>
+          <p class="sub" style="margin:0 0 8px">Cargá la fila de tu categoría y tu cuadrilla: desde, hasta y el valor de cada tramo.</p>
+          <div class="mb-tfs">${(b.tramos || []).map(filaT).join('')}</div><button type="button" class="btn sec chico" data-tmas style="margin-top:8px">+ Tramo</button></div>
+        <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Guardar</button></div>`);
+      const leerT = () => [...h.querySelectorAll('.mb-tf')].map(f => ({ desde: SS.numAR(f.querySelector('[name=td]').value) || 0, hasta: (x => x == null ? '' : x)(SS.numAR(f.querySelector('[name=th]').value)), valor: SS.numAR(f.querySelector('[name=tv]').value) || 0 }));
+      h.addEventListener('click', e => {
+        const m = e.target.closest('[data-modo]'); if (m) { modo = m.dataset.modo; h.querySelectorAll('[data-modo]').forEach(x => x.classList.toggle('on', x === m)); h.querySelector('.mb-fijo').hidden = modo !== 'fijo'; h.querySelector('.mb-tabla').hidden = modo !== 'tabla'; }
+        if (e.target.closest('[data-tmas]')) { const ts = leerT(), u = ts[ts.length - 1]; ts.push({ desde: u ? Math.floor((u.hasta === '' ? u.desde : u.hasta) + 1) : 0, hasta: '', valor: 0 }); h.querySelector('.mb-tfs').innerHTML = ts.map(filaT).join(''); }
+        const q = e.target.closest('[data-tq]'); if (q) { const ts = leerT(); ts.splice(Number(q.dataset.tq), 1); h.querySelector('.mb-tfs').innerHTML = ts.map(filaT).join(''); }
+      });
+      h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => {
+        const g = n => h.querySelector(`[name=${n}]`).value.trim();
+        const nb = { id: b.id, nombre: g('nombre') || 'Bono', como: g('como'), unidad: g('unidad'), criterio: g('criterio'), valor: modo === 'fijo' ? SS.numAR(g('valor')) || 0 : 0, tramos: modo === 'tabla' ? leerT().filter(t => t.valor > 0) : [] };
+        if (modo === 'tabla' && !nb.tramos.length) throw new Error('Cargá al menos un tramo con su valor');
+        if (modo === 'fijo' && !nb.valor) throw new Error('Escribí el valor por unidad');
+        await guardarMisBonos(misBonos().filter(x => x.id !== b.id).concat([nb]));
+        cerrar(); SS.toast('Bono guardado');
+      });
+    };
+    v.querySelector('.mb-card').addEventListener('click', async e => {
+      if (e.target.closest('[data-mb-nuevo]')) return editarBono();
+      const ed = e.target.closest('[data-mb-ed]'); if (ed) return editarBono(misBonos().find(x => String(x.id) === ed.dataset.mbEd));
+      const del = e.target.closest('[data-mb-del]');
+      if (del) { const b = misBonos().find(x => String(x.id) === del.dataset.mbDel); if (!b || !await SS.confirmar('Eliminar bono', 'Se elimina "' + b.nombre + '". Los bonos ya sumados en meses anteriores dejan de calcularse.', 'Eliminar', true)) return;
+        return SS.conBoton(del, () => guardarMisBonos(misBonos().filter(x => x !== b)).then(() => SS.toast('Bono eliminado'))); }
+    });
     const pintarDinamico = () => {
       const ok = vistas.includes(cat);
       v.querySelector('.pf-catnota').innerHTML = cat === u.categoria && ok ? '' : ok ? `Vas a pasar a <b>${esc(SS.CAT_LBL(cat))}</b>. Ya tenés sus valores habilitados.`

@@ -1614,7 +1614,7 @@ function historial_(u, desdeMes, hastaMes) {
 }
 
 // ---------- días ----------
-const TURNOS = ['dia', 'noche', 'base'], CLASES = ['normal', 'pozo', 'subida', 'bajada', 'feriado', 'franco_trabajado'], ALOJ = ['casa', 'hotel', 'trailer'];
+const TURNOS = ['dia', 'noche', 'base'], CLASES = ['normal', 'pozo', 'subida', 'bajada', 'feriado', 'franco_trabajado', 'licencia'], ALOJ = ['casa', 'hotel', 'trailer'];
 function validarTramos_(tramos) {
   if (!Array.isArray(tramos) || !tramos.length || tramos.length > 12) throw new Error('Cargá al menos un horario');
   return tramos.map(t => {
@@ -1630,7 +1630,7 @@ function guardarDia_(u, d) {
   const fecha = exigirFecha_(d.fecha);
   const fila = [fecha, TURNOS.indexOf(d.turno) >= 0 ? d.turno : 'dia', CLASES.indexOf(d.clase) >= 0 ? d.clase : 'normal',
     seguro_(texto_(d.lugar, 60)), ALOJ.indexOf(d.alojamiento) >= 0 ? d.alojamiento : 'casa',
-    JSON.stringify(validarTramos_(d.tramos)), seguro_(texto_(d.nota, 300)), new Date()];
+    JSON.stringify(d.clase === 'licencia' ? [] : validarTramos_(d.tramos)), seguro_(texto_(d.nota, 300)), new Date()];   // la licencia no lleva horarios
   return conLock_(() => {
     const sh = hojaU_('Días');
     const fechas = filas_(sh, 1).map(r => ymd_(r[0]));
@@ -1803,7 +1803,13 @@ const PERFIL_CLAVES = {
     rem: !!a.rem, pasaAlBasico: !!a.pasaAlBasico, items: (Array.isArray(a.items) ? a.items : []).filter(x => ['basico', 'adicionales', 'viandas'].indexOf(x) >= 0), nota: texto_(a.nota, 80) })).filter(a => a.desde && a.pct > 0),
   vacAnios: v => { const o = {}; Object.keys(v || {}).forEach(y => { if (!/^(19[89]\d|20\d\d)$/.test(y)) return; const x = v[y] || {}; if (x.estado === 'tomadas') o[y] = { estado: 'tomadas' }; else if (x.estado === 'pendientes') o[y] = { estado: 'pendientes', dias: num_(x.dias, 0, 60) }; }); return o; },
   horarios: v => { const h = /^([01]\d|2[0-3]):[0-5]\d$/, o = {}; ['dia', 'noche'].forEach(t => { const x = (v || {})[t] || {}; o[t] = {}; ['sale', 'ini', 'fin', 'llega'].forEach(k => { if (h.test(String(x[k]))) o[t][k] = String(x[k]); }); }); return o; },
-  bonos: v => (Array.isArray(v) ? v : []).slice(0, 40).map(b => ({ mes: ym_(b.mes), tipo: b.tipo === 'productividad' ? 'productividad' : 'desmontaje', cantidad: num_(b.cantidad, 0, 1000), nota: texto_(b.nota, 80) })).filter(b => b.mes)
+  francosBorrados: v => (Array.isArray(v) ? v : []).slice(0, 30).map(f => ({ fecha: /^\d{4}-\d{2}-\d{2}$/.test(f.fecha) ? f.fecha : '', arreglo: texto_(f.arreglo, 30), compensada: /^\d{4}-\d{2}-\d{2}$/.test(f.compensada) ? f.compensada : '', nota: texto_(f.nota, 200), borrado: /^\d{4}-\d{2}-\d{2}$/.test(f.borrado) ? f.borrado : '' })).filter(f => f.fecha),
+  bonos: v => (Array.isArray(v) ? v : []).slice(0, 60).map(b => ({ mes: ym_(b.mes), tipo: /^u:\d{1,15}$/.test(String(b.tipo)) ? String(b.tipo) : b.tipo === 'productividad' ? 'productividad' : 'desmontaje', cantidad: num_(b.cantidad, 0, 10000),
+    promedio: b.promedio === '' || b.promedio == null ? '' : num_(b.promedio, 0, 10000), nota: texto_(b.nota, 80) })).filter(b => b.mes),
+  // bonos que define cada usuario: cómo se pagan en su empresa (valor fijo por unidad o tabla por tramos)
+  misBonos: v => (Array.isArray(v) ? v : []).slice(0, 10).map(b => ({ id: Math.round(Number(b.id) || 0), nombre: texto_(b.nombre, 40) || 'Bono', unidad: texto_(b.unidad, 30), como: texto_(b.como, 400),
+    criterio: texto_(b.criterio, 40), valor: num_(b.valor || 0, 0, 1e9),
+    tramos: (Array.isArray(b.tramos) ? b.tramos : []).slice(0, 12).map(t => ({ desde: num_(t.desde || 0, 0, 1e6), hasta: t.hasta === '' || t.hasta == null ? '' : num_(t.hasta, 0, 1e6), valor: num_(t.valor || 0, 0, 1e9) })).filter(t => t.valor > 0) })).filter(b => b.id)
 };
 function guardarPerfil_(u, cambios) {
   cambios = cambios || {};
