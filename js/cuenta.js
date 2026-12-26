@@ -21,6 +21,7 @@
   SS.pantallas.perfil = () => {
     const u = SS.sesion || {}, D = SS.D(), cfg = D.config || {}, adm = SS.esAdmin();
     const vistas = adm ? CATS : (u.categoriasVistas && u.categoriasVistas.length ? u.categoriasVistas : [u.categoria]);
+    const pf0 = SS.D().perfil || {};
     let cat = u.categoria, pago = SS.desfasePago() ? 'vencido' : 'mismo', corte = SS.cortePago(), ingreso = u.ingreso || '';
     const hoy = SS.hoyISO(), hist = (D.diagrama || []).filter(h => h.desde <= hoy).sort((a, b) => a.desde.localeCompare(b.desde)).pop();
     const diagTxt = hist ? hist.bloques.map(b => b.dias + ' ' + (b.tipo === 'franco' ? 'franco' : b.turno === 'noche' ? 'noche' : b.turno === 'base' ? 'base' : 'día')).join(' · ') : 'Sin cargar';
@@ -53,7 +54,9 @@
             <span class="k sub-k" style="margin-top:12px">¿Qué días entran en cada recibo?</span>
             <div class="segs"><button type="button" class="seg${corte === 1 ? ' on' : ''}" data-corte="1">Mes completo</button><button type="button" class="seg${corte > 1 ? ' on' : ''}" data-corte="${corte > 1 ? corte : 16}">Del día… al día…</button></div>
             <label class="campo pf-corte" style="margin:8px 0 0${corte > 1 ? '' : ';display:none'}"><span>Empieza el día</span><select class="in" name="corte">${Array.from({ length: 27 }, (_, i) => i + 2).map(d => `<option value="${d}"${d === (corte > 1 ? corte : 16) ? ' selected' : ''}>${d} (hasta el ${d - 1} del mes siguiente)</option>`).join('')}</select></label>
-            <p class="sub pf-pago" style="margin:8px 0 0"></p></div>
+            <p class="sub pf-pago" style="margin:8px 0 0"></p>
+            <label class="campo" style="margin:12px 0 0"><span>Valor por día de licencia (opcional)</span><input class="in num monto" inputmode="decimal" name="valorLicencia" value="${Number(pf0.valorLicencia) > 0 ? SS.fmtMonto(Number(pf0.valorLicencia)) : ''}" placeholder="La app usa tu promedio de 6 meses"></label>
+            <p class="sub" style="margin:6px 0 0">Está en tu recibo: el importe de "Días enfermedad" dividido por la cantidad de días.</p></div>
           <div><label class="campo" style="margin:0"><span>Fecha de ingreso a la empresa</span><input class="in" type="date" name="ingreso" value="${esc(ingreso)}" max="${hoy}"></label>
             <p class="sub pf-ant" style="margin:8px 0 0"></p></div>
         </div>
@@ -147,8 +150,9 @@
       if ('guardar' in b.dataset) return SS.conBoton(b, async () => {
         await SS.api('cambiarMiCategoria', cat, ingreso);
         localStorage.setItem('ss-pago', pago); localStorage.setItem('ss-corte', String(corte)); SS.estado.mesRecibo = '';
-        const pf = await SS.api('guardarPerfil', { pago, corte });
-        SS.D().perfil = Object.assign({}, pf, pf && pf.pago ? {} : { pago }, pf && pf.corte ? {} : { corte });
+        const valorLicencia = SS.numAR(v.querySelector('[name=valorLicencia]').value) || 0;
+        const pf = await SS.api('guardarPerfil', { pago, corte, valorLicencia });
+        SS.D().perfil = Object.assign({}, pf, pf && pf.pago ? {} : { pago }, pf && pf.corte ? {} : { corte }, pf && 'valorLicencia' in pf ? {} : { valorLicencia });
         Object.assign(SS.sesion, { categoria: cat, ingreso }); SS.guardarSesion(SS.sesion, !!localStorage.getItem('ss_ses'));
         SS.toast('Datos guardados'); SS.ir();
       });

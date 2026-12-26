@@ -1614,7 +1614,7 @@ function historial_(u, desdeMes, hastaMes) {
 }
 
 // ---------- días ----------
-const TURNOS = ['dia', 'noche', 'base'], CLASES = ['normal', 'pozo', 'subida', 'bajada', 'feriado', 'franco_trabajado', 'licencia'], ALOJ = ['casa', 'hotel', 'trailer'];
+const TURNOS = ['dia', 'noche', 'base'], CLASES = ['normal', 'pozo', 'subida', 'bajada', 'feriado', 'franco_trabajado', 'licencia', 'compensatorio'], ALOJ = ['casa', 'hotel', 'trailer'];
 function validarTramos_(tramos) {
   if (!Array.isArray(tramos) || !tramos.length || tramos.length > 12) throw new Error('Cargá al menos un horario');
   return tramos.map(t => {
@@ -1630,7 +1630,7 @@ function guardarDia_(u, d) {
   const fecha = exigirFecha_(d.fecha);
   const fila = [fecha, TURNOS.indexOf(d.turno) >= 0 ? d.turno : 'dia', CLASES.indexOf(d.clase) >= 0 ? d.clase : 'normal',
     seguro_(texto_(d.lugar, 60)), ALOJ.indexOf(d.alojamiento) >= 0 ? d.alojamiento : 'casa',
-    JSON.stringify(d.clase === 'licencia' ? [] : validarTramos_(d.tramos)), seguro_(texto_(d.nota, 300)), new Date()];   // la licencia no lleva horarios
+    JSON.stringify(d.clase === 'licencia' || d.clase === 'compensatorio' ? [] : validarTramos_(d.tramos)), seguro_(texto_(d.nota, 300)), new Date()];   // la licencia no lleva horarios
   return conLock_(() => {
     const sh = hojaU_('Días');
     const fechas = filas_(sh, 1).map(r => ymd_(r[0]));
@@ -1795,6 +1795,7 @@ const PERFIL_CLAVES = {
   antiguedadAnios: v => num_(v, 0, 60), lugar: v => texto_(v, 60), alojamiento: v => ALOJ.indexOf(v) >= 0 ? v : 'casa',
   recordatorio: v => /^([01]\d|2[0-3]):00$/.test(String(v)) || v === '' ? String(v) : '21:00',
   pago: v => v === 'mismo' ? 'mismo' : 'vencido',
+  valorLicencia: v => num_(v || 0, 0, 1e9),   // $ por día de licencia que figura en el recibo (0 = lo calcula la app)
   corte: v => Math.min(28, Math.max(1, Math.round(Number(v) || 1))),   // día en que empieza el período de horas (1 = mes calendario; 16 = del 16 al 15)
   avisoSubida: v => v === false || v === 'false' || v === 'no' ? 'no' : 'si',
   avisoCobro: v => v === false || v === 'false' || v === 'no' ? 'no' : 'si',

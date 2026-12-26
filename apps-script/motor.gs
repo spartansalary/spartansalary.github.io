@@ -265,6 +265,16 @@
       return c;
     });
     const liq = liquidar(dias, sueldo);
+    // días de licencia (enfermedad, accidente, mudanza…): se descuenta el día del sueldo fijo (fijo ÷ 30) y se paga el promedio diario
+    // (como en el recibo: "Días enfermedad" / "Lic. por …" y "Días no trabajados p/lic.")
+    const lic = (registros || []).filter(r => r.clase === 'licencia' && r.fecha >= rg.desde && r.fecha <= rg.hasta);
+    if (lic.length) {
+      const fijoDia = (sueldo.basico + (sueldo.antiguedad || 0) + (sueldo.pazSocial || 0) + (sueldo.adicionalCampo || 0)) / 30;
+      const pagoDia = sueldo.valorDiaLicencia > 0 ? sueldo.valorDiaLicencia : fijoDia;
+      liq.licencia = { dias: lic.length, valorDia: r2(pagoDia), fijoDia: r2(fijoDia), pago: r2(lic.length * pagoDia), descuento: r2(-lic.length * fijoDia) };
+      liq.montos.licencia = liq.licencia.pago; liq.montos.diasNoTrabLic = liq.licencia.descuento;
+      liq.remunerativo = r2(liq.remunerativo + liq.licencia.pago + liq.licencia.descuento);
+    }
     liq.noRemunerativo = r2(liq.noRemunerativo + (sueldo.noRemFijos || 0));
     // suma no remunerativa de la paritaria (como "SNR Acta" del recibo): % del remunerativo sin bonos y % de las viandas
     if (sueldo.paritariaNoRemPct) {

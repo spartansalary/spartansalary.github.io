@@ -360,7 +360,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   });
   await paso('licencia al cargar un día', async () => {
     await u.goto(B + '#cargar?f=2026-12-09'); await u.waitForSelector('[data-clase=licencia]'); await u.click('[data-clase=licencia]'); await u.waitForSelector('[data-lic]');
-    await u.click('[data-lic="Accidente de trabajo"]'); await foto(u, '50-licencia');
+    await u.click('[data-lic="Accidente de trabajo"]'); await u.waitForSelector('.lic-res .fila'); await foto(u, '50-licencia');
     await u.click('[data-guardar]'); await u.waitForFunction(() => location.hash === '#calendario', null, { timeout: 8000 });
     await u.waitForSelector('.cal .k-lic'); await foto(u, '50b-calendario-licencia');
   });
@@ -389,6 +389,11 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   await paso('calendario del celular con colores', async () => {
     await u.goto(B + '#calendario'); await u.waitForSelector('.cal-m .cal'); await u.waitForTimeout(300); await foto(u, '53-calendario-movil');
     await u.goto(B + '#francos'); await u.waitForSelector('[data-eliminar]'); await foto(u, '53b-francos');
+  });
+
+  await paso('franco compensatorio en cargar día', async () => {
+    await u.goto(B + '#cargar?f=2026-12-27'); await u.waitForSelector('[data-clase=compensatorio]'); await u.click('[data-clase=compensatorio]'); await u.waitForSelector('.comp-res'); await foto(u, '54-compensatorio');
+    await u.click('[data-guardar]'); await u.waitForFunction(() => location.hash === '#calendario', null, { timeout: 8000 }); await u.waitForSelector('.cal .k-comp');
   });
 
   await browser.close(); srv.close();

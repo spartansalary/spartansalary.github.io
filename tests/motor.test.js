@@ -100,4 +100,11 @@ t('paritaria por tramos: % sobre la base de antes, sin contar dos veces lo que y
   const r = M.calcularMes('2026-08', [], Object.assign(s('2026-08'), { presentismo: 0 }), []);
   assert.equal(r.liquidacion.snr.rem, Math.round(r.liquidacion.remunerativo * 0.04 * 100) / 100);
 });
+t('licencia: se descuenta el día (fijo ÷ 30) y se paga el valor por día', () => {
+  const s = { basico: 1500000, antiguedad: 0, pazSocial: 0, adicionalCampo: 0, viandas: {}, presentismo: 0, valorDiaLicencia: 100000 };
+  const regs = [{ fecha: '2026-02-03', clase: 'licencia', lugar: 'Enfermedad', tramos: [] }, { fecha: '2026-02-04', clase: 'licencia', lugar: 'Enfermedad', tramos: [] }];
+  const L = M.calcularMes('2026-02', regs, s, []).liquidacion;
+  assert.equal(L.licencia.dias, 2); assert.equal(L.licencia.pago, 200000); assert.equal(L.licencia.descuento, -100000);
+  assert.equal(L.remunerativo, 1600000);
+});
 console.log(n + ' pruebas OK');

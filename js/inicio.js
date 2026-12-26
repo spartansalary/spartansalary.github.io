@@ -149,7 +149,7 @@
         ${fila('Básico', L.montos.basico)}${L.montos.antiguedad ? fila('Antigüedad', L.montos.antiguedad) : ''}${fila('Paz social', L.montos.pazSocial)}${fila('Adicional torre/campo', L.montos.adicionalCampo)}
         ${fila('Extras 50% (' + fmtH(H.e50) + ')', L.montos.e50)}${fila('Extras 50% nocturnas (' + fmtH(H.e50n) + ')', L.montos.e50n)}
         ${fila('Extras 100% (' + fmtH(H.e100) + ')', L.montos.e100)}${fila('Extras 100% nocturnas (' + fmtH(H.e100n) + ')', L.montos.e100n)}
-        ${fila('Desarraigo (' + (L.desarraigo.dias10 + L.desarraigo.dias20) + ' días)', L.montos.desarraigo)}${L.montos.bonos ? fila('Bonos', L.montos.bonos) : ''}${fila('Presentismo', L.montos.presentismo)}
+        ${fila('Desarraigo (' + (L.desarraigo.dias10 + L.desarraigo.dias20) + ' días)', L.montos.desarraigo)}${L.montos.bonos ? fila('Bonos', L.montos.bonos) : ''}${L.licencia ? fila('Licencia (' + L.licencia.dias + (L.licencia.dias === 1 ? ' día' : ' días') + ')', L.licencia.pago) + fila('Días no trabajados por licencia', L.licencia.descuento) : ''}${fila('Presentismo', L.montos.presentismo)}
         ${fila('<b>Remunerativo</b>', L.remunerativo)}
         ${fila('Viandas (' + Object.values(L.viandas).reduce((a, b) => a + b, 0) + ')', L.noRemunerativo - (S.noRemFijos || 0))}${S.noRemFijos ? fila('No remunerativos fijos', S.noRemFijos) : ''}
         ${fila('<b>Bruto</b>', L.bruto)}</div>

@@ -468,15 +468,24 @@
   function estaEnVentana(m) { const h = mesISO(); return m >= masMeses(h, -3) && m <= masMeses(h, 2); }
 
   /** Liquidación estimada de un mes con el motor (días del mes + el día anterior por los turnos que cruzan la medianoche). */
-  SS.calcularMes = (mes, dias) => {
+  SS.calcularMes = (mes, dias, sinLic) => {
     const D = SS.D(), u = SS.sesion || {};
     const rg = SS.rangoPeriodo(mes);
     const desde = masDias(rg.desde, -1), hasta = rg.hasta;
     const regs = (dias || D.dias || []).filter(d => d.fecha >= desde && d.fecha <= hasta);
     const sueldo = SSMotor.sueldoDe(mes, u.categoria, D.config, SS.perfilCalc());
+    if (!sinLic && regs.some(r => r.clase === 'licencia')) sueldo.valorDiaLicencia = SS.valorDiaLicencia(mes, dias).valor;
     const r = SSMotor.calcularMes(mes, regs, sueldo, (D.config || {}).feriados, D.diagrama || [], SS.cortePago());
     r.sueldo = sueldo;
     return r;
+  };
+  /** Lo que se paga por cada día de licencia: el valor que cargó el usuario (lo ve en su recibo) o el promedio del remunerativo de los 6 meses anteriores ÷ 30. */
+  SS.valorDiaLicencia = (mes, dias) => {
+    const manual = Number((SS.D().perfil || {}).valorLicencia) || 0;
+    if (manual > 0) return { valor: manual, como: 'manual' };
+    const rems = [];
+    for (let i = 1; i <= 6; i++) { const m = masMeses(mes, -i), c = SS.calcularMes(m, dias, true).liquidacion; if (c.diasTrabajados > 0) rems.push(c.remunerativo); }
+    return rems.length ? { valor: Math.round(rems.reduce((a, b) => a + b, 0) / rems.length / 30 * 100) / 100, como: 'promedio', meses: rems.length } : { valor: 0, como: 'fijo' };
   };
   SS.feriadoDe = f => ((SS.D().config || {}).feriados || []).find(x => x.fecha === f);
   SS.tipoDia = f => SSMotor.tipoDelDia(f, SS.D().diagrama || []);

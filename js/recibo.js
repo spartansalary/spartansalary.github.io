@@ -239,6 +239,7 @@
     const dA = L.desarraigo.dias10 + L.desarraigo.dias20, dR = rq.desarraigo;
     filas.push({ n: 'Desarraigo (días)', app: String(dA), rec: dR == null ? '—' : SS.fmtN(dR), ok: dR == null ? null : dR === dA, keys: ['desarraigo'], nota: dR != null && dR < dA ? 'Faltan ' + (dA - dR) + (dA - dR === 1 ? ' día' : ' días') : '' });
     filas.push(fMonto('Desarraigo ($)', L.montos.desarraigo || 0, rm.desarraigo, 'desarraigo'));
+    if (L.licencia) filas.push({ n: 'Licencia (' + L.licencia.dias + ' días)', app: fmtPesos(L.licencia.pago + L.licencia.descuento), rec: '—', nota: fmtPesos(L.licencia.valorDia) + ' por día menos ' + fmtPesos(L.licencia.fijoDia) + ' de día no trabajado', ok: null, keys: [] });
     [['v8', 'Vianda 8 h'], ['v10', 'Vianda 10 h'], ['v22', 'Vianda 22 h'], ['desayuno', 'Desayuno'], ['merienda', 'Merienda']].forEach(([k, n]) => {
       const a = L.viandas[k] || 0, r = rq[k];
       if (!a && r == null) return;

@@ -4,7 +4,7 @@
   const SS = window.SS, { esc, fmtH, nombreMes, hoyISO, masDias, fechaLarga, fechaCorta, pad, diasDelMes } = SS;
 
   // ================= CALENDARIO =================
-  const CL_NOM = { normal: 'Base', pozo: 'Pozo', subida: 'Subida', bajada: 'Bajada', feriado: 'Feriado', franco_trabajado: 'Franco trabajado', licencia: 'Licencia' };
+  const CL_NOM = { normal: 'Base', pozo: 'Pozo', subida: 'Subida', bajada: 'Bajada', feriado: 'Feriado', franco_trabajado: 'Franco trabajado', licencia: 'Licencia', compensatorio: 'Compensatorio' };
   const VI_NOM = { v8: 'Vianda 8 h', v10: 'Vianda 10 h', desayuno: 'Desayuno', merienda: 'Merienda', v22: 'Vianda 22 h' };
   SS.pantallas.calendario = async (p) => {
     const mes = SS.estado.mes || SS.mesISO();
@@ -29,6 +29,7 @@
       const t = SS.tipoDia(f), c = porFecha[f], r = reg[f];
       if (SS.vacacionesEn(f)) return 'vac';
       if (r && r.clase === 'licencia') return 'lic';
+      if (r && r.clase === 'compensatorio') return 'comp';
       if (c && c.total > 0) {
         const cl = (r && r.clase) || c.clase;
         if (c.clase === 'franco_trabajado' || cl === 'franco_trabajado') return 'ft';
@@ -41,7 +42,7 @@
       if (t && t.tipo === 'trabajo') return t.turno === 'noche' ? 'noche' : 'dia';
       return '';
     };
-    const CORTO = { 'Franco trab.': 'F. trab.', Vacaciones: 'Vac.', Feriado: 'Fer.', Subida: 'Sub.', Bajada: 'Baj.', Licencia: 'Lic.' };   // en el celular la celda es chica
+    const CORTO = { 'Franco trab.': 'F. trab.', Vacaciones: 'Vac.', Feriado: 'Fer.', Subida: 'Sub.', Bajada: 'Baj.', Licencia: 'Lic.', 'Compens.': 'Comp.' };   // en el celular la celda es chica
     const CAT_NOM = { dia: 'Día', noche: 'Noche', franco: 'Franco', fer: 'Feriado', ft: 'Franco trab.', sub: 'Subida', baj: 'Bajada', vac: 'Vacaciones' };
     const conteo = { dia: 0, noche: 0, franco: 0, ft: 0 };
     for (let d = 1; d <= n; d++) { const k = catDe(mes + '-' + pad(d)); if (k in conteo) conteo[k]++; else if (k === 'sub' || k === 'baj' || k === 'fer') { const r = reg[mes + '-' + pad(d)], t = SS.tipoDia(mes + '-' + pad(d)); const tu = r ? r.turno : t && t.turno; if (tu) conteo[tu === 'noche' ? 'noche' : 'dia']++; } }
@@ -56,10 +57,10 @@
         if (f === hoy) cls.push('hoy'); if (f === sel) cls.push('sel'); if (fer) cls.push('fer'); if (r && r.clase === 'subida') cls.push('sub-mk'); if (r && r.clase === 'bajada') cls.push('baj-mk');
         const et = vac ? 'Vac' : c && c.total ? fmtH(c.total).replace(' h', 'h') : t ? (t.tipo === 'franco' ? 'Franco' : t.turno === 'noche' ? 'Noche' : t.turno === 'base' ? 'Base' : 'Día') : '';
         // etiqueta de la web: horas si está cargado (con el tipo si es especial), si no el tipo del día
-        const esp = { fer: 'Feriado', ft: 'Franco trab.', sub: 'Subida', baj: 'Bajada', lic: 'Licencia' }[cat];
+        const esp = { fer: 'Feriado', ft: 'Franco trab.', sub: 'Subida', baj: 'Bajada', lic: 'Licencia', comp: 'Compens.' }[cat];
         const etW = vac ? 'Vacaciones' : c && c.total ? (esp || fmtH(c.total).replace(' h', 'h')) : esp || (t ? (t.tipo === 'franco' ? 'Franco' : t.turno === 'noche' ? 'Noche' : t.turno === 'base' ? 'Base' : 'Día') : '');
         const tu = r ? r.turno : c && c.total ? c.turno : t && t.tipo === 'trabajo' ? t.turno : null;
-        const ic = cat === 'lic' ? '' : tu === 'noche' ? `<i class="ci noche">${SS.ic.luna}</i>` : tu ? `<i class="ci sol">${SS.ic.sol}</i>` : '';
+        const ic = cat === 'lic' || cat === 'comp' ? '' : tu === 'noche' ? `<i class="ci noche">${SS.ic.luna}</i>` : tu ? `<i class="ci sol">${SS.ic.sol}</i>` : '';
         const desc = fechaLarga(f) + (fer ? ', feriado ' + fer.nombre : '') + (c && c.total ? ', ' + fmtH(c.total) + ' cargadas' : t ? ', ' + (t.tipo === 'franco' ? 'franco' : 'turno ' + t.turno) : '');
         h += web
           ? `<button class="${cls.join(' ')}" data-f="${f}" aria-label="${esc(desc)}" aria-pressed="${f === sel}"><span class="cn">${d}</span>${ic}<small>${esc(etW)}</small></button>`
@@ -67,7 +68,7 @@
       }
       return h;
     };
-    const leyendaW = `<div class="ley-w">${[['dia', 'Turno día'], ['noche', 'Turno noche'], ['franco', 'Franco'], ['fer', 'Feriado'], ['ft', 'Franco trabajado'], ['sub', 'Subida'], ['baj', 'Bajada'], ['vac', 'Vacaciones'], ['lic', 'Licencia']].map(([k, n]) => `<span><i class="lc k-${k}"></i>${n}</span>`).join('')}</div>`;
+    const leyendaW = `<div class="ley-w">${[['dia', 'Turno día'], ['noche', 'Turno noche'], ['franco', 'Franco'], ['fer', 'Feriado'], ['ft', 'Franco trabajado'], ['sub', 'Subida'], ['baj', 'Bajada'], ['vac', 'Vacaciones'], ['lic', 'Licencia'], ['comp', 'Compensatorio']].map(([k, n]) => `<span><i class="lc k-${k}"></i>${n}</span>`).join('')}</div>`;
     const conteoW = `<div class="cal-cnt">${[['dia', 'turno día'], ['noche', 'turno noche'], ['franco', 'de franco'], ['ft', 'franco trab.']].map(([k, n]) => `<div class="k-${k}"><b class="h">${conteo[k]}</b><span>${n}</span></div>`).join('')}</div>`;
     const panelMes = () => `
         <div class="fila"><span>Días trabajados</span><b>${L.diasTrabajados}</b></div>
@@ -245,10 +246,12 @@
     ['bajada', 'Bajada', 'Día que bajás del campo', '🔽'],
     ['feriado', 'Feriado', 'Todas las horas al 100%', '📅'],
     ['franco_trabajado', 'Franco trabajado', 'Todas las horas al 100%', '☀️'],
-    ['licencia', 'Licencia', 'Enfermedad, accidente u otra', '🩺']
+    ['licencia', 'Licencia', 'Enfermedad, accidente u otra', '🩺'],
+    ['compensatorio', 'Compensatorio', 'Te tomás un franco a favor', '🏖️']
   ];
+  const SIN_HORAS = ['licencia', 'compensatorio'];
   const LICENCIAS = ['Enfermedad', 'Accidente de trabajo', 'Examen', 'Fallecimiento de familiar', 'Nacimiento', 'Matrimonio', 'Mudanza', 'Donación de sangre', 'Gremial', 'Otra'];
-  const TIPO_K = { normal: 'k-dia', pozo: 'k-dia', subida: 'k-sub', bajada: 'k-baj', feriado: 'k-fer', franco_trabajado: 'k-ft', licencia: 'k-lic' };
+  const TIPO_K = { normal: 'k-dia', pozo: 'k-dia', subida: 'k-sub', bajada: 'k-baj', feriado: 'k-fer', franco_trabajado: 'k-ft', licencia: 'k-lic', compensatorio: 'k-comp' };
   SS.pantallas.cargar = async (p) => {
     const f = /^\d{4}-\d{2}-\d{2}$/.test(p.f || '') ? p.f : hoyISO();
     try { await SS.diasDeMeses([f.slice(0, 7)]); } catch (_) { }
@@ -340,7 +343,7 @@
         <p class="k" style="margin:16px 0 8px">Tipo de día</p>
         <div class="tipos">${TIPOS_DIA.map(([k, n, d, ic]) => `<button type="button" class="tipo-c ${TIPO_K[k]}${st.clase === k ? ' on' : ''}" data-clase="${k}" aria-pressed="${st.clase === k}"><i>${ic}</i><b>${n}</b><small>${d}</small></button>`).join('')}</div>
         ${avisoClase() ? `<div style="margin-top:10px">${avisoClase()}</div>` : ""}
-        ${st.clase === 'licencia' ? `<p class="k" style="margin:14px 0 8px">Tipo de licencia</p>
+        ${st.clase === 'compensatorio' ? `<p class="sub" style="margin-top:14px">Es el día que te tomás por un franco que trabajaste. No cargás horarios: es un día pago, como uno normal.${(SS.D().francos || []).some(x => x.estado === 'pendiente') ? ' Al guardarlo se descuenta uno de tus francos a favor.' : ' No tenés francos a favor registrados.'}</p>` : st.clase === 'licencia' ? `<p class="k" style="margin:14px 0 8px">Tipo de licencia</p>
         <div class="chips lic-chips">${LICENCIAS.map(l => `<button type="button" class="chip${st.lugar === l ? ' on' : ''}" data-lic="${esc(l)}" aria-pressed="${st.lugar === l}">${esc(l)}</button>`).join('')}</div>
         <p class="sub" style="margin-top:10px">Ese día no cargás horarios: no suma extras ni viandas y queda marcado en el calendario. Si tenés el certificado, anotá el número en la nota.</p>` : `
         <p class="k" style="margin:14px 0 8px">Turno</p>
@@ -367,7 +370,21 @@
     function derecha() {
       let cuerpo = '';
       try {
-        if (st.clase === 'licencia') cuerpo = `<div class="lic-res"><b class="h">🩺 Licencia · ${esc(st.lugar || 'Enfermedad')}</b><p class="sub">No suma horas extra ni viandas. El básico y los adicionales del mes se cobran igual; en el recibo suele aparecer como "días de enfermedad" o "licencia".</p></div>`;
+        if (st.clase === 'compensatorio') {
+          const su = SSMotor.sueldoDe(st.fecha.slice(0, 7), (SS.sesion || {}).categoria, D.config, SS.perfilCalc());
+          const dia = (su.basico + su.antiguedad + su.pazSocial + su.adicionalCampo) / 30;
+          cuerpo = `<div class="lic-res comp-res"><b class="h">🏖️ Franco compensatorio</b>
+            <div class="fila" style="margin-top:10px"><span>Valor de un día normal (sueldo fijo ÷ 30)</span><b class="num pos">${SS.fmtPesos(dia, true)}</b></div>
+            <p class="sub">Ese valor ya está dentro de tu sueldo mensual: el día se cobra igual que si trabajaras, sin extras ni viandas, y no se suma aparte al total del mes.</p></div>`;
+        } else if (st.clase === 'licencia') {
+          const m = st.fecha.slice(0, 7), su = SSMotor.sueldoDe(m, (SS.sesion || {}).categoria, D.config, SS.perfilCalc()), vl = SS.valorDiaLicencia(m);
+          const fijoDia = (su.basico + su.antiguedad + su.pazSocial + su.adicionalCampo) / 30, pago = vl.valor > 0 ? vl.valor : fijoDia;
+          cuerpo = `<div class="lic-res"><b class="h">🩺 Licencia · ${esc(st.lugar || 'Enfermedad')}</b>
+            <div class="fila" style="margin-top:10px"><span>Se paga por día${vl.como === 'manual' ? ' (valor de tu recibo)' : vl.como === 'promedio' ? ' (promedio de ' + vl.meses + (vl.meses === 1 ? ' mes' : ' meses') + ' ÷ 30)' : ''}</span><b class="num pos">${SS.fmtPesos(pago, true)}</b></div>
+            <div class="fila"><span>Día no trabajado (sueldo fijo ÷ 30)</span><b class="num neg">− ${SS.fmtPesos(fijoDia, true)}</b></div>
+            <div class="fila"><span><b>Este día suma</b></span><b class="num">${SS.fmtPesos(pago - fijoDia, true)}</b></div>
+            <p class="sub">Como en el recibo: "Días enfermedad" o "Lic. por…" y "Días no trabajados p/lic.". No suma extras ni viandas. Si tu recibo trae otro valor por día, cargalo en <a href="#perfil">Mi perfil</a>.</p></div>`;
+        }
         else if (!st.tramos.length) cuerpo = '<p class="vacio">Agregá al menos un horario para ver cómo se liquida.</p>';
         else {
           const partes = SSMotor.partirTramos(st.fecha, st.tramos);
@@ -479,6 +496,8 @@
     /** Al elegir Base o Pozo se cargan sus valores de referencia (se pueden cambiar después). */
     function aplicarTipo(clase, turno) {
       if (clase === 'licencia') { st.tramos = []; if (!LICENCIAS.includes(st.lugar)) st.lugar = 'Enfermedad'; st.alojamiento = 'casa'; return; }
+      if (clase === 'compensatorio') { st.tramos = []; st.lugar = 'Franco compensatorio'; st.alojamiento = 'casa'; return; }
+      if (st.lugar === 'Franco compensatorio') st.lugar = '';
       if (LICENCIAS.includes(st.lugar)) st.lugar = '';
       const d = DEF_TIPO[clase]; if (!d) return;
       st.turno = turno || d.turno || (st.turno === 'noche' ? 'noche' : 'dia'); st.alojamiento = d.alojamiento;
@@ -531,11 +550,15 @@
       else if ('bono' in ds) agregarBono();
       else if (ds.qbono) { await SS.conBoton(b, async () => { await guardarBonos(((SS.D().perfil || {}).bonos || []).filter((_, i) => i !== Number(ds.qbono))); repintar(); }); }
       else if ('guardar' in ds) {
-        if (!st.tramos.length && st.clase !== 'licencia') return SS.toast('Agregá al menos un horario', true);
+        if (!st.tramos.length && !SIN_HORAS.includes(st.clase)) return SS.toast('Agregá al menos un horario', true);
         await SS.conBoton(b, async () => {
           const datos = { fecha: st.fecha, turno: st.turno, clase: st.clase, lugar: (st.lugar || '').trim(), alojamiento: st.alojamiento, tramos: st.tramos.map(t => ({ desde: t.desde, hasta: t.hasta, tipo: t.tipo })), nota: st.nota };
           await SS.api('guardarDia', datos);
           const D2 = SS.D(); D2.dias = (D2.dias || []).filter(d => d.fecha !== st.fecha).concat([datos]).sort((a, b) => a.fecha.localeCompare(b.fecha));
+          if (st.clase === 'compensatorio' && !(D2.francos || []).some(x => x.compensada === st.fecha)) {
+            const fp = (D2.francos || []).filter(x => x.estado === 'pendiente').sort((a, b) => a.fecha.localeCompare(b.fecha))[0];
+            if (fp) { D2.francos = await SS.api('guardarFranco', { id: fp.id, fecha: fp.fecha, arreglo: fp.arreglo, compensada: st.fecha, nota: fp.nota || '' }); SS.toast('Compensatorio guardado: se usó el franco del ' + fechaCorta(fp.fecha)); SS.estado.mes = st.fecha.slice(0, 7); SS.estado.diaSel = st.fecha; location.hash = 'calendario'; return; }
+          }
           if (SSMotor.claseEfectiva(st.fecha, st.clase, D.diagrama || [], []) === 'franco_trabajado' && !(D2.francos || []).some(x => x.fecha === st.fecha)) {
             SS.toast('Día guardado. Ahora contanos cómo te lo compensan.');
             location.hash = 'francos?nuevo=1&f=' + st.fecha; return;
