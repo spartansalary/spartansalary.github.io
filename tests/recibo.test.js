@@ -28,4 +28,7 @@ assert.equal(r.cantidades.v8, 20); assert.equal(r.cantidades.v22, 18); assert.eq
 assert.equal(r.categoria, '');
 assert.equal(I(['Periodo de Pago Categoria Cargo Rem. Asig.', 'JULIO 2026 IX TS 100-Z-80%-TIII Operador 1.000.000,00', '0202 SUELDO BASICO 1.000.000,00']).categoria, 'IX');
 assert.equal(I(['Categoría: VII', 'Período: 05/2026']).categoria, 'VII');
+// la fecha de ingreso no se confunde con el período (antes un recibo de 2026 se iba a 2022)
+assert.equal(I(['Fecha de ingreso 15/03/2022', 'Periodo de Pago Categoria', 'FEBRERO 2026 IX TS', 'Lugar y Fecha de Pago 27/02/2026']).periodo, '2026-02');
+assert.equal(I(['Fecha de ingreso 15/03/2022', 'Lugar y Fecha de Pago 05/03/2026', 'Fecha deposito 02/03/2026']).periodo, '2026-03');
 console.log('lectura de recibo OK');

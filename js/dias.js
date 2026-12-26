@@ -40,6 +40,7 @@
       if (t && t.tipo === 'trabajo') return t.turno === 'noche' ? 'noche' : 'dia';
       return '';
     };
+    const CORTO = { 'Franco trab.': 'F. trab.', Vacaciones: 'Vac.', Feriado: 'Fer.', Subida: 'Sub.', Bajada: 'Baj.' };   // en el celular la celda es chica
     const CAT_NOM = { dia: 'Día', noche: 'Noche', franco: 'Franco', fer: 'Feriado', ft: 'Franco trab.', sub: 'Subida', baj: 'Bajada', vac: 'Vacaciones' };
     const conteo = { dia: 0, noche: 0, franco: 0, ft: 0 };
     for (let d = 1; d <= n; d++) { const k = catDe(mes + '-' + pad(d)); if (k in conteo) conteo[k]++; else if (k === 'sub' || k === 'baj' || k === 'fer') { const r = reg[mes + '-' + pad(d)], t = SS.tipoDia(mes + '-' + pad(d)); const tu = r ? r.turno : t && t.turno; if (tu) conteo[tu === 'noche' ? 'noche' : 'dia']++; } }
@@ -61,7 +62,7 @@
         const desc = fechaLarga(f) + (fer ? ', feriado ' + fer.nombre : '') + (c && c.total ? ', ' + fmtH(c.total) + ' cargadas' : t ? ', ' + (t.tipo === 'franco' ? 'franco' : 'turno ' + t.turno) : '');
         h += web
           ? `<button class="${cls.join(' ')}" data-f="${f}" aria-label="${esc(desc)}" aria-pressed="${f === sel}"><span class="cn">${d}</span>${ic}<small>${esc(etW)}</small></button>`
-          : `<button class="${cls.join(' ')}" data-f="${f}" aria-label="${esc(desc)}" aria-pressed="${f === sel}">${d}<small>${esc(et)}</small></button>`;
+          : `<button class="${cls.join(' ')}" data-f="${f}" aria-label="${esc(desc)}" aria-pressed="${f === sel}"><span class="cn">${d}</span>${ic}<small>${esc(CORTO[etW] || etW)}</small></button>`;
       }
       return h;
     };
@@ -99,10 +100,9 @@
     };
     const pintarTodo = () => {
       cont.innerHTML = `${web ? `<div class="rc-barra cal-barra">${SS.mesbarHTML(mes)}${leyendaW}</div>` : ''}<div class="grilla par">
-        <section class="c g6${web ? ' cal-w' : ''}" aria-label="Calendario"><div class="cal" role="grid">${celdas()}</div>
-          ${web ? conteoW : ''}
-          <div class="leyenda solo-cel"><span><i class="pt" style="background:var(--ok)"></i>Trabajado</span><span><i class="pt" style="border:1px dashed var(--ok)"></i>Por trabajar</span><span><i class="pt" style="background:var(--franco)"></i>Franco</span>
-          <span><i class="pt" style="background:var(--vac)"></i>Vacaciones</span><span><i class="pt" style="background:var(--fer);border-radius:5px"></i>Feriado</span><span style="color:var(--acc)">▲ Subida</span><span style="color:var(--c100)">▼ Bajada</span></div></section>
+        <section class="c g6 cal-w${web ? '' : ' cal-m'}" aria-label="Calendario"><div class="cal" role="grid">${celdas()}</div>
+          ${conteoW}
+          ${web ? '' : leyendaW.replace('class="ley-w"', 'class="ley-w ley-m"')}</section>
         <section class="c g6" aria-live="polite"><div class="segs pestanas" role="tablist">
             <button class="seg${vista === 'dia' ? ' on' : ''}" data-vista="dia" role="tab" aria-selected="${vista === 'dia'}" ${sel ? '' : 'disabled title="Elegí un día del calendario"'}>Resumen del día</button>
             <button class="seg${vista === 'mes' ? ' on' : ''}" data-vista="mes" role="tab" aria-selected="${vista === 'mes'}">Resumen del mes</button></div>

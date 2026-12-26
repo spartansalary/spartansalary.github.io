@@ -88,7 +88,7 @@
   SS.tokenDispositivo = () => { try { return localStorage.getItem(DISP) || ''; } catch (_) { return ''; } };
 
   // ---------- servidor ----------
-  async function llamar(fn, args) {
+  async function llamar(fn, args, intento) {
     if (!CFG.API) throw new Error('La app todavía no está conectada al servidor (falta la URL de Apps Script en config.js).');
     let r;
     try {
@@ -97,6 +97,8 @@
     let j;
     try { j = await r.json(); } catch (e) { throw new Error('Respuesta inesperada del servidor (' + r.status + ').'); }
     if (!j.ok) {
+      // el servidor estaba ocupado con otro guardado: no se escribió nada, así que se reintenta solo
+      if (/candado|lock/i.test(j.error || '') && (intento || 0) < 3) { await new Promise(r => setTimeout(r, 1200 * ((intento || 0) + 1))); return llamar(fn, args, (intento || 0) + 1); }
       if (j.error === 'SESION') { const e = new Error('Tu sesión venció. Volvé a ingresar.'); e.sesion = true; throw e; }
       throw new Error(j.error || 'Error del servidor');
     }
@@ -257,9 +259,13 @@
     });
   };
   function abrirPicker(bar, actual, alCambiar, soloAnio) {
-    const viejo = $('.mespick', bar); if (viejo) { viejo.remove(); return; }
+    const viejo = $('.mespick-fondo'); if (viejo) { viejo.remove(); return; }
     let anio = Number(actual.slice(0, 4));
-    const p = document.createElement('div'); p.className = 'mespick'; p.setAttribute('role', 'dialog');
+    // se abre centrado en la pantalla, sobre un fondo oscuro, para que siempre se vea entero
+    const fondo = document.createElement('div'); fondo.className = 'mespick-fondo';
+    const p = document.createElement('div'); p.className = 'mespick'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true');
+    const cerrar = () => { fondo.remove(); document.removeEventListener('keydown', esc); };
+    const esc = ev => { if (ev.key === 'Escape') cerrar(); };
     const pintar = () => {
       p.innerHTML = `<div class="anio"><button class="btn-ic" data-a="-1" aria-label="Año anterior">${SS.ic.izq}</button><span>${anio}</span><button class="btn-ic" data-a="1" aria-label="Año siguiente">${SS.ic.der}</button></div>
         ${soloAnio ? `<button class="btn ancho" data-anio>Ver ${anio}</button>` : `<div class="meses">${MES_C.map((n, i) => `<button data-m="${anio}-${pad(i + 1)}" class="${actual === anio + '-' + pad(i + 1) ? 'on' : ''}">${n}</button>`).join('')}</div>`}`;
@@ -268,11 +274,12 @@
     p.addEventListener('click', e => {
       e.stopPropagation();
       const a = e.target.closest('[data-a]'); if (a) { anio += Number(a.dataset.a); pintar(); return; }
-      const m = e.target.closest('[data-m]'); if (m) { p.remove(); alCambiar(m.dataset.m); return; }
-      if (e.target.closest('[data-anio]')) { p.remove(); alCambiar(anio + actual.slice(4)); }
+      const m = e.target.closest('[data-m]'); if (m) { cerrar(); alCambiar(m.dataset.m); return; }
+      if (e.target.closest('[data-anio]')) { cerrar(); alCambiar(anio + actual.slice(4)); }
     });
-    bar.appendChild(p);
-    setTimeout(() => document.addEventListener('click', function f(ev) { if (!p.contains(ev.target)) { p.remove(); document.removeEventListener('click', f); } }), 0);
+    fondo.addEventListener('click', e => { if (e.target === fondo) cerrar(); });
+    document.addEventListener('keydown', esc);
+    fondo.appendChild(p); document.body.appendChild(fondo);
   }
 
   // ---------- diseño general ----------

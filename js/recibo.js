@@ -18,7 +18,7 @@
     { k: 'basico', n: 'Básico', re: /BASICO|SUELDO\s*BAS/ },
     { k: 'v22', n: 'Vianda 22 h', re: /VIANDA.*22|22\s*H.*VIANDA/, cant: true },
     { k: 'v10', n: 'Vianda 10 h', re: /VIANDA.*10|10\s*H.*VIANDA/, cant: true },
-    { k: 'v8', n: 'Vianda 8 h', re: /VIANDA.*\b8\b|\b8\s*H.*VIANDA|^VIANDA$/, cant: true },
+    { k: 'v8', n: 'Vianda 8 h', re: /VIANDA.*\b8\s*(H|\b)|\b8\s*H.*VIANDA|^VIANDA$/, cant: true },
     { k: 'desayuno', n: 'Desayuno', re: /DESAYUNO/, cant: true },
     { k: 'merienda', n: 'Merienda', re: /MERIENDA/, cant: true },
     { k: 'bruto', n: 'Total bruto', re: /TOTAL\s*(HABERES|BRUTO|REMUNERACIONES)|^BRUTO/ },
@@ -48,9 +48,18 @@
   function interpretar(lineas) {
     const r = { conceptos: [], horas: {}, montos: {}, cantidades: {}, periodo: '' };
     const txt = norm(lineas.join('\n'));
-    const mp = txt.match(/(?:PERIODO|MES|LIQUIDACION)[^\n]{0,30}?(\d{1,2})\s*[\/-]\s*(20\d{2})/) || txt.match(/\b(0?[1-9]|1[0-2])\s*\/\s*(20\d{2})\b/);
-    if (mp) r.periodo = mp[2] + '-' + String(mp[1]).padStart(2, '0');
-    else { const mm = txt.match(/(ENERO|FEBRERO|MARZO|ABRIL|MAYO|JUNIO|JULIO|AGOSTO|SEPTIEMBRE|SETIEMBRE|OCTUBRE|NOVIEMBRE|DICIEMBRE)\s*(?:DE\s*)?(20\d{2})/); if (mm) r.periodo = mm[2] + '-' + String(['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'].indexOf(mm[1].replace('SETIEMBRE', 'SEPTIEMBRE')) + 1).padStart(2, '0'); }
+    // período: primero "FEBRERO 2026" (la primera vez que aparece es el período del recibo), después "Período 02/2026".
+    // Las fechas sueltas (dd/mm/aaaa) se usan solo como último recurso y se descarta la de ingreso: antes un recibo de 2026 se iba a 2022.
+    const MESES_N = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
+    const mm = txt.match(/(ENERO|FEBRERO|MARZO|ABRIL|MAYO|JUNIO|JULIO|AGOSTO|SEPTIEMBRE|SETIEMBRE|OCTUBRE|NOVIEMBRE|DICIEMBRE)\s*(?:DE\s*|\/\s*)?(20\d{2})/);
+    const mp = txt.match(/(?:PERIODO|LIQUIDACION)[^\n]{0,30}?\b(0?[1-9]|1[0-2])\s*[\/-]\s*(20\d{2})\b/);
+    if (mm) r.periodo = mm[2] + '-' + String(MESES_N.indexOf(mm[1].replace('SETIEMBRE', 'SEPTIEMBRE')) + 1).padStart(2, '0');
+    else if (mp) r.periodo = mp[2] + '-' + String(mp[1]).padStart(2, '0');
+    else {
+      const fechas = [];
+      txt.split('\n').forEach(l => { if (/INGRES|ANTIG|ALTA|NACIM/.test(l)) return; for (const x of l.matchAll(/\b(?:\d{1,2}\s*\/\s*)?(0?[1-9]|1[0-2])\s*\/\s*(20\d{2})\b/g)) fechas.push(x[2] + '-' + String(x[1]).padStart(2, '0')); });
+      if (fechas.length) r.periodo = fechas.sort()[0];   // la más vieja que queda es el período (la de pago o depósito es posterior)
+    }
     // categoría: "Categoria: IX" o el número romano que sigue al período ("JULIO 2024 IX TS 644…")
     const ROM = '(XII|XI|X|IX|VIII|VII|VI|V|IV)';
     const mc = txt.match(new RegExp('CATEGORIA\\s*:?\\s*' + ROM + '\\b')) || txt.match(new RegExp('(?:ENERO|FEBRERO|MARZO|ABRIL|MAYO|JUNIO|JULIO|AGOSTO|SEPTIEMBRE|SETIEMBRE|OCTUBRE|NOVIEMBRE|DICIEMBRE)\\s+20\\d{2}\\s+' + ROM + '\\b'));

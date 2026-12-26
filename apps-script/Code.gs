@@ -152,7 +152,7 @@ function api(token, nombre, args) {
 
 function conLock_(fn) {
   const lock = LockService.getScriptLock();
-  lock.waitLock(10000);
+  lock.waitLock(30000);                    // el candado es uno para todos: se espera hasta 30 s antes de dar error
   try { return fn(); } finally { lock.releaseLock(); }
 }
 
@@ -627,7 +627,7 @@ function latido_(u, disp) {
   const ahora = Date.now(), cache = CacheService.getScriptCache(), nombre = String(u.usuario);
   cache.put('lat_' + nombre, String(ahora), 21600);
   const lock = LockService.getScriptLock();
-  lock.waitLock(10000);
+  if (!lock.tryLock(2000)) return 'ok';    // el registro de uso no es crítico: si el candado está ocupado se saltea
   try {
     const sh = hojaUso_();
     let est = null;
@@ -904,7 +904,7 @@ function irDeAviso_(tipo, titulo, datos) {
 }
 function agregarAviso_(para, de, titulo, texto, tipo, datos) {
   const lock = LockService.getScriptLock();
-  lock.waitLock(10000);
+  lock.waitLock(30000);
   try {
     const sh = hojaAvisos_();
     let id = Date.now();
@@ -1208,7 +1208,7 @@ function ubicacion_(u, lat, lon, disp) {
     } catch (e) { /* queda solo la coordenada */ }
   }
   disp = String(disp || '').replace(/[^\p{L}\p{N} ·.\-]/gu, '').slice(0, 40);
-  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(3000)) { cache.remove(k); return 'ok'; }   // no es crítico: se registra la próxima vez
   try {
     const sh = hojaUbi_(), tz = ssMaestra_().getSpreadsheetTimeZone();
     const fila = sh.getLastRow() + 1;
@@ -1850,8 +1850,7 @@ function agregarFeriado_(u, fecha, nombre) {
     sh.getRange(n, 1).setNumberFormat('@');
     sh.getRange(n, 1, 1, 4).setValues([[fecha, seguro_(nombre), u.usuario, new Date()]]);
   });
-  invalidarConfig_();
-  try { agregarAviso_('@todos', u.usuario, 'Feriado agregado', nombre + ' · ' + fecha.split('-').reverse().join('/'), 'feriado'); } catch (e) { /* el aviso no es crítico */ }
+  invalidarConfig_();                      // sin aviso ni notificación: el feriado aparece solo en el calendario de todos
   return config_().feriados;
 }
 function borrarFeriado_(u, fecha) {

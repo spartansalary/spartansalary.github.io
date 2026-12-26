@@ -187,7 +187,9 @@ textarea.in { padding: 12px 14px; min-height: 96px; resize: vertical; }
 .mesbar { display: flex; align-items: center; gap: 0; width: min(100%, 340px); height: 46px; margin: 4px auto 12px; padding: 0 3px; border-radius: 14px; border: 1px solid var(--line2); background: var(--s1); }
 .mesbar button.fl { flex: none; width: 40px; height: 40px; border-radius: 11px; border: 0; background: transparent; color: var(--tx2); display: flex; align-items: center; justify-content: center; cursor: pointer; } .mesbar button.fl:hover { color: var(--acc); background: var(--s3); }
 .mesbar .mes { flex: 1; min-width: 0; height: 40px; border: 0; border-radius: 11px; background: transparent; color: var(--tx); font-weight: 700; font-family: var(--head); font-size: 16px; cursor: pointer; }
-.mespick { position: absolute; z-index: 40; left: 50%; transform: translateX(-50%); margin-top: 4px; width: min(92vw, 330px); background: var(--s3); border: 1px solid var(--line2); border-radius: 18px; padding: 14px; box-shadow: 0 18px 48px rgba(0, 0, 0, .5); }
+.mespick-fondo { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, .45); animation: mpIn .16s ease; }
+@keyframes mpIn { from { opacity: 0; } }
+.mespick { position: relative; width: min(92vw, 330px); background: var(--s3); border: 1px solid var(--line2); border-radius: 18px; padding: 14px; box-shadow: 0 18px 48px rgba(0, 0, 0, .5); }
 .mespick .anio { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-family: var(--head); font-weight: 700; font-size: 17px; }
 .mespick .meses { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .mespick .meses button { height: 42px; border-radius: 12px; border: 1px solid var(--line2); background: var(--s1); font-weight: 600; }
@@ -451,7 +453,7 @@ html[data-tema="dia"] .pdf-lee > div.mal { color: #9A5200; }
 @media (max-width: 560px) { .cmp-t { grid-template-columns: 1.4fr 1fr 1fr 20px; font-size: 13px; gap: 6px; } .pdf-lee > div { grid-template-columns: 36px 1fr 30px 90px; } }
 
 /* ===== Calendario web (como el render) ===== */
-.k-dia { --kc: #39FF14; } .k-noche { --kc: #B9C7FF; } .k-franco { --kc: #8C99A5; } .k-fer { --kc: #FF9F1C; }
+.k-dia { --kc: #3FB950; }   /* verde suave: el neón quedaba muy fuerte en los rellenos */ .k-noche { --kc: #B9C7FF; } .k-franco { --kc: #8C99A5; } .k-fer { --kc: #FF9F1C; }
 .k-ft { --kc: #FF6B4A; } .k-sub { --kc: #C9B2FF; } .k-baj { --kc: #4FD1C5; } .k-vac { --kc: #46B3E6; } .k-nada { --kc: var(--line2); }
 html[data-tema="dia"] .k-dia { --kc: #1F9D0B; } html[data-tema="dia"] .k-noche { --kc: #4A5BC4; } html[data-tema="dia"] .k-franco { --kc: #6B7785; }
 html[data-tema="dia"] .k-fer { --kc: #C76F00; } html[data-tema="dia"] .k-ft { --kc: #D2401F; } html[data-tema="dia"] .k-sub { --kc: #7A4FD0; } html[data-tema="dia"] .k-baj { --kc: #138A80; } html[data-tema="dia"] .k-vac { --kc: #1B86BD; }
@@ -480,6 +482,29 @@ html[data-tema="dia"] .k-fer { --kc: #C76F00; } html[data-tema="dia"] .k-ft { --
   .cal-cnt b { display: block; font-size: 22px; color: var(--kc); }
   .cal-cnt span { font-size: 12px; color: var(--tx3); }
   .cal-barra { gap: 18px; margin-bottom: 18px; }
+}
+
+/* ===== Calendario en el celular: mismos colores y nombres que en la web ===== */
+@media (max-width: 1023px) {
+  .cal-m .cal button:not(.vacio-d) { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; text-align: left; padding: 5px 5px 4px; aspect-ratio: auto; min-height: 54px;
+    background: color-mix(in srgb, var(--kc) 14%, var(--s1)); border: 1px solid color-mix(in srgb, var(--kc) 42%, transparent); color: var(--tx); }
+  .cal-m .cal button.k-nada { background: var(--s1); border-color: var(--line3); }
+  .cal-m .cal button.k-franco { background: color-mix(in srgb, var(--kc) 16%, var(--s1)); }
+  .cal-m .cal button.fut { opacity: .62; }
+  .cal-m .cal button.sel, .cal-m .cal button.hoy { opacity: 1; }
+  .cal-m .cal .cn { font-size: 14px; font-weight: 700; line-height: 1; }
+  .cal-m .cal .ci { position: absolute; top: 5px; right: 4px; display: flex; }
+  .cal-m .cal .ci svg { width: 10px; height: 10px; }
+  .cal-m .cal .ci.sol { color: #FFD24A; } .cal-m .cal .ci.noche { color: #B9C7FF; }
+  .cal-m .cal .ci.noche svg { fill: currentColor; }
+  html[data-tema="dia"] .cal-m .cal .ci.sol { color: #C98A00; } html[data-tema="dia"] .cal-m .cal .ci.noche { color: #4A5BC4; }
+  .cal-m .cal button small { width: 100%; font-size: 9px; font-weight: 700; color: var(--kc); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cal-m .cal .fer::after, .cal-m .cal .sub-mk::before, .cal-m .cal .baj-mk::before { display: none; }
+  .cal-m .cal-cnt { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 12px; text-align: center; }
+  .cal-m .cal-cnt > div { padding: 8px 4px; border-radius: 12px; background: var(--s1); border: 1px solid var(--line); }
+  .cal-m .cal-cnt b { display: block; font-size: 18px; color: var(--kc); }
+  .cal-m .cal-cnt span { font-size: 10.5px; color: var(--tx3); }
+  .ley-m { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 12px; font-size: 11.5px; color: var(--tx2); }
 }
 
 /* ===== Tarjetas alineadas: misma altura por fila y el pie abajo ===== */
@@ -1019,7 +1044,7 @@ html[data-marca="rojo"] img.casco { content: url(../img/casco-rojo.webp); }
 .sp-by { position: absolute; left: 0; right: 0; bottom: 7%; margin: 0; text-align: center; font-size: .8rem; letter-spacing: .12em; color: var(--marca); text-shadow: 0 0 12px rgba(var(--marca-rgb), .4); }
 
 /* ===== Lluvia de código (administradores) ===== */
-canvas.lluvia { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 250; background: #000; transition: opacity .6s; }
+canvas.lluvia { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; z-index: 250; background: #000; transition: opacity .6s; }
 canvas.lluvia.fuera { opacity: 0; }
 
 /* ===== Zumbido de pantalla ===== */
@@ -1269,7 +1294,7 @@ select.lg-in { appearance: auto; }
 
 /* ===== Anillo del contador: verde al arrancar, amarillo a la mitad, rojo al final ===== */
 :root { --av-ok: #39D353; --av-mid: #FFC53D; --av-fin: #FF5A4A; }
-html[data-tema="dia"] { --av-ok: #1F9D0B; --av-mid: #C98A00; --av-fin: #D2401F; }
+html[data-tema="dia"] { --av-ok: #1F9D0B; --av-mid: #EAB308; --av-fin: #D2401F; }
 
 /* ===== Mini calendario de Inicio: mismos colores e íconos que Calendario ===== */
 .mcal .mc { position: relative; background: color-mix(in srgb, var(--kc) 14%, var(--s1)); border: 1px solid color-mix(in srgb, var(--kc) 42%, transparent); color: var(--tx); opacity: 1; }

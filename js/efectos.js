@@ -158,6 +158,10 @@
     if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return listo();
     const cv = document.createElement('canvas'); cv.className = 'lluvia'; cv.setAttribute('aria-hidden', 'true');
     document.body.append(cv);
+    // la barra de arriba del celular también va en negro mientras dura (en modo día quedaba blanca)
+    const meta = document.querySelector('meta[name="theme-color"]'), colorAntes = meta && meta.content;
+    if (meta) meta.content = '#000000';
+    const html = document.documentElement, fondoAntes = html.style.background; html.style.background = '#000';
     const ctx = cv.getContext('2d');
     cv.width = innerWidth; cv.height = innerHeight;
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%^&*アイウエオカキクケコ'.split('');
@@ -181,7 +185,7 @@
     const terminar = () => {
       if (fin) return; fin = true; clearTimeout(to);
       cv.classList.add('fuera');
-      setTimeout(() => { clearInterval(iv); cv.remove(); listo(); }, 600);
+      setTimeout(() => { clearInterval(iv); cv.remove(); if (meta) meta.content = colorAntes; html.style.background = fondoAntes; listo(); }, 600);
     };
     const to = setTimeout(terminar, ms || 3500);
   });
