@@ -736,10 +736,11 @@ small.cmp-d:not(.pos):not(.neg) { color: var(--tx3); font-weight: 500; }
 
 /* ===== Aumentos y paritarias (como el render) ===== */
 .au-lista { display: flex; flex-direction: column; }
-.au-f { display: grid; grid-template-columns: 64px 1fr auto; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line3); }
+.au-f { display: grid; grid-template-columns: minmax(64px, max-content) minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line3); }
 .au-f:first-child { border-top: 0; }
 .au-f > div b { display: block; font-size: 14.5px; } .au-f > div small { font-size: 12px; color: var(--tx3); }
-.au-pct { font-size: 24px; color: var(--acc); }
+.au-pct { font-size: 24px; color: var(--acc); white-space: nowrap; }
+@media (max-width: 560px) { .au-pct { font-size: 20px; } .au-f { gap: 10px; } }
 .au-est { font-size: 12px; font-weight: 700; color: var(--acc); }
 .au-f.curso .au-pct, .au-f.curso .au-est { color: #FF9F1C; }
 .au-f.prox .au-pct, .au-f.prox .au-est { color: var(--tx3); }
@@ -1367,10 +1368,11 @@ html[data-tema="dia"] .mcal .mc .ci.sol { color: #C98A00; } html[data-tema="dia"
 .auh-f:first-of-type { border-top: 0; }
 .auh-m b { display: block; font-size: 17px; } .auh-m small { font-size: 12px; color: var(--tx3); }
 .auh-g { display: flex; flex-direction: column; gap: 8px; }
-.auh-g > div { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: baseline; }
+.auh-g > div { display: grid; grid-template-columns: minmax(96px, max-content) minmax(0, 1fr); gap: 12px; align-items: baseline; }
+.auh-g b { white-space: nowrap; }
 .auh-g b { color: var(--acc); font-size: 17px; } .auh-g span { font-size: 13.5px; color: var(--tx2); }
 .auh-g .auh-0 b { color: var(--tx3); font-size: 14px; }
-@media (max-width: 700px) { .auh-f { grid-template-columns: 1fr; gap: 8px; } .auh-g > div { grid-template-columns: 84px 1fr; } }
+@media (max-width: 700px) { .auh-f { grid-template-columns: 1fr; gap: 8px; } .auh-g > div { grid-template-columns: minmax(84px, max-content) minmax(0, 1fr); } }
 .auh-g .auh-neg b { color: var(--bad); }
 
 /* ===== Aumentos: cartel de la paritaria del año ===== */

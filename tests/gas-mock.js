@@ -40,7 +40,7 @@ function crearEntorno() {
     SpreadsheetApp: { getActiveSpreadsheet: () => maestra, create: n => new Libro(n), openById: id => { if (!libros[id]) throw new Error('no'); return libros[id]; }, getUi: () => ({}) },
     CacheService: { getScriptCache: () => ({ get: k => (k in cache ? cache[k] : null), put: (k, v) => { cache[k] = String(v); }, remove: k => { delete cache[k]; } }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = v; } }) },
-    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+    LockService: { getScriptLock: () => ({ waitLock() {}, tryLock() { return true; }, releaseLock() {} }) },
     Session: { getActiveUser: () => ({ getEmail: () => '' }), getEffectiveUser: () => ({ getEmail: () => '' }), getScriptTimeZone: () => 'America/Argentina/Buenos_Aires' },
     Utilities: {
       getUuid: () => crypto.randomUUID(), sleep() {},

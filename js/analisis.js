@@ -239,23 +239,44 @@
     const fijo = m => { const x = SSMotor.sueldoDe(m, cat, cfg, SS.perfilCalc()); return x.basico + x.antiguedad + x.pazSocial + x.adicionalCampo; };
     const itemsDe = h => h.grupos.filter(g => g.pct !== '0' && g.pct !== '0,00').map(g => g.items.join(', ') + (h.grupos.length > 1 ? ' (+' + g.pct + '%)' : '')).join(' · ');
     const sinCambio = h => (h.grupos.find(g => g.pct === '0' || g.pct === '0,00') || { items: [] }).items;
-    const tramos = historial.filter(h => h.b).slice().reverse().map(h => ({ mes: h.mes, pct: Math.round((h.b.a / h.b.de - 1) * 10000) / 100, de: fijo(masMeses(h.mes, -1)), a: fijo(h.mes), items: itemsDe(h), igual: sinCambio(h) }));
+    // paritaria por tramos que cargó el administrador (todas las filas con el mismo "grupo"): la más nueva
+    const grupoAct = (() => { const g = {}; par.filter(p => p.grupo).forEach(p => { (g[p.grupo] = g[p.grupo] || []).push(p); }); const ls = Object.entries(g).sort((x, y) => y[1][0].mes.localeCompare(x[1][0].mes) || 0); ls.sort((x, y) => Math.max(...y[1].map(p => +p.mes.replace('-', ''))) - Math.max(...x[1].map(p => +p.mes.replace('-', '')))); return ls[0] ? { nombre: ls[0][0], filas: ls[0][1].slice().sort((a, b) => a.mes.localeCompare(b.mes) || (b.remunerativo - a.remunerativo)) } : null; })();
+    const mesesGrupo = new Set(par.filter(p => p.grupo && p.remunerativo).map(p => p.mes));
+    const tramos = historial.filter(h => h.b && !mesesGrupo.has(h.mes)).slice().reverse().map(h => ({ mes: h.mes, pct: Math.round((h.b.a / h.b.de - 1) * 10000) / 100, de: fijo(masMeses(h.mes, -1)), a: fijo(h.mes), items: itemsDe(h), igual: sinCambio(h) }));
     const anioP = hoy.slice(0, 4), delAnio = tramos.filter(t => t.mes.slice(0, 4) === anioP);
     const ORD = ['Primer', 'Segundo', 'Tercer', 'Cuarto', 'Quinto', 'Sexto', 'Séptimo', 'Octavo'];
-    const banner = delAnio.length ? (() => {
+    const bannerGrupo = grupoAct ? (() => {
+      const F = grupoAct.filas, ini = F[0].mes, ult = F[F.length - 1].mes, antes = masMeses(ini, -1);
+      const totRem = F.filter(p => p.remunerativo).reduce((t, p) => t + p.pct, 0);
+      const fAntes = fijo(antes), fFin = fijo(ult);
+      const porMes = {}; F.forEach(p => (porMes[p.mes] = porMes[p.mes] || []).push(p));
+      const filas = Object.keys(porMes).sort().map(m => {
+        const ps = porMes[m], rem = ps.filter(p => p.remunerativo), nr = ps.filter(p => !p.remunerativo);
+        const est = m > hoy ? ['prox', 'Próximo'] : ['ok', m.slice(0, 7) === hoy ? 'Este mes' : 'Aplicado'];
+        const dif = rem.length ? fijo(m) - fijo(masMeses(m, -1)) : 0;
+        const partes = rem.map(p => `<b class="num aub-p">${SS.fmtN(p.pct, 2)}% rem.</b>`).concat(nr.map(p => `<b class="num aub-p nr">${SS.fmtN(p.pct, 2)}% no rem.</b>`)).join('<span class="aub-mas">+</span>');
+        const det = [rem.length ? `Acumulado remunerativo: ${SS.fmtN(F.filter(p => p.remunerativo && p.mes <= m).reduce((t, p) => t + p.pct, 0), 2)}% sobre el sueldo de ${esc(nombreMes(antes).toLowerCase())}` : '',
+          nr.map(p => `El ${SS.fmtN(p.pct, 2)}% no remunerativo se paga aparte${p.pasaAlBasico ? ' hasta ' + esc(nombreMes(masMeses(p.pasaAlBasico, -1)).toLowerCase()) : ''}`).join(' · ')].filter(Boolean).join(' · ');
+        return `<div class="aub-f aub-g ${est[0]}"><span class="aub-n">${est[1]}</span><b>${esc(nombreMes(m))}</b><span class="aub-ps">${partes}</span><span class="num">${dif ? '+' + fmtPesos(dif) + ' en tu sueldo fijo' : 'Suma no remunerativa'}</span><small class="aub-it">${det}</small></div>`;
+      }).join('');
+      return `<section class="c g12 au-banner"><div class="aub-cab"><span class="aub-tag">${esc(grupoAct.nombre)}</span><b class="h">${Object.keys(porMes).length} tramos · +${SS.fmtN(totRem, 2)}% remunerativo en total</b>
+        <span class="sub">Tu sueldo fijo (básico, antigüedad, paz social y adicional) pasa de ${fmtPesos(fAntes)} en ${esc(nombreMes(antes).toLowerCase())} a ${fmtPesos(fFin)} en ${esc(nombreMes(ult).toLowerCase())}: <b class="pos">+${fmtPesos(fFin - fAntes)}</b> por mes. Los no remunerativos se cobran como suma aparte, sobre el remunerativo del mes.</span></div>
+        <div class="aub-l">${filas}</div></section>`;
+    })() : '';
+    const banner = bannerGrupo || (delAnio.length ? (() => {
       const ini = fijo(anioP + '-01') || delAnio[0].de, fin = fijo(hoy), tot = ini ? Math.round((fin / ini - 1) * 1000) / 10 : 0;
       return `<section class="c g12 au-banner"><div class="aub-cab"><span class="aub-tag">Paritaria ${anioP}</span><b class="h">${delAnio.length} ${delAnio.length === 1 ? 'aumento' : 'aumentos'} en el año · +${SS.fmtN(tot, 1)}%</b>
         <span class="sub">Tu sueldo fijo (básico, antigüedad, paz social y adicional) pasó de ${fmtPesos(ini)} en enero a ${fmtPesos(fin)}: <b class="pos">+${fmtPesos(fin - ini)}</b> por mes.</span></div>
         <div class="aub-l">${delAnio.map((t, i) => `<div class="aub-f"><span class="aub-n">${ORD[i] || (i + 1) + '.º'} aumento</span><b>${esc(nombreMes(t.mes))}</b><b class="num aub-p">+${SS.fmtN(t.pct, 2)}%</b><span class="num">+${fmtPesos(t.a - t.de)} en tu sueldo fijo</span><small class="aub-it">Subió: ${esc(t.items)}${t.igual.length ? ' · sin cambio: ' + esc(t.igual.join(', ')) : ''}</small></div>`).join('')}</div></section>`;
-    })() : '';
+    })() : '');
     const opcMes = (val, vacio) => (vacio ? `<option value="">Sin fecha de fin</option>` : '') + Array.from({ length: 31 }, (_, i) => masMeses(hoy, i - 18)).map(m => `<option value="${m}"${m === val ? ' selected' : ''}>${esc(nombreMes(m))}</option>`).join('');
     const v = SS.pintar('aumentos', 'Aumentos y paritarias', 'Paritaria vigente · ' + SS.CAT_LBL(cat), '<div id="au"></div>');
     const cont = v.querySelector('#au');
     const pintar = () => {
       cont.innerHTML = `<div class="grilla">${banner}
-      <section class="c g7 col"><div class="tit"><span class="k">Cargado por el administrador</span>${par.length + tramos.length ? `<span class="chip chico">Total ${SS.fmtN(totalPar + tramos.reduce((t, x) => t + x.pct, 0))}%</span>` : ''}</div>
+      <section class="c g7 col"><div class="tit"><span class="k">Cargado por el administrador</span>${par.length + tramos.length ? `<span class="chip chico">Total ${SS.fmtN(par.filter(p => !p.grupo || p.remunerativo).reduce((t, p) => t + p.pct, 0) + tramos.reduce((t, x) => t + x.pct, 0), 2)}%</span>` : ''}</div>
         ${par.length + tramos.length ? `<div class="au-lista">${tramos.map(t => `<div class="au-f ok"><b class="au-pct h">${SS.fmtN(t.pct)}%</b><div><b>Desde ${esc(mc(t.mes))}</b><small>${esc(t.items)} · ya incluido en la escala</small></div><span class="au-est">En la escala</span></div>`).join('')}${par.map(p => { const [k, t] = estadoPar(p); return `<div class="au-f ${k}"><b class="au-pct h">${SS.fmtN(p.pct)}%</b>
-          <div><b>${esc(periodo(p.mes, p.remunerativo ? '' : p.pasaAlBasico ? masMeses(p.pasaAlBasico, -1) : ''))}</b><small>${p.remunerativo ? 'Al básico y adicionales · remunerativo' : 'Gratificación no rem.' + (p.pasaAlBasico ? ' · pasa al básico en ' + MES_C[Number(p.pasaAlBasico.slice(5)) - 1].toLowerCase() : '')}${p.nombre ? ' · ' + esc(p.nombre) : ''}</small></div>
+          <div><b>${esc(periodo(p.mes, p.remunerativo ? '' : p.pasaAlBasico ? masMeses(p.pasaAlBasico, -1) : ''))}</b><small>${p.grupo ? (p.remunerativo ? 'Remunerativo · sobre el sueldo de antes de la paritaria' : 'Suma no remunerativa' + (p.pasaAlBasico ? ' hasta ' + MES_C[Number(masMeses(p.pasaAlBasico, -1).slice(5)) - 1].toLowerCase() : '')) + ' · ' + esc(p.grupo) : (p.remunerativo ? 'Al básico y adicionales · remunerativo' : 'Gratificación no rem.' + (p.pasaAlBasico ? ' · pasa al básico en ' + MES_C[Number(p.pasaAlBasico.slice(5)) - 1].toLowerCase() : ''))}${p.nombre ? ' · ' + esc(p.nombre) : ''}</small></div>
           <span class="au-est">${t}</span></div>`; }).join('')}</div>` : '<p class="vacio">El administrador todavía no cargó paritarias.</p>'}
         ${SS.esAdmin() ? '<a class="btn sec chico al-pie" href="#admin-config" style="align-self:flex-start;margin-top:12px">Cargar paritaria o escala</a>' : ''}</section>
       <section class="c g5 col"><span class="k">Básico de ${esc(SS.CAT_LBL(cat).toLowerCase())} hoy</span><div class="big num" style="margin-top:6px">${fmtPesos(z)}</div>

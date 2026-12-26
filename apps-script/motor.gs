@@ -162,10 +162,21 @@
     Object.keys(cfg.claves || {}).forEach(k => { const v = vigente(cfg.valores || [], periodo, x => x.clave === k); val[k] = v ? v.valor : ((cfg.defecto || {})[k] || 0); });
     if (val.presentismo === 0 && !(cfg.valores || []).some(x => x.clave === 'presentismo')) val.presentismo = 0.06;
     const base = esc ? esc.basico : 0, desdeEsc = esc ? esc.desde : '0000-00';
-    let pctRem = 0, noRem = 0;
+    let pctRem = 0, noRem = 0, fPar = 1, nrLiq = 0;
     (cfg.paritarias || []).forEach(p => {
+      if (p.grupo) return;
       if (!(p.mes > desdeEsc && p.mes <= periodo)) return;
       if (p.remunerativo || (p.pasaAlBasico && p.pasaAlBasico <= periodo)) pctRem += p.pct; else noRem += base * p.pct / 100;
+    });
+    // Paritarias con tramos (mismo "grupo"): los % remunerativos se cuentan sobre la base de antes de la paritaria (6 % + 4 % = 10 %, no 10,24 %).
+    // Si la escala ya trae un tramo, solo se suma lo que falta desde esa escala. Los no remunerativos se pagan como "suma no rem." sobre el
+    // remunerativo del mes (y sobre las viandas) desde su mes hasta el mes en que pasan al básico (ese tramo se carga aparte como remunerativo).
+    const grupos = {};
+    (cfg.paritarias || []).filter(p => p.grupo).forEach(p => (grupos[p.grupo] = grupos[p.grupo] || []).push(p));
+    Object.values(grupos).forEach(ps => {
+      const remA = m => ps.filter(p => p.remunerativo && p.mes <= m).reduce((t, p) => t + p.pct, 0);
+      fPar *= (1 + remA(periodo) / 100) / (1 + remA(desdeEsc) / 100);
+      ps.forEach(p => { if (!p.remunerativo && p.mes <= periodo && !(p.pasaAlBasico && p.pasaAlBasico <= periodo)) nrLiq += p.pct; });
     });
     // aumentos propios que carga cada usuario: { pct, desde, hasta, rem, pasaAlBasico, items:['basico','adicionales','viandas'] }
     let fBas = 1, fAdi = 1, fVia = 1, nrPct = { basico: 0, adicionales: 0 };
@@ -177,18 +188,19 @@
       else if (!a.hasta || periodo <= a.hasta) { if (it.indexOf('basico') >= 0) nrPct.basico += pct; if (it.indexOf('adicionales') >= 0) nrPct.adicionales += pct; }
       if (it.indexOf('viandas') >= 0 && (remAhora || !a.hasta || periodo <= a.hasta)) fVia *= 1 + pct / 100;
     });
-    const basico = r2(base * (1 + pctRem / 100) * fBas);
+    const basico = r2(base * (1 + pctRem / 100) * fBas * fPar);
     const anios = perfil.ingreso ? aniosCumplidos(perfil.ingreso, periodo) : (Number(perfil.antiguedadAnios) || 0);
     const antiguedad = r2(basico * (val.antiguedadPct || 0) / 100 * anios);
     const bonos = (perfil.bonos || []).filter(b => b.mes === periodo).map(b => r2(b.cantidad * (b.tipo === 'productividad' ? (val['bonoProd_' + categoria] || val.bonoProductividad) : val.bonoDesmontaje) || 0));
-    const pazSocial = r2((val.pazSocial || 0) * fAdi), adicionalCampo = r2((val.adicionalCampo || 0) * fAdi);
+    const pazSocial = r2((val.pazSocial || 0) * fAdi * fPar), adicionalCampo = r2((val.adicionalCampo || 0) * fAdi * fPar);
+    const fV = fVia * fPar, asigVda = r2((val.asigVdaCompFija || 0) * fPar), asigVM = r2((val.asigVacaMuerta || 0) * fPar);
     noRem += basico * nrPct.basico / 100 + (pazSocial + adicionalCampo) * nrPct.adicionales / 100;
     return {
       periodo, categoria, sinEscala: !esc, basico, antiguedad, pazSocial, adicionalCampo,
       presentismo: val.presentismo == null ? 0.06 : val.presentismo,
-      viandas: { v8: r2((val.v8 || 0) * fVia), v10: r2((val.v10 || 0) * fVia), desayuno: r2((val.desayuno || 0) * fVia), merienda: r2((val.merienda || 0) * fVia), v22: r2((val.v22 || 0) * fVia) },
-      noRemFijos: r2((val.asigVdaCompFija || 0) + (val.asigVacaMuerta || 0) + noRem), paritariaNoRem: r2(noRem), bonos,
-      asigVacaMuerta: val.asigVacaMuerta || 0, topePrevisional: val.topePrevisional || 0,
+      viandas: { v8: r2((val.v8 || 0) * fV), v10: r2((val.v10 || 0) * fV), desayuno: r2((val.desayuno || 0) * fV), merienda: r2((val.merienda || 0) * fV), v22: r2((val.v22 || 0) * fV) },
+      noRemFijos: r2(asigVda + asigVM + noRem), paritariaNoRem: r2(noRem), paritariaNoRemPct: nrLiq, asigVdaCompFija: asigVda, bonos,
+      asigVacaMuerta: asigVM, topePrevisional: val.topePrevisional || 0,
       pctSindical: val.pctSindical == null ? 2 : val.pctSindical, pctSolidario: val.pctSolidario == null ? 2 : val.pctSolidario, pctMutual: val.pctMutual == null ? 3.8 : val.pctMutual
     };
   }
@@ -211,7 +223,16 @@
     ].map(x => Object.assign(x, { base: r2(x.base), monto: r2(x.base * x.pct / 100) })).filter(x => x.pct > 0);
     return { items: it, total: r2(it.reduce((a, x) => a + x.monto, 0)), conTope: s.topePrevisional > 0 && rem > s.topePrevisional };
   }
-  function calcularMes(periodo, registros, sueldo, feriados, historial) {
+  /** Días que entran en la liquidación de "periodo": el mes calendario, o del día "corte" del mes anterior al día anterior de este (corte 16 = del 16 al 15). */
+  function rangoPeriodo(periodo, corte) {
+    const [y, m] = periodo.split('-').map(Number), p2 = n => String(n).padStart(2, '0');
+    corte = Math.min(28, Math.max(1, Math.round(Number(corte) || 1)));
+    if (corte === 1) return { desde: periodo + '-01', hasta: periodo + '-' + p2(new Date(y, m, 0).getDate()) };
+    const ant = new Date(y, m - 2, 1);
+    return { desde: ant.getFullYear() + '-' + p2(ant.getMonth() + 1) + '-' + p2(corte), hasta: periodo + '-' + p2(corte - 1) };
+  }
+  function calcularMes(periodo, registros, sueldo, feriados, historial, corte) {
+    const rg = rangoPeriodo(periodo, corte);
     const fer = new Set((feriados || []).map(f => f.fecha || f));
     const porDia = {};
     (registros || []).forEach(r => {
@@ -222,7 +243,7 @@
         if (f === r.fecha) { d.turno = r.turno; d.clase = r.clase; d.alojamiento = r.alojamiento; d.origen = r.fecha; }
       });
     });
-    const dias = Object.keys(porDia).filter(f => f.slice(0, 7) === periodo).sort().map(f => {
+    const dias = Object.keys(porDia).filter(f => f >= rg.desde && f <= rg.hasta).sort().map(f => {
       const d = porDia[f];
       let clase = d.clase || 'normal';
       if (d.origen !== f && (clase === 'subida' || clase === 'bajada' || clase === 'pozo')) clase = 'normal';   // la parte de después de las 24 ya no es día de subida
@@ -233,14 +254,21 @@
     });
     const liq = liquidar(dias, sueldo);
     liq.noRemunerativo = r2(liq.noRemunerativo + (sueldo.noRemFijos || 0));
+    // suma no remunerativa de la paritaria (como "SNR Acta" del recibo): % del remunerativo sin bonos y % de las viandas
+    if (sueldo.paritariaNoRemPct) {
+      const pct = sueldo.paritariaNoRemPct / 100, viandas = liq.noRemunerativo - (sueldo.noRemFijos || 0) + (sueldo.asigVdaCompFija || 0);
+      liq.snr = { pct: sueldo.paritariaNoRemPct, rem: r2((liq.remunerativo - (liq.montos.bonos || 0)) * pct), viandas: r2(viandas * pct) };
+      liq.noRemunerativo = r2(liq.noRemunerativo + liq.snr.rem + liq.snr.viandas);
+    }
     liq.bruto = r2(liq.remunerativo + liq.noRemunerativo);
     liq.descuentos = descuentos(liq, sueldo);
     liq.neto = r2(liq.bruto - liq.descuentos.total);
     liq.nocturnas = r2(liq.horas.e50n + liq.horas.e100n);
     liq.diasTrabajados = dias.length;
+    liq.rango = rg;
     return { dias, liquidacion: liq };
   }
 
-  const API = { aniosCumplidos, descuentos, partirTramos, clasificarDia, valorHora, liquidar, tipoDelDia, claseSugerida, claseEfectiva, sueldoDe, calcularMes, COEF };
+  const API = { rangoPeriodo, aniosCumplidos, descuentos, partirTramos, clasificarDia, valorHora, liquidar, tipoDelDia, claseSugerida, claseEfectiva, sueldoDe, calcularMes, COEF };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else raiz.SSMotor = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

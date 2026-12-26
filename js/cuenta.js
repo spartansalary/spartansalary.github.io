@@ -21,7 +21,7 @@
   SS.pantallas.perfil = () => {
     const u = SS.sesion || {}, D = SS.D(), cfg = D.config || {}, adm = SS.esAdmin();
     const vistas = adm ? CATS : (u.categoriasVistas && u.categoriasVistas.length ? u.categoriasVistas : [u.categoria]);
-    let cat = u.categoria, pago = SS.desfasePago() ? 'vencido' : 'mismo', ingreso = u.ingreso || '';
+    let cat = u.categoria, pago = SS.desfasePago() ? 'vencido' : 'mismo', corte = SS.cortePago(), ingreso = u.ingreso || '';
     const hoy = SS.hoyISO(), hist = (D.diagrama || []).filter(h => h.desde <= hoy).sort((a, b) => a.desde.localeCompare(b.desde)).pop();
     const diagTxt = hist ? hist.bloques.map(b => b.dias + ' ' + (b.tipo === 'franco' ? 'franco' : b.turno === 'noche' ? 'noche' : b.turno === 'base' ? 'base' : 'día')).join(' · ') : 'Sin cargar';
     const totPar = (cfg.paritarias || []).reduce((t, x) => t + x.pct, 0), nProp = SS.aumentosPropios().length;
@@ -50,6 +50,9 @@
         <div class="pf-2">
           <div><span class="k sub-k">¿Con qué horas te pagan?</span>
             <div class="segs"><button type="button" class="seg${pago === 'vencido' ? ' on' : ''}" data-pago="vencido">Mes vencido</button><button type="button" class="seg${pago === 'mismo' ? ' on' : ''}" data-pago="mismo">Mismo mes</button></div>
+            <span class="k sub-k" style="margin-top:12px">¿Qué días entran en cada recibo?</span>
+            <div class="segs"><button type="button" class="seg${corte === 1 ? ' on' : ''}" data-corte="1">Mes completo</button><button type="button" class="seg${corte > 1 ? ' on' : ''}" data-corte="${corte > 1 ? corte : 16}">Del día… al día…</button></div>
+            <label class="campo pf-corte" style="margin:8px 0 0${corte > 1 ? '' : ';display:none'}"><span>Empieza el día</span><select class="in" name="corte">${Array.from({ length: 27 }, (_, i) => i + 2).map(d => `<option value="${d}"${d === (corte > 1 ? corte : 16) ? ' selected' : ''}>${d} (hasta el ${d - 1} del mes siguiente)</option>`).join('')}</select></label>
             <p class="sub pf-pago" style="margin:8px 0 0"></p></div>
           <div><label class="campo" style="margin:0"><span>Fecha de ingreso a la empresa</span><input class="in" type="date" name="ingreso" value="${esc(ingreso)}" max="${hoy}"></label>
             <p class="sub pf-ant" style="margin:8px 0 0"></p></div>
@@ -74,7 +77,10 @@
       v.querySelector('.pf-catnota').innerHTML = cat === u.categoria && ok ? '' : ok ? `Vas a pasar a <b>${esc(SS.CAT_LBL(cat))}</b>. Ya tenés sus valores habilitados.`
         : `${SS.ic.candado} Podés pasar a <b>${esc(SS.CAT_LBL(cat))}</b>, pero sus valores no se muestran hasta que subas un recibo de esa categoría en <a href="#recibo">Control del recibo</a>. Así nadie ve lo que cobran las otras categorías.`;
       v.querySelector('.pf-catnota').className = 'pf-catnota' + (ok ? '' : ' bloq');
-      v.querySelector('.pf-pago').textContent = pago === 'vencido' ? 'Ej.: en enero cobrás las horas de diciembre.' : 'Ej.: en enero cobrás las horas de enero.';
+      const f2 = d => String(d).padStart(2, '0');
+      v.querySelector('.pf-pago').textContent = corte > 1
+        ? (pago === 'vencido' ? `Ej.: a fines de marzo cobrás las horas del ${f2(corte)}/01 al ${f2(corte - 1)}/02.` : `Ej.: a fines de febrero cobrás las horas del ${f2(corte)}/01 al ${f2(corte - 1)}/02.`)
+        : (pago === 'vencido' ? 'Ej.: en enero cobrás las horas de diciembre.' : 'Ej.: en enero cobrás las horas de enero.');
       const a = SS.antiguedadDe(ingreso);
       v.querySelector('.pf-ant').innerHTML = a ? `Antigüedad al día de hoy: <b>${a.txt}</b>` : 'Cargá la fecha para calcular tu antigüedad.';
       const vac = a ? [14, 21, 28, 35][a.a < 5 ? 0 : a.a < 10 ? 1 : a.a < 20 ? 2 : 3] : null;
@@ -82,16 +88,18 @@
     };
     pintarDinamico();
     v.querySelector('[name=ingreso]').addEventListener('input', e => { ingreso = e.target.value; pintarDinamico(); });
+    v.querySelector('[name=corte]').addEventListener('change', e => { corte = Number(e.target.value) || 16; pintarDinamico(); });
     v.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
       if ('imagen' in b.dataset) return SS.elegirImagen();
       if (b.dataset.cat) { cat = b.dataset.cat; v.querySelectorAll('[data-cat]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }); pintarDinamico(); return; }
+      if (b.dataset.corte) { corte = Number(b.dataset.corte); if (corte > 1) corte = Number(v.querySelector('[name=corte]').value) || 16; v.querySelectorAll('[data-corte]').forEach(x => x.classList.toggle('on', x === b)); v.querySelector('.pf-corte').style.display = corte > 1 ? '' : 'none'; pintarDinamico(); return; }
       if (b.dataset.pago) { pago = b.dataset.pago; v.querySelectorAll('[data-pago]').forEach(x => x.classList.toggle('on', x === b)); pintarDinamico(); return; }
       if ('guardar' in b.dataset) return SS.conBoton(b, async () => {
         await SS.api('cambiarMiCategoria', cat, ingreso);
-        localStorage.setItem('ss-pago', pago); SS.estado.mesRecibo = '';
-        const pf = await SS.api('guardarPerfil', { pago });
-        SS.D().perfil = Object.assign({}, pf, pf && pf.pago ? {} : { pago });
+        localStorage.setItem('ss-pago', pago); localStorage.setItem('ss-corte', String(corte)); SS.estado.mesRecibo = '';
+        const pf = await SS.api('guardarPerfil', { pago, corte });
+        SS.D().perfil = Object.assign({}, pf, pf && pf.pago ? {} : { pago }, pf && pf.corte ? {} : { corte });
         Object.assign(SS.sesion, { categoria: cat, ingreso }); SS.guardarSesion(SS.sesion, !!localStorage.getItem('ss_ses'));
         SS.toast('Datos guardados'); SS.ir();
       });

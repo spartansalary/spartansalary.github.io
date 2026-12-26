@@ -38,9 +38,11 @@
     const out = [];
     for (let p = 1; p <= Math.min(pdf.numPages, 4); p++) {
       const tc = await (await pdf.getPage(p)).getTextContent();
-      const filas = {};
-      tc.items.forEach(it => { const y = Math.round(it.transform[5] / 3) * 3; (filas[y] = filas[y] || []).push({ x: it.transform[4], s: it.str }); });
-      Object.keys(filas).map(Number).sort((a, b) => b - a).forEach(y => out.push(filas[y].sort((a, b) => a.x - b.x).map(i => i.s).join(' ').replace(/\s+/g, ' ').trim()));
+      // se agrupan los textos por renglón con tolerancia (antes, si el importe quedaba un poco más arriba o abajo que el concepto, se separaban)
+      const its = tc.items.filter(it => String(it.str).trim()).map(it => ({ x: it.transform[4], y: it.transform[5], s: it.str })).sort((a, b) => b.y - a.y);
+      const filas = [];
+      its.forEach(it => { const f = filas.find(f => Math.abs(f.y - it.y) <= 3.5); if (f) f.it.push(it); else filas.push({ y: it.y, it: [it] }); });
+      filas.sort((a, b) => b.y - a.y).forEach(f => out.push(f.it.sort((a, b) => a.x - b.x).map(i => i.s).join(' ').replace(/\s+/g, ' ').trim()));
     }
     return out.filter(Boolean);
   }
@@ -64,12 +66,16 @@
     const ROM = '(XII|XI|X|IX|VIII|VII|VI|V|IV)';
     const mc = txt.match(new RegExp('CATEGORIA\\s*:?\\s*' + ROM + '\\b')) || txt.match(new RegExp('(?:ENERO|FEBRERO|MARZO|ABRIL|MAYO|JUNIO|JULIO|AGOSTO|SEPTIEMBRE|SETIEMBRE|OCTUBRE|NOVIEMBRE|DICIEMBRE)\\s+20\\d{2}\\s+' + ROM + '\\b'));
     r.categoria = mc ? mc[1] : '';
-    lineas.forEach(l => {
+    const soloNum = l => /^[\s\d.,\-]+$/.test(l || '') && /\d,\d{2}/.test(l || '');
+    lineas.forEach((l, li) => {
       // el nombre del concepto: sin el código del principio ni los importes (se dejan los "50%", "8 HS", etc.)
       const nombre = norm(l).replace(/^\s*\d{2,6}\s+/, '').replace(/-?\b\d{1,3}(?:\.\d{3})*,\d{1,2}\b/g, ' ').replace(/\s+/g, ' ').trim();
       const c = CONCEPTOS.find(x => x.re.test(nombre));
       if (!c || r.montos[c.k] != null) return;
-      const ns = numeros(l.replace(/\b(50|100)\s*%/g, '').replace(/\b(22|10|8)\s*H(S)?\b/gi, ''));
+      const limpia = x => x.replace(/^\s*\d{2,6}\s+/, '').replace(/\b(50|100)\s*%/g, '').replace(/\b(22|10|8)\s*H(S)?\b/gi, '').replace(/\b\d{1,2}\s*%/g, '');
+      let ns = numeros(limpia(l));
+      // sin importe con decimales en el renglón: el importe quedó en el renglón de al lado (pasa con algunos PDF)
+      if (!/\d,\d{2}/.test(limpia(l))) { const vec = [lineas[li + 1], lineas[li - 1]].find(soloNum); if (vec) ns = ns.concat(numeros(vec)); else if (!ns.length || ns.every(n => Number.isInteger(n) && n < 1000)) return; }
       if (!ns.length) return;
       const monto = ns[ns.length - 1];
       r.montos[c.k] = monto;
@@ -99,7 +105,7 @@
     SS.estado.mesRecibo = mes;
     // mes = mes trabajado. A mes vencido el recibo del mes siguiente trae estas horas; si cobra en el mismo mes, es el recibo de ese mes.
     const mesRec = SS.masMeses(mes, SS.desfasePago());
-    const v = SS.pintar('recibo', 'Control del recibo', 'Recibo de ' + nombreMes(mesRec).toLowerCase() + ' · horas de ' + nombreMes(mes).toLowerCase(), '<div id="rc"><div class="esqueleto" style="height:260px"></div></div>');
+    const v = SS.pintar('recibo', 'Control del recibo', 'Recibo de ' + nombreMes(mesRec).toLowerCase() + ' · horas ' + (SS.rangoTxt(mes) || 'de ' + nombreMes(mes).toLowerCase()), '<div id="rc"><div class="esqueleto" style="height:260px"></div></div>');
     SS.conectarMesbar(v, () => SS.estado.mesRecibo, m => { location.hash = 'recibo?m=' + m; });
     let guardado = null;
     try { await SS.diasDeMeses([mes, SS.masMeses(mes, -1)]); const r = await SS.api('recibos', mes); guardado = r[0] || null; } catch (e) { SS.toast(e.message, true); }
@@ -167,7 +173,7 @@
         await habilitarCategoria(r);
         if (r.periodo && r.periodo !== mesRec) {
           const mt = SS.masMeses(r.periodo, -SS.desfasePago());
-          if (await SS.confirmar('Otro período', 'El recibo parece ser de ' + nombreMes(r.periodo) + ', que trae las horas de ' + nombreMes(mt).toLowerCase() + '. ¿Lo cargo ahí?', 'Sí, cambiar')) { SS.estado.reciboPendiente = r; location.hash = 'recibo?m=' + mt; return; }
+          if (await SS.confirmar('Otro período', 'El PDF dice ' + nombreMes(r.periodo) + '. Con tu configuración (' + (SS.desfasePago() ? 'te pagan a mes vencido' : 'te pagan el mismo mes') + '), ese recibo trae las horas ' + (SS.rangoTxt(mt) || 'de ' + nombreMes(mt).toLowerCase()) + '. ¿Lo cargo ahí? Si no es así, cambiá en Mi perfil con qué horas te pagan.', 'Sí, cambiar')) { SS.estado.reciboPendiente = r; location.hash = 'recibo?m=' + mt; return; }
         }
         revisar(r);
       } catch (x) { SS.toast(x.message, true); }
@@ -190,7 +196,7 @@
     // revisar y corregir lo leído antes de guardar
     function revisar(r) {
       const campo = (k, n, valor, tipo) => `<label class="campo" style="margin-bottom:8px"><span>${esc(n)}</span><input class="in num${tipo === 'm' ? ' monto' : ''}" inputmode="decimal" data-${tipo}="${k}" value="${valor == null ? '' : tipo === 'm' ? SS.fmtMonto(valor) : String(valor).replace('.', ',')}"></label>`;
-      const { h, cerrar } = SS.hoja(`<h2>Revisá el recibo de ${esc(nombreMes(mesRec))}</h2><p class="sub" style="margin-top:-6px">Se compara con las horas de ${esc(nombreMes(mes).toLowerCase())}.</p>
+      const { h, cerrar } = SS.hoja(`<h2>Revisá el recibo de ${esc(nombreMes(mesRec))}</h2><p class="sub" style="margin-top:-6px">Se compara con las horas ${esc(SS.rangoTxt(mes) || 'de ' + nombreMes(mes).toLowerCase())}.</p>
         <p class="sub" style="margin-top:-6px">${r.conceptos ? 'Esto es lo que se leyó del PDF. Corregí lo que haga falta.' : 'Escribí lo que dice tu recibo.'}</p>
         <p class="k" style="margin:12px 0 8px">Horas</p><div class="segs" style="flex-wrap:wrap">${['e50', 'e50n', 'e100', 'e100n'].map(k => `<div style="flex:1 1 45%">${campo(k, { e50: 'Extras 50%', e50n: '50% nocturnas', e100: 'Extras 100%', e100n: '100% nocturnas' }[k], r.horas[k], 'h')}</div>`).join('')}</div>
         <p class="k" style="margin:12px 0 8px">Montos ($)</p>

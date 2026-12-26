@@ -171,16 +171,22 @@
       // básicos de la escala: claves escala_<CAT>
       const es = [...new Set(meses.flatMap(m => Object.keys(datos[m]).filter(k => /^escala_/.test(k) && CATS.includes(k.slice(7)))))];
       const nom = k => /^escala_/.test(k) ? 'Básico ' + k.slice(7) : claves[k];
-      if (!meses.length || (!ks.length && !es.length)) { SS.toast('El enlace no trae valores', true); return; }
+      // paritarias por tramos: [{ grupo, nombre, mes, pct, remunerativo, pasaAlBasico, nota }] (se saltean las que ya están cargadas)
+      const yaPar = p => (cfg.paritarias || []).some(x => x.mes === p.mes && Number(x.pct) === Number(p.pct) && !!x.remunerativo === !!p.remunerativo && (x.grupo || '') === (p.grupo || ''));
+      const pars = (Array.isArray(datos.paritarias) ? datos.paritarias : []).filter(p => p && /^\d{4}-\d{2}$/.test(p.mes || '') && isFinite(Number(p.pct)));
+      const parsNuevas = pars.filter(p => !yaPar(p));
+      if ((!meses.length || (!ks.length && !es.length)) && !pars.length) { SS.toast('El enlace no trae valores', true); return; }
       const { h, cerrar } = SS.hoja(`<h2>Cargar valores de referencia</h2><p class="sub" style="margin-top:-6px">Se guardan desde cada mes y los podés cambiar cuando quieras en esta pantalla.</p>
-        <div class="scrollx"><table class="tabla"><thead><tr><th>Desde</th>${es.concat(ks).map(k => `<th class="d">${esc(nom(k))}</th>`).join('')}</tr></thead>
-        <tbody>${meses.map(m => `<tr><td>${esc(nombreMes(m))}</td>${es.concat(ks).map(k => `<td class="d">${datos[m][k] == null ? '' : SS.fmtPesos(datos[m][k], true)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+        ${meses.length && (ks.length || es.length) ? `<div class="scrollx"><table class="tabla"><thead><tr><th>Desde</th>${es.concat(ks).map(k => `<th class="d">${esc(nom(k))}</th>`).join('')}</tr></thead>
+        <tbody>${meses.map(m => `<tr><td>${esc(nombreMes(m))}</td>${es.concat(ks).map(k => `<td class="d">${datos[m][k] == null ? '' : SS.fmtPesos(datos[m][k], true)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}
+        ${pars.length ? `<p class="k" style="margin:14px 0 6px">Paritaria por tramos${pars[0].grupo ? ' · ' + esc(pars[0].grupo) : ''}</p><div class="scrollx"><table class="tabla"><thead><tr><th>Desde</th><th class="d">%</th><th>Tipo</th><th></th></tr></thead>
+        <tbody>${pars.map(p => `<tr><td>${esc(nombreMes(p.mes))}</td><td class="d">${SS.fmtN(Number(p.pct), 2)}%</td><td>${p.remunerativo ? 'Remunerativo' : 'No remunerativo' + (p.pasaAlBasico ? ' hasta ' + esc(nombreMes(SS.masMeses(p.pasaAlBasico, -1)).toLowerCase()) : '')}</td><td class="sub">${yaPar(p) ? 'Ya cargada' : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
         <p class="sub imp-aviso" hidden style="margin:10px 0 0">Se guarda mes por mes en el servidor. Puede tardar alrededor de un minuto: no cierres esta ventana.</p>
         <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Cargar valores</button></div>`);
       h.querySelector('[data-cerrar]').addEventListener('click', () => { history.replaceState(null, '', '#admin-config'); });
       h.querySelector('[data-ok]').onclick = ev => { const btn = ev.currentTarget; SS.conBoton(btn, async () => {
         // cada mes son uno o dos pedidos al servidor: se muestra el avance para que no parezca trabado
-        const total = meses.filter(m => es.some(k => datos[m][k] != null)).length + meses.filter(m => ks.some(k => datos[m][k] != null)).length;
+        const total = meses.filter(m => es.some(k => datos[m][k] != null)).length + meses.filter(m => ks.some(k => datos[m][k] != null)).length + parsNuevas.length;
         let hechos = 0; const avance = () => { btn.innerHTML = `<span class="loader"><i></i><i></i><i></i></span> Guardando ${Math.min(hechos + 1, total)} de ${total}…`; hechos++; };
         const aviso = h.querySelector('.imp-aviso'); if (aviso) aviso.hidden = false;
         let c; avance();
@@ -193,12 +199,17 @@
           }
         }
         for (const m of meses) { const o = {}; ks.forEach(k => { if (datos[m][k] != null) o[k] = Number(datos[m][k]); }); if (Object.keys(o).length) { c = await SS.api('adminGuardarValores', m, o); avance(); } }
+        for (const p of parsNuevas) { c = await SS.api('adminGuardarParitaria', { grupo: p.grupo || '', nombre: p.nombre || '', mes: p.mes, pct: Number(p.pct), remunerativo: !!p.remunerativo, pasaAlBasico: p.pasaAlBasico || '', nota: p.nota || '', avisar: false }); avance(); }
+        if (!c) c = cfg;
         cerrar(); SS.toast('Valores cargados'); SS.D().config = c; history.replaceState(null, '', '#admin-config'); SS.ir();
       }); };
     }
     const editarPar = p => {
       p = p || { nombre: '', mes, pct: '', remunerativo: true, pasaAlBasico: '', nota: '' };
+      const grupos = [...new Set((cfg.paritarias || []).map(x => x.grupo).filter(Boolean))];
       const { h, cerrar } = SS.hoja(`<h2>${p.id ? 'Editar' : 'Nueva'} paritaria</h2><label class="campo"><span>Nombre</span><input class="in" name="n" value="${esc(p.nombre)}" placeholder="Ej.: Tramo octubre"></label>
+        <label class="campo"><span>Paritaria por tramos (opcional)</span><input class="in" name="g" list="par-grupos" value="${esc(p.grupo || '')}" placeholder="Ej.: Paritaria 2026-2027"><datalist id="par-grupos">${grupos.map(g => `<option value="${esc(g)}">`).join('')}</datalist>
+          <small class="sub">Los tramos con el mismo nombre se suman sobre el sueldo de antes de la paritaria (6 % + 4 % = 10 %). Si un no remunerativo después pasa al básico, cargá ese mes como un tramo remunerativo aparte.</small></label>
         <div class="segs"><label class="campo" style="flex:1"><span>Desde</span><input class="in" type="month" name="m" value="${p.mes}"></label><label class="campo" style="flex:1"><span>Porcentaje</span><input class="in" inputmode="decimal" name="p" value="${p.pct}"></label></div>
         <label class="chk"><input type="checkbox" name="r" ${p.remunerativo ? 'checked' : ''}> Remunerativo (suma al básico)</label>
         <label class="campo"><span>Si es no remunerativo: mes en que pasa al básico</span><input class="in" type="month" name="b" value="${p.pasaAlBasico || ''}"></label>
@@ -207,7 +218,7 @@
         <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Guardar</button></div>`);
       h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => {
         const q = n => h.querySelector(`[name=${n}]`);
-        const c = await SS.api('adminGuardarParitaria', { id: p.id, nombre: q('n').value, mes: q('m').value, pct: numDec(q('p').value), remunerativo: q('r').checked, pasaAlBasico: q('b').value, nota: q('t').value, avisar: q('av') ? q('av').checked : false });
+        const c = await SS.api('adminGuardarParitaria', { id: p.id, grupo: q('g').value.trim(), nombre: q('n').value, mes: q('m').value, pct: numDec(q('p').value), remunerativo: q('r').checked, pasaAlBasico: q('b').value, nota: q('t').value, avisar: q('av') ? q('av').checked : false });
         cerrar(); SS.toast('Paritaria guardada'); actualizar(c);
       });
     };

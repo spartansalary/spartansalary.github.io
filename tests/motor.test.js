@@ -84,4 +84,20 @@ t('aumentos propios: remunerativo al bÃ¡sico, no remunerativo como suma y despuÃ
   const ago = s('2026-08'); assert.equal(ago.basico, 1100000); assert.equal(ago.paritariaNoRem, 60000); assert.equal(ago.viandas.v8, 1050);
   const oct = s('2026-10'); assert.equal(oct.basico, 1155000); assert.equal(oct.pazSocial, 105000); assert.equal(oct.paritariaNoRem, 0);
 });
+t('paritaria por tramos: % sobre la base de antes, sin contar dos veces lo que ya trae la escala', () => {
+  const G = 'Paritaria de ejemplo';
+  const par = [{ grupo: G, mes: '2026-07', pct: 6, remunerativo: true }, { grupo: G, mes: '2026-08', pct: 4, remunerativo: false, pasaAlBasico: '2026-10' },
+    { grupo: G, mes: '2026-10', pct: 4, remunerativo: true }, { grupo: G, mes: '2026-10', pct: 3, remunerativo: false, pasaAlBasico: '2027-01' },
+    { grupo: G, mes: '2027-01', pct: 3, remunerativo: true }];
+  const cfg = { escala: [{ desde: '2026-06', cat: 'C', basico: 1000000 }, { desde: '2026-07', cat: 'C', basico: 1060000 }, { desde: '2026-10', cat: 'C', basico: 1100000 }],
+    valores: [{ desde: '2026-06', clave: 'pazSocial', valor: 100000 }, { desde: '2026-10', clave: 'pazSocial', valor: 110000 }], claves: { pazSocial: 1 }, defecto: {}, paritarias: par };
+  const s = p => M.sueldoDe(p, 'C', cfg, {});
+  assert.equal(s('2026-07').basico, 1060000); assert.equal(s('2026-07').paritariaNoRemPct, 0);
+  assert.equal(s('2026-08').basico, 1060000); assert.equal(s('2026-08').paritariaNoRemPct, 4);
+  assert.equal(s('2026-10').basico, 1100000); assert.equal(s('2026-10').paritariaNoRemPct, 3); assert.equal(s('2026-10').pazSocial, 110000);
+  assert.equal(s('2027-01').basico, 1130000); assert.equal(s('2027-01').pazSocial, 113000); assert.equal(s('2027-01').paritariaNoRemPct, 0);
+  // la suma no remunerativa sale del remunerativo del mes
+  const r = M.calcularMes('2026-08', [], Object.assign(s('2026-08'), { presentismo: 0 }), []);
+  assert.equal(r.liquidacion.snr.rem, Math.round(r.liquidacion.remunerativo * 0.04 * 100) / 100);
+});
 console.log(n + ' pruebas OK');

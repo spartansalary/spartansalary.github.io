@@ -1389,7 +1389,7 @@ const HOJAS_U = {
 const HOJAS_CFG = {
   'Escala': ['Desde (AAAA-MM)', 'Categoría', 'Básico'],
   'Valores': ['Desde (AAAA-MM)', 'Clave', 'Valor'],
-  'Paritarias': ['Id', 'Nombre', 'Mes (AAAA-MM)', 'Porcentaje', 'Remunerativo', 'Pasa al básico (AAAA-MM)', 'Nota', 'Creado', 'Cargado por'],
+  'Paritarias': ['Id', 'Nombre', 'Mes (AAAA-MM)', 'Porcentaje', 'Remunerativo', 'Pasa al básico (AAAA-MM)', 'Nota', 'Creado', 'Cargado por', 'Paritaria (grupo de tramos)'],
   'Feriados': ['Fecha', 'Nombre', 'Cargado por', 'Creado'],
   'Lugares': ['Nombre', 'Alojamiento', 'Lat', 'Lon', 'Activo'],
   'Resumenes': ['Usuario', 'Periodo', 'Categoría', 'Horas', 'Extras 50', 'Extras 100', 'Nocturnas', 'Bruto app', 'Bruto recibo', 'Neto recibo', 'Diferencia', 'Actualizado']
@@ -1529,8 +1529,8 @@ function config_() {
     .filter(x => x.desde && x.cat && x.basico > 0);
   const valores = filas_(hojaCfg_('Valores'), 3).map(r => ({ desde: ym_(r[0]), clave: String(r[1]).trim(), valor: Number(r[2]) }))
     .filter(x => x.desde && CLAVES_VALORES[x.clave] && isFinite(x.valor));
-  const paritarias = filas_(hojaCfg_('Paritarias'), 9).map(r => ({ id: Number(r[0]), nombre: String(r[1]), mes: ym_(r[2]), pct: Number(r[3]) || 0,
-    remunerativo: String(r[4]).toLowerCase() !== 'no', pasaAlBasico: ym_(r[5]), nota: String(r[6] || '') })).filter(x => x.id && x.mes);
+  const paritarias = filas_(hojaCfg_('Paritarias'), 10).map(r => ({ id: Number(r[0]), nombre: String(r[1]), mes: ym_(r[2]), pct: Number(r[3]) || 0,
+    remunerativo: String(r[4]).toLowerCase() !== 'no', pasaAlBasico: ym_(r[5]), nota: String(r[6] || ''), grupo: String(r[9] || '') })).filter(x => x.id && x.mes);
   const feriados = filas_(hojaCfg_('Feriados'), 3).map(r => ({ fecha: ymd_(r[0]), nombre: String(r[1]), por: String(r[2] || '') })).filter(x => x.fecha)
     .sort((a, b) => a.fecha.localeCompare(b.fecha));
   const lugares = filas_(hojaCfg_('Lugares'), 5).map(r => ({ nombre: String(r[0]).trim(), alojamiento: String(r[1] || 'casa'), lat: Number(r[2]) || null, lon: Number(r[3]) || null,
@@ -1795,6 +1795,7 @@ const PERFIL_CLAVES = {
   antiguedadAnios: v => num_(v, 0, 60), lugar: v => texto_(v, 60), alojamiento: v => ALOJ.indexOf(v) >= 0 ? v : 'casa',
   recordatorio: v => /^([01]\d|2[0-3]):00$/.test(String(v)) || v === '' ? String(v) : '21:00',
   pago: v => v === 'mismo' ? 'mismo' : 'vencido',
+  corte: v => Math.min(28, Math.max(1, Math.round(Number(v) || 1))),   // día en que empieza el período de horas (1 = mes calendario; 16 = del 16 al 15)
   avisoSubida: v => v === false || v === 'false' || v === 'no' ? 'no' : 'si',
   avisoCobro: v => v === false || v === 'false' || v === 'no' ? 'no' : 'si',
   cobro: v => { v = v || {}; const d = x => Math.min(31, Math.max(1, Math.round(Number(x) || 1))); return { modo: ['dia', 'dos', 'habil'].indexOf(v.modo) >= 0 ? v.modo : 'dia', dia: d(v.dia || 5), dia2: d(v.dia2 || 20), hora: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v.hora)) ? String(v.hora) : '09:00' }; },
@@ -1912,10 +1913,10 @@ function adminGuardarParitaria_(yo, p) {
     const sh = hojaCfg_('Paritarias');
     const ids = filas_(sh, 1).map(r => Number(r[0]));
     const id = Number(p.id) || nuevoId_();
-    const fila = [id, seguro_(nombre), mes, pct, p.remunerativo === false ? 'No' : 'Sí', pasa, seguro_(texto_(p.nota, 200)), new Date(), yo.usuario];
+    const fila = [id, seguro_(nombre), mes, pct, p.remunerativo === false ? 'No' : 'Sí', pasa, seguro_(texto_(p.nota, 200)), new Date(), yo.usuario, seguro_(texto_(p.grupo, 60))];
     const i = ids.indexOf(id);
-    if (i >= 0) sh.getRange(i + 2, 1, 1, 9).setValues([fila]);
-    else { const n = sh.getLastRow() + 1; sh.getRange(n, 3).setNumberFormat('@'); sh.getRange(n, 6).setNumberFormat('@'); sh.getRange(n, 1, 1, 9).setValues([fila]); }
+    if (i >= 0) sh.getRange(i + 2, 1, 1, 10).setValues([fila]);
+    else { const n = sh.getLastRow() + 1; sh.getRange(n, 3).setNumberFormat('@'); sh.getRange(n, 6).setNumberFormat('@'); sh.getRange(n, 1, 1, 10).setValues([fila]); }
   });
   invalidarConfig_();
   if (nueva && p.avisar !== false) {

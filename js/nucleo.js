@@ -445,6 +445,11 @@
   SS.D = () => SS.estado.datos || {};
   /** Perfil para los cálculos: suma la fecha de ingreso (la antigüedad se cuenta sola mes a mes). */
   /** 1 = cobra a mes vencido (en enero, las horas de diciembre); 0 = cobra en el mismo mes. */
+  /** Día en que empieza el período de horas (1 = mes calendario; 16 = del 16 de un mes al 15 del siguiente). */
+  SS.cortePago = () => { const c = Number((SS.D().perfil || {}).corte || localStorage.getItem('ss-corte') || 1); return c >= 1 && c <= 28 ? Math.round(c) : 1; };
+  SS.rangoPeriodo = mes => SSMotor.rangoPeriodo(mes, SS.cortePago());
+  /** "del 16/01 al 15/02" o "" si es el mes calendario. */
+  SS.rangoTxt = mes => { if (SS.cortePago() === 1) return ''; const r = SS.rangoPeriodo(mes), f = x => x.slice(8) + '/' + x.slice(5, 7); return 'del ' + f(r.desde) + ' al ' + f(r.hasta); };
   SS.desfasePago = () => { const p = (SS.D().perfil || {}).pago || localStorage.getItem('ss-pago') || 'vencido'; return p === 'mismo' ? 0 : 1; };
   SS.aumentosPropios = () => { const p = SS.D().perfil || {}; if (Array.isArray(p.aumentos)) return p.aumentos; try { return JSON.parse(localStorage.getItem('ss-aumentos') || '[]'); } catch (_) { return []; } };
   SS.perfilCalc = () => Object.assign({}, SS.D().perfil || {}, { ingreso: (SS.sesion || {}).ingreso || '', aumentos: SS.aumentosPropios() });
@@ -465,10 +470,11 @@
   /** Liquidación estimada de un mes con el motor (días del mes + el día anterior por los turnos que cruzan la medianoche). */
   SS.calcularMes = (mes, dias) => {
     const D = SS.D(), u = SS.sesion || {};
-    const desde = masDias(mes + '-01', -1), hasta = mes + '-' + pad(diasDelMes(mes));
+    const rg = SS.rangoPeriodo(mes);
+    const desde = masDias(rg.desde, -1), hasta = rg.hasta;
     const regs = (dias || D.dias || []).filter(d => d.fecha >= desde && d.fecha <= hasta);
     const sueldo = SSMotor.sueldoDe(mes, u.categoria, D.config, SS.perfilCalc());
-    const r = SSMotor.calcularMes(mes, regs, sueldo, (D.config || {}).feriados, D.diagrama || []);
+    const r = SSMotor.calcularMes(mes, regs, sueldo, (D.config || {}).feriados, D.diagrama || [], SS.cortePago());
     r.sueldo = sueldo;
     return r;
   };
