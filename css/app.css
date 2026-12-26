@@ -1417,3 +1417,34 @@ html[data-tema="dia"] .lic-chips .chip.on { border-color: #A21CAF; }
 .dia-lugar b { overflow-wrap: anywhere; }
 
 .comp-res { background: color-mix(in srgb, #2DD4BF 10%, var(--s1)); border-color: color-mix(in srgb, #2DD4BF 35%, transparent); }
+
+/* ===== Francos trabajados ===== */
+.frx-res { display: grid; grid-template-columns: 1.1fr 1fr; gap: 18px; align-items: start; }
+@media (max-width: 900px) { .frx-res { grid-template-columns: 1fr; } }
+.frx-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 560px) { .frx-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.frx-k { padding: 14px 12px; border-radius: 14px; background: var(--s1); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
+.frx-k b { font-size: 28px; line-height: 1; } .frx-k span { font-weight: 700; font-size: 13.5px; margin-top: 6px; } .frx-k small { font-size: 11.5px; color: var(--tx3); }
+.frx-k.gen b { color: #FF9F1C; } .frx-k.tom b { color: var(--bad); } .frx-k.pag b { color: var(--ok); }
+.frx-como { padding: 14px 16px; border-radius: 14px; background: color-mix(in srgb, var(--acc) 7%, var(--s1)); border: 1px solid color-mix(in srgb, var(--acc) 25%, transparent); font-size: 13px; color: var(--tx2); }
+.frx-como ol { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.frx-como li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; line-height: 1.45; }
+.frx-como li > span { width: 22px; height: 22px; border-radius: 11px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; background: var(--acc); color: var(--acc-ink); }
+.frx-como b { color: var(--tx); } .c-gen { color: #FF9F1C !important; } .c-tom { color: var(--bad) !important; } .c-pag { color: var(--ok) !important; }
+.frx-n { display: inline-flex; min-width: 22px; height: 20px; padding: 0 6px; border-radius: 10px; align-items: center; justify-content: center; font-size: 11.5px; margin-left: 6px; background: var(--s1); border: 1px solid var(--line2); color: var(--tx); }
+.frx-g.pend .frx-n { color: #FF9F1C; border-color: #FF9F1C; } .frx-g.tom .frx-n { color: var(--bad); border-color: var(--bad); } .frx-g.pag .frx-n { color: var(--ok); border-color: var(--ok); }
+.frx-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 10px; margin-top: 6px; }
+@media (max-width: 560px) { .frx-lista { grid-template-columns: 1fr; } }
+.frx-f { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 14px; background: var(--s1); border: 1px solid var(--line3); border-left: 4px solid var(--line2); }
+.frx-f.pend { border-left-color: #FF9F1C; } .frx-f.tom { border-left-color: var(--bad); } .frx-f.pag { border-left-color: var(--ok); } .frx-f.borr { opacity: .8; grid-template-columns: 52px minmax(0, 1fr) auto auto; }
+.frx-fecha { text-align: center; padding: 6px 0; border-radius: 10px; background: var(--s2); border: 1px solid var(--line3); }
+.frx-fecha b { display: block; font-size: 20px; line-height: 1.05; } .frx-fecha small { font-size: 10.5px; color: var(--tx3); text-transform: uppercase; font-weight: 700; }
+.frx-txt b { display: block; font-size: 14px; } .frx-txt small { display: block; font-size: 12px; color: var(--tx3); margin-top: 2px; } .frx-txt small b { display: inline; font-size: 12px; color: var(--tx2); }
+.frx-det { color: var(--tx3); }
+.frx-est { font-size: 11.5px; font-weight: 800; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
+.frx-est.gen { color: #FF9F1C; background: color-mix(in srgb, #FF9F1C 14%, transparent); }
+.frx-est.tom { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.frx-est.pag { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.frx-acc { display: flex; gap: 6px; } .frx-f .borrar-r { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent); }
+@media (max-width: 420px) { .frx-f { grid-template-columns: 46px minmax(0, 1fr) auto; } .frx-f .frx-est { grid-column: 2; justify-self: start; grid-row: 2; } .frx-acc { grid-row: 1 / 3; grid-column: 3; flex-direction: column; } }
+html[data-tema="dia"] .frx-k.gen b, html[data-tema="dia"] .frx-est.gen, html[data-tema="dia"] .c-gen, html[data-tema="dia"] .frx-g.pend .frx-n { color: #B45309 !important; }

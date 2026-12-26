@@ -126,17 +126,17 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   await paso('contador', async () => { await u.click('[data-ir=contador]'); await u.waitForSelector('.hoja'); await foto(u, '15-contador'); await u.click('.hoja [data-cerrar]'); });
   await paso('selector de mes', async () => { await u.click('[data-mespick]'); await u.waitForSelector('.mespick'); await foto(u, '16-mespick'); await u.click('.mespick [data-m="2026-11"]'); await u.waitForTimeout(300); });
   await paso('francos', async () => {
-    await u.goto(B + '#francos?nuevo=1'); await u.waitForSelector('[data-guardar-fr]'); await u.fill('[name=fecha]', '2026-12-16'); await u.dispatchEvent('[name=fecha]', 'change'); await u.click('[data-arr=franco_compensatorio]'); await u.click('[data-guardar-fr]'); await u.waitForTimeout(500);
+    await u.goto(B + '#francos?nuevo=1&f=2026-12-16'); await u.waitForSelector('.hoja [data-arr]'); await u.click('.hoja [data-arr=franco_compensatorio]'); await u.click('.hoja [data-ok]'); await u.waitForFunction(() => !document.querySelector('.hoja')); await u.waitForSelector('.frx-f.pend');
     await foto(u, '17-francos');
   });
   await paso('franco: eliminar con alerta y revertir', async () => {
     await u.goto(B + '#francos'); await u.waitForSelector('[data-eliminar]');
-    const antes = await u.$$eval('.fr-f:not(.fr-borr)', x => x.length);
+    const antes = await u.$$eval('.frx-f:not(.borr)', x => x.length);
     await u.click('[data-eliminar]'); await u.waitForSelector('[data-r="1"]'); await u.click('[data-r="1"]');
     await u.waitForSelector('[data-revertir]', { timeout: 8000 }); await foto(u, '17b-francos-eliminados');
-    if (await u.$$eval('.fr-f:not(.fr-borr)', x => x.length) !== antes - 1) throw new Error('no se eliminó');
+    if (await u.$$eval('.frx-f:not(.borr)', x => x.length) !== antes - 1) throw new Error('no se eliminó');
     await u.click('[data-revertir]'); await u.waitForTimeout(900);
-    if (await u.$$eval('.fr-f:not(.fr-borr)', x => x.length) !== antes) throw new Error('no se revirtió');
+    if (await u.$$eval('.frx-f:not(.borr)', x => x.length) !== antes) throw new Error('no se revirtió');
     if (await u.$('[data-revertir]')) throw new Error('quedó en eliminados');
   });
   await paso('recibo manual y deuda', async () => {

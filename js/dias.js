@@ -1,7 +1,7 @@
 /* Spartan Salary · calendario, carga de días, francos trabajados, diagrama y vacaciones. */
 (function () {
   'use strict';
-  const SS = window.SS, { esc, fmtH, nombreMes, hoyISO, masDias, fechaLarga, fechaCorta, pad, diasDelMes } = SS;
+  const SS = window.SS, { esc, fmtH, nombreMes, hoyISO, masDias, fechaLarga, fechaCorta, pad, diasDelMes, MES_C } = SS;
 
   // ================= CALENDARIO =================
   const CL_NOM = { normal: 'Base', pozo: 'Pozo', subida: 'Subida', bajada: 'Bajada', feriado: 'Feriado', franco_trabajado: 'Franco trabajado', licencia: 'Licencia', compensatorio: 'Compensatorio' };
@@ -580,65 +580,76 @@
   const ARR_DESC = { pago_y_franco: 'Cobrás las horas al 100% y además generás un día', franco_compensatorio: 'Te devuelven el día más adelante', pago_100: 'Te pagan al 100% y no generás día' };
   SS.pantallas.francos = (p) => {
     const D = SS.D(), fr = (D.francos || []).slice().sort((a, b) => b.fecha.localeCompare(a.fecha));
-    const pend = fr.filter(f => f.estado === 'pendiente');
-    let nuevo = { fecha: p.f || hoyISO(), arreglo: 'pago_y_franco' };
-    const detalle = f => { const d = (D.dias || []).find(x => x.fecha === f.fecha); if (!d) return ARREGLOS[f.arreglo] || f.arreglo;
+    const pend = fr.filter(f => f.estado === 'pendiente'), tomados = fr.filter(f => f.estado === 'compensado'), pagados = fr.filter(f => f.estado !== 'pendiente' && f.estado !== 'compensado');
+    const borrados = ((D.perfil || {}).francosBorrados || []).slice().sort((a, b) => (b.borrado || '').localeCompare(a.borrado || ''));
+    const DSEM = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+    const dsem = f => DSEM[new Date(f + 'T12:00:00').getDay()];
+    const detalle = f => { const d = (D.dias || []).find(x => x.fecha === f.fecha); if (!d) return '';
       const hs = absolutos(d.tramos || []).reduce((s, x) => s + (x.b - x.a), 0) / 60;
       return [d.lugar, 'turno ' + (d.turno === 'noche' ? 'noche' : 'día'), SS.fmtN(hs) + ' h al 100%'].filter(Boolean).join(' · '); };
-    const mov = f => f.estado === 'pendiente' ? '<span class="mov gen">+1 generado</span>' : f.estado === 'compensado' ? '<span class="mov ok">Día tomado</span>' : '<span class="mov ok">Pagado</span>';
-    // eliminados: se guardan en el perfil para poder revertirlos
-    const borrados = ((D.perfil || {}).francosBorrados || []).slice().sort((a, b) => (b.borrado || '').localeCompare(a.borrado || ''));
+    const fila = (f, tipo) => {
+      const est = tipo === 'pend' ? '<span class="frx-est gen">A favor</span>' : tipo === 'tom' ? '<span class="frx-est tom">Día tomado</span>' : '<span class="frx-est pag">Pagado</span>';
+      const sub = tipo === 'tom' && f.compensada ? `Te lo tomaste el <b>${dsem(f.compensada).toLowerCase()} ${fechaCorta(f.compensada)}</b>` : esc(ARREGLOS[f.arreglo] || f.arreglo);
+      return `<div class="frx-f ${tipo}"><div class="frx-fecha"><b class="h">${f.fecha.slice(8)}</b><small>${MES_C[Number(f.fecha.slice(5, 7)) - 1]} ${f.fecha.slice(2, 4)}</small></div>
+        <div class="frx-txt"><b>${dsem(f.fecha)} ${fechaCorta(f.fecha)}</b><small>${sub}</small>${detalle(f) ? `<small class="frx-det">${esc(detalle(f))}</small>` : ''}</div>
+        ${est}<div class="frx-acc"><button class="btn-ic" data-editar="${f.id}" aria-label="Editar">${SS.ic.lapiz}</button><button class="btn-ic borrar-r" data-eliminar="${f.id}" aria-label="Eliminar">${SS.ic.basura}</button></div></div>`;
+    };
+    const grupo = (tit, sub, lista, tipo, vacio, extra) => `<section class="c g12 frx-g ${tipo}"><div class="tit"><span class="k">${tit} <span class="frx-n">${lista.length}</span></span><span class="sub">${sub}</span></div>
+        ${lista.length ? `<div class="frx-lista">${lista.map(f => fila(f, tipo)).join('')}</div>` : `<p class="vacio">${vacio}</p>`}${extra || ''}</section>`;
     const v = SS.pintar('francos', 'Francos trabajados', pend.length + (pend.length === 1 ? ' franco a favor' : ' francos a favor'), `<div id="frc"></div>`);
     const cont = v.querySelector('#frc');
     const pintar = () => { cont.innerHTML = `<div class="grilla">
-      <section class="c g6 col"><div class="tit"><span class="k">Registrar franco trabajado</span><span class="sub">Un día que era tu descanso</span></div>
-        <label class="campo"><span>Día trabajado</span><input class="in" type="date" name="fecha" value="${nuevo.fecha}"></label>
-        <p class="k" style="margin:6px 0 8px">¿Qué arreglo tuviste?</p>
-        <div class="arreglos">${['pago_y_franco', 'franco_compensatorio', 'pago_100'].map(k => `<button type="button" class="arr${nuevo.arreglo === k ? ' on' : ''}" data-arr="${k}" aria-pressed="${nuevo.arreglo === k}"><i></i><span><b>${esc(ARREGLOS[k])}</b><small>${esc(ARR_DESC[k])}</small></span></button>`).join('')}</div>
-        <p class="sub" style="margin:12px 0 0">Las horas de ese día se liquidan al 100%. Cargalas en Cargar día como "Franco trabajado".</p>
-        <button class="btn ancho al-pie" data-guardar-fr>Guardar</button></section>
-      <section class="c g6 col"><div class="tit"><span class="k">Francos compensatorios</span><b class="h a-favor">${pend.length} a favor</b></div>
-        ${fr.length ? `<div class="fr-lista">${fr.map(f => `<div class="fr-f"><div><b>${fechaCorta(f.fecha)}</b><small>${esc(f.estado === 'compensado' && f.compensada ? 'Usado · tomado el ' + fechaCorta(f.compensada) : detalle(f))}</small></div>${mov(f)}<button class="btn-ic" data-editar="${f.id}" aria-label="Editar">${SS.ic.lapiz}</button><button class="btn-ic borrar-r" data-eliminar="${f.id}" aria-label="Eliminar">${SS.ic.basura}</button></div>`).join('')}</div>`
-          : '<p class="vacio">Todavía no registraste francos trabajados.</p>'}
-        ${pend.length ? '<button class="btn ancho tomar al-pie" data-tomar>Marcar un franco como tomado</button>' : ''}</section>
+      <section class="c g12 frx-res">
+        <div class="frx-kpis">
+          <div class="frx-k gen"><b class="h">${pend.length}</b><span>A favor</span><small>Días que te deben</small></div>
+          <div class="frx-k tom"><b class="h">${tomados.length}</b><span>Tomados</span><small>Ya los usaste</small></div>
+          <div class="frx-k pag"><b class="h">${pagados.length}</b><span>Pagados</span><small>Cobrados al 100%, sin día</small></div>
+          <div class="frx-k"><b class="h">${fr.length}</b><span>Trabajados</span><small>Francos que trabajaste</small></div>
+        </div>
+        <div class="frx-como"><b>¿Cómo funciona?</b>
+          <ol><li><span>1</span><div>Cuando trabajás en tu franco, cargalo en <a href="#cargar">Cargar día</a> como <b>Franco trabajado</b>: las horas van al 100%.</div></li>
+          <li><span>2</span><div>Elegís el arreglo: <b>Pago al 100% y franco</b> o <b>Franco compensatorio</b> te dejan un día <b class="c-gen">a favor</b>; <b>Se paga al 100%</b> queda como <b class="c-pag">pagado</b>.</div></li>
+          <li><span>3</span><div>El día que te lo tomás, cargalo como <b>Compensatorio</b> en Cargar día. Se descuenta el más viejo y pasa a <b class="c-tom">día tomado</b>.</div></li></ol></div>
+      </section>
+      ${grupo('A favor', 'Te los tienen que dar', pend, 'pend', 'No tenés francos a favor.', pend.length ? '<button class="btn sec ancho tomar" data-tomar style="margin-top:12px">Marcar un franco como tomado</button>' : '')}
+      ${grupo('Tomados', 'Días que ya te tomaste', tomados, 'tom', 'Todavía no te tomaste ninguno.')}
+      ${grupo('Pagados', 'Te los pagaron al 100%, sin día a favor', pagados, 'pag', 'No hay francos pagados sin día.')}
       ${borrados.length ? `<section class="c g12"><div class="tit"><span class="k">Eliminados</span><span class="sub">Si te equivocaste, revertilo</span></div>
-        <div class="fr-lista">${borrados.map((f, i) => `<div class="fr-f fr-borr"><div><b>${fechaCorta(f.fecha)}</b><small>${esc(ARREGLOS[f.arreglo] || f.arreglo)}${f.borrado ? ' · eliminado el ' + fechaCorta(f.borrado) : ''}</small></div><span></span><button class="btn sec chico" data-revertir="${i}">Revertir</button></div>`).join('')}</div></section>` : ''}</div>`; };
+        <div class="frx-lista">${borrados.map((f, i) => `<div class="frx-f borr"><div class="frx-fecha"><b class="h">${f.fecha.slice(8)}</b><small>${MES_C[Number(f.fecha.slice(5, 7)) - 1]} ${f.fecha.slice(2, 4)}</small></div><div class="frx-txt"><b>${dsem(f.fecha)} ${fechaCorta(f.fecha)}</b><small>${esc(ARREGLOS[f.arreglo] || f.arreglo)}${f.borrado ? ' · eliminado el ' + fechaCorta(f.borrado) : ''}</small></div><span></span><button class="btn sec chico" data-revertir="${i}">Revertir</button></div>`).join('')}</div></section>` : ''}
+    </div>`; };
     pintar();
-    cont.addEventListener('change', e => { if (e.target.name === 'fecha') nuevo.fecha = e.target.value; });
+    const editar = (f) => {
+      const nuevoF = !f.id;
+      const { h, cerrar } = SS.hoja(`<h2>${nuevoF ? '¿Cómo te compensan este franco?' : 'Editar franco trabajado'}</h2>
+        ${nuevoF ? `<p class="sub" style="margin-top:-6px">Trabajaste el ${esc(fechaLarga(f.fecha).toLowerCase())}, que era tu franco.</p>` : `<label class="campo"><span>Día trabajado (era franco)</span><input class="in" type="date" name="fecha" value="${f.fecha}"></label>`}
+        <div class="arreglos">${['pago_y_franco', 'franco_compensatorio', 'pago_100'].map(k => `<button type="button" class="arr${f.arreglo === k ? ' on' : ''}" data-arr="${k}" aria-pressed="${f.arreglo === k}"><i></i><span><b>${esc(ARREGLOS[k])}</b><small>${esc(ARR_DESC[k])}</small></span></button>`).join('')}</div>
+        ${nuevoF ? '' : `<label class="campo" style="margin-top:12px"><span>Día que tomaste el franco (si ya lo tomaste)</span><input class="in" type="date" name="compensada" value="${f.compensada || ''}"></label>`}
+        <label class="campo"${nuevoF ? ' style="margin-top:12px"' : ''}><span>Nota</span><input class="in" name="nota" maxlength="200" value="${esc(f.nota || '')}"></label>
+        <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Guardar</button></div>`);
+      let arreglo = f.arreglo;
+      h.addEventListener('click', e => { const a = e.target.closest('[data-arr]'); if (a) { arreglo = a.dataset.arr; h.querySelectorAll('[data-arr]').forEach(x => { x.classList.toggle('on', x === a); x.setAttribute('aria-pressed', x === a); }); } });
+      h.querySelector('[data-ok]').onclick = e => SS.conBoton(e.currentTarget, async () => {
+        const q = n => { const x = h.querySelector(`[name=${n}]`); return x ? x.value : ''; };
+        SS.D().francos = await SS.api('guardarFranco', { id: f.id, fecha: nuevoF ? f.fecha : q('fecha'), arreglo, compensada: nuevoF ? '' : q('compensada'), nota: q('nota') });
+        cerrar(); SS.toast('Guardado'); location.hash = 'francos'; SS.ir();
+      });
+    };
+    const guardarBorrados = async lista => { const pf = await SS.api('guardarPerfil', { francosBorrados: lista.slice(0, 30) }); SS.D().perfil = Object.assign({}, SS.D().perfil, pf && pf.francosBorrados ? pf : { francosBorrados: lista.slice(0, 30) }); };
     cont.addEventListener('click', async e => {
-      const ab = e.target.closest('[data-arr]'); if (ab) { nuevo.arreglo = ab.dataset.arr; pintar(); return; }
-      const g = e.target.closest('[data-guardar-fr]');
-      if (g) return SS.conBoton(g, async () => { SS.D().francos = await SS.api('guardarFranco', { fecha: nuevo.fecha, arreglo: nuevo.arreglo, compensada: '', nota: '' }); SS.toast('Franco trabajado guardado'); SS.ir(); });
+      const b = e.target.closest('[data-editar]'); if (b) return editar(fr.find(x => String(x.id) === b.dataset.editar));
       if (e.target.closest('[data-tomar]')) {
         const { h, cerrar } = SS.hoja(`<h2>Marcar un franco como tomado</h2>
-          <label class="campo"><span>¿Cuál franco usaste?</span><select class="in" name="cual">${pend.slice().reverse().map(f => `<option value="${f.id}">Generado el ${fechaCorta(f.fecha)}</option>`).join('')}</select></label>
+          <label class="campo"><span>¿Cuál franco usaste?</span><select class="in" name="cual">${pend.slice().reverse().map(f => `<option value="${f.id}">Trabajado el ${fechaCorta(f.fecha)}</option>`).join('')}</select></label>
           <label class="campo"><span>Día que lo tomaste</span><input class="in" type="date" name="cuando" value="${hoyISO()}"></label>
+          <p class="sub">También podés cargarlo en Cargar día como <b>Compensatorio</b>: se marca solo.</p>
           <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Guardar</button></div>`);
         h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => {
           const f = pend.find(x => String(x.id) === h.querySelector('[name=cual]').value);
           SS.D().francos = await SS.api('guardarFranco', { id: f.id, fecha: f.fecha, arreglo: f.arreglo, compensada: h.querySelector('[name=cuando]').value, nota: f.nota || '' });
           cerrar(); SS.toast('Franco marcado como tomado'); SS.ir();
         });
+        return;
       }
-    });
-    const editar = (f) => {
-      f = f || { fecha: p.f || hoyISO(), arreglo: 'franco_compensatorio', compensada: '', nota: '' };
-      const { h, cerrar } = SS.hoja(`<h2>${f.id ? 'Editar' : 'Registrar'} franco trabajado</h2>
-        <label class="campo"><span>Día trabajado (era franco)</span><input class="in" type="date" name="fecha" value="${f.fecha}"></label>
-        <label class="campo"><span>¿Cómo te lo compensan?</span><select class="in" name="arreglo">${Object.entries(ARREGLOS).map(([k, n]) => `<option value="${k}" ${f.arreglo === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-        <label class="campo"><span>Día que tomaste el franco (si ya lo tomaste)</span><input class="in" type="date" name="compensada" value="${f.compensada || ''}"></label>
-        <label class="campo"><span>Nota</span><input class="in" name="nota" maxlength="200" value="${esc(f.nota || '')}"></label>
-        <p class="sub">Las horas de ese día se liquidan al 100%. Acordate de cargarlas en el calendario como "Franco trab.".</p>
-        <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Guardar</button></div>`);
-      h.querySelector('[data-ok]').onclick = e => SS.conBoton(e.currentTarget, async () => {
-        const q = n => h.querySelector(`[name=${n}]`).value;
-        SS.D().francos = await SS.api('guardarFranco', { id: f.id, fecha: q('fecha'), arreglo: q('arreglo'), compensada: q('compensada'), nota: q('nota') });
-        cerrar(); SS.toast('Guardado'); location.hash = 'francos'; SS.ir();
-      });
-    };
-    const guardarBorrados = async lista => { const pf = await SS.api('guardarPerfil', { francosBorrados: lista.slice(0, 30) }); SS.D().perfil = Object.assign({}, SS.D().perfil, pf && pf.francosBorrados ? pf : { francosBorrados: lista.slice(0, 30) }); };
-    v.addEventListener('click', async e => {
-      const b = e.target.closest('[data-editar]'); if (b) return editar(fr.find(x => String(x.id) === b.dataset.editar));
       const el = e.target.closest('[data-eliminar]');
       if (el) {
         const f = fr.find(x => String(x.id) === el.dataset.eliminar); if (!f) return;
@@ -659,7 +670,8 @@
         });
       }
     });
-    if (p.nuevo) setTimeout(() => { const g = cont.querySelector('[data-guardar-fr]'); if (g) g.scrollIntoView({ block: 'center' }); }, 50);
+    // viene de Cargar día con un franco trabajado nuevo: se pregunta el arreglo
+    if (p.nuevo && /^\d{4}-\d{2}-\d{2}$/.test(p.f || '') && !fr.some(x => x.fecha === p.f)) setTimeout(() => editar({ fecha: p.f, arreglo: 'pago_y_franco', compensada: '', nota: '' }), 60);
   };
 
   // ================= DIAGRAMA =================
