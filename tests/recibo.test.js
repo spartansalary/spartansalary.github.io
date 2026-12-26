@@ -31,4 +31,9 @@ assert.equal(I(['Categoría: VII', 'Período: 05/2026']).categoria, 'VII');
 // la fecha de ingreso no se confunde con el período (antes un recibo de 2026 se iba a 2022)
 assert.equal(I(['Fecha de ingreso 15/03/2022', 'Periodo de Pago Categoria', 'FEBRERO 2026 IX TS', 'Lugar y Fecha de Pago 27/02/2026']).periodo, '2026-02');
 assert.equal(I(['Fecha de ingreso 15/03/2022', 'Lugar y Fecha de Pago 05/03/2026', 'Fecha deposito 02/03/2026']).periodo, '2026-03');
+// descuentos aparte (valores de ejemplo)
+{ const d = I(['0300 JUBILACION 11% 500.000,00', '0301 LEY 19032 3% 100.000,00', '0302 OBRA SOCIAL 3% 100.000,00', '0310 DIAS NO TRABAJADOS 2,00 200.000,00', '0001 SUELDO BASICO 30,00 4.000.000,00', 'TOTAL DESCUENTOS 900.000,00']);
+  assert.equal(d.descuentos.d_jub, 500000); assert.equal(d.descuentos.d_pami, 100000); assert.equal(d.descuentos.d_os, 100000); assert.equal(d.descuentos.d_dnt, 200000); assert.equal(d.descuentos.d_tot, 900000);
+  assert.equal(d.montos.basico, 4000000); assert.equal(d.montos.e50, undefined);
+  assert.equal(d.conceptos.find(c => c.k === 'd_dnt').cantidad, 2); }
 console.log('lectura de recibo OK');
