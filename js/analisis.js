@@ -54,16 +54,26 @@
     const anchoG = Math.min(900, Math.max(340, Math.round((cont.clientWidth || 360) * (matchMedia('(min-width:1024px)').matches ? 0.64 : 1)) - 40));
     // año de un vistazo: una fila por mes, una celda por día
     const CAT_K = { dia: 'k-dia', noche: 'k-noche', franco: 'k-franco', fer: 'k-fer', vac: 'k-vac', ft: 'k-ft', lic: 'k-lic', comp: 'k-comp', nada: 'k-nada' };
+    // por mes: una barra partida por tipo de día (como "Trabajo y descanso"); lo que todavía no pasó va aparte
+    const CATS = [['dia', 'Día'], ['noche', 'Noche'], ['franco', 'Franco'], ['fer', 'Feriado'], ['vac', 'Vacaciones'], ['ft', 'Franco trab.'], ['lic', 'Licencia'], ['comp', 'Compensatorio']];
+    const totA = {}; CATS.forEach(([k]) => totA[k] = 0);
+    let diasA = 0;
+    const barra = (cnt, tot, fut) => CATS.filter(([k]) => cnt[k]).map(([k, n]) => `<i class="${CAT_K[k]}" style="flex:${cnt[k]}" title="${esc(n)}: ${cnt[k]} ${cnt[k] === 1 ? 'día' : 'días'} (${Math.round(cnt[k] / tot * 100)}%)">${cnt[k] / tot >= 0.07 ? Math.round(cnt[k] / tot * 100) + '%' : ''}</i>`).join('') + (fut ? `<i class="va-fut" style="flex:${fut}" title="Por venir: ${fut} ${fut === 1 ? 'día' : 'días'}">${fut / tot >= 0.12 ? 'Por venir' : ''}</i>` : '');
     const vistazo = MES_C.map((mc, i) => {
-      const m = anio + '-' + SS.pad(i + 1), n = SS.diasDelMes(m);
-      let celdas = '';
-      for (let d = 1; d <= 31; d++) {
-        if (d > n) { celdas += '<i class="va-x"></i>'; continue; }
-        const f = m + '-' + SS.pad(d), k = catDe(f);
-        celdas += `<a href="#calendario" data-f="${f}" class="${CAT_K[k]}${f > hoy ? ' fut' : ''}${f === hoy ? ' hoy' : ''}" title="${esc(SS.fechaLarga(f))}"></a>`;
+      const m = anio + '-' + SS.pad(i + 1), n = SS.diasDelMes(m), cnt = {};
+      let fut = 0;
+      for (let d = 1; d <= n; d++) {
+        const f = m + '-' + SS.pad(d);
+        if (f > hoy) { fut++; continue; }
+        const k = catDe(f); if (k === 'nada') { fut++; continue; }
+        cnt[k] = (cnt[k] || 0) + 1; totA[k]++; diasA++;
       }
-      return `<b>${mc.charAt(0).toUpperCase()}</b>${celdas}`;
+      const tr = (cnt.dia || 0) + (cnt.noche || 0) + (cnt.fer || 0) + (cnt.ft || 0);
+      return `<a class="va-m" href="#calendario" data-mes="${m}"><b>${esc(mc.charAt(0).toUpperCase() + mc.slice(1))}</b><span class="es-rep va-bar">${barra(cnt, n, fut)}</span><small>${tr ? tr + (tr === 1 ? ' día trab.' : ' días trab.') : fut === n ? '—' : '0 días trab.'}</small></a>`;
     }).join('');
+    const totDias = diasA || 1;
+    const resumenAnio = `<div class="es-rep va-bar va-total">${barra(totA, totDias, 0)}</div>
+      <div class="va-ley">${CATS.filter(([k]) => totA[k]).map(([k, n]) => `<div><span><i class="lc ${CAT_K[k]}"></i>${n}</span><b class="num">${totA[k]} ${totA[k] === 1 ? 'día' : 'días'}</b><small>${Math.round(totA[k] / totDias * 100)}%</small></div>`).join('')}</div>`;
     cont.innerHTML = `<div class="grilla">
       <section class="c g6 hero col es-hero"><span class="k">Horas trabajadas en ${anio}</span>
         <div class="es-tot"><span class="big num">${SS.fmtN(totH, 0)} h</span>${vs != null ? `<span class="es-vs ${vs >= 0 ? 'pos' : 'neg'}">${vs >= 0 ? '▲' : '▼'} ${Math.abs(vs)}% vs ${Number(anio) - 1}</span>` : ''}</div>
@@ -88,12 +98,13 @@
           <div class="fila"><span>Francos trabajados</span><b class="num">${frs.length}${frs.length ? ' · ' + frComp + (frComp === 1 ? ' compensado' : ' compensados') : ''}</b></div></section>
       </div>
       <section class="c g12"><div class="tit"><span class="k">Tu año de un vistazo</span><a href="#calendario">Abrir calendario</a></div>
-        <div class="es-vis">${vistazo}</div>
-        <div class="ley-w" style="margin-top:12px"><span><i class="lc k-dia"></i>Día</span><span><i class="lc k-noche"></i>Noche</span><span><i class="lc k-franco"></i>Franco</span><span><i class="lc k-fer"></i>Feriado</span><span><i class="lc k-vac"></i>Vacaciones</span><span><i class="lc k-ft"></i>Franco trab.</span><span><i class="lc k-lic"></i>Licencia</span><span><i class="lc k-comp"></i>Compensatorio</span><span class="sub">Los días sin cargar salen de tu diagrama y se ven más claros</span></div></section>
+        ${resumenAnio}
+        <div class="es-vis va-meses">${vistazo}</div>
+        <p class="sub" style="margin:10px 0 0">Los días sin cargar salen de tu diagrama. Tocá un mes para abrirlo en el calendario.</p></section>
     </div>`;
     cont.querySelector('[data-tabla]').onclick = e => { const t = cont.querySelector('[data-t]'); t.classList.toggle('oculto'); e.target.textContent = t.classList.contains('oculto') ? 'Ver tabla' : 'Ocultar tabla'; };
 
-    cont.querySelector('.es-vis').addEventListener('click', e => { const c = e.target.closest('[data-f]'); if (c) { SS.estado.mes = c.dataset.f.slice(0, 7); SS.estado.diaSel = c.dataset.f; } });
+    cont.querySelector('.es-vis').addEventListener('click', e => { const c = e.target.closest('[data-mes]'); if (c) { SS.estado.mes = c.dataset.mes; SS.estado.diaSel = null; } });
   };
 
 

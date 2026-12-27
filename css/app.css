@@ -1542,3 +1542,21 @@ html[data-tema="dia"] .pl-tot.neto b { color: var(--ok); }
 .pl-n small.pl-n-x { color: var(--tx3) !important; margin-top: 2px; }
 @media (max-width: 560px) { .rc-app .cmp-t { padding-left: 16px; } .rc-app .cmp-t .pt { left: 2px; } .rc-app .cmp-t.cmp-cab { padding-left: 16px; } }
 .mespick .meses.sac { grid-template-columns: 1fr 1fr; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line3); } .mespick .meses.sac button { font-size: 12.5px; }
+/* Tu año de un vistazo: barras por mes, como "Trabajo y descanso" */
+.es-vis.va-meses { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; }
+.es-vis.va-meses .va-m { display: grid; grid-template-columns: 92px minmax(0, 1fr) 110px; gap: 12px; align-items: center; color: inherit; text-decoration: none; }
+.va-m:hover .va-bar { filter: brightness(1.08); }
+.es-vis.va-meses .va-m b { font-size: 13px; font-weight: 600; color: var(--tx2); text-align: left; } .va-m small { font-size: 12px; color: var(--tx3); text-align: right; }
+.va-bar { margin: 0; height: 26px; }
+.va-bar i { background: var(--kc); color: #06110A; font-size: 11.5px; }
+html[data-tema="dia"] .va-bar i.k-noche, html[data-tema="dia"] .va-bar i.k-lic, html[data-tema="dia"] .va-bar i.k-franco, html[data-tema="dia"] .va-bar i.k-comp { color: #fff; }
+.va-bar i.va-fut { background: repeating-linear-gradient(135deg, var(--s2) 0 6px, var(--s1) 6px 12px); color: var(--tx3); border: 1px dashed var(--line2); }
+.va-total { height: 34px; margin: 8px 0 14px; } .va-total i { font-size: 12.5px; }
+.va-ley { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.va-ley span { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--tx2); }
+.va-ley .lc { width: 11px; height: 11px; border-radius: 3px; background: var(--kc); display: inline-block; }
+.va-ley b { display: block; font-family: var(--head); font-size: 18px; margin-top: 4px; } .va-ley small { font-size: 11.5px; color: var(--tx3); }
+@media (max-width: 560px) { .es-vis.va-meses .va-m { grid-template-columns: 34px minmax(0, 1fr); } .va-m small { display: none; } .es-vis.va-meses .va-m b { font-size: 11.5px; } .va-bar i { font-size: 10px; padding-left: 4px; } }
+.es-vis.va-meses a.va-m { aspect-ratio: auto; max-height: none; background: none; border-radius: 0; }
+.es-vis.va-meses a.va-m { height: auto; outline: none; opacity: 1; display: grid; }
+.es-vis.va-meses .va-bar { width: 100%; justify-self: stretch; display: flex; } .es-vis.va-meses .va-m > b { justify-self: start; } .es-vis.va-meses .va-m { width: 100%; }
