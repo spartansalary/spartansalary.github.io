@@ -1528,3 +1528,16 @@ html[data-tema="dia"] .pl-tot.neto b { color: var(--ok); }
 .cmp-t .pt.v { background: #22C55E; box-shadow: 0 0 0 3px rgba(34, 197, 94, .22), 0 0 8px rgba(34, 197, 94, .6); }
 .cmp-t .pt.r { background: #EF4444; box-shadow: 0 0 0 3px rgba(239, 68, 68, .22), 0 0 8px rgba(239, 68, 68, .6); }
 .cmp-t small { padding-left: 18px; }
+.kpi.fav .kv { color: var(--ok); } .kpi.fav { border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
+.kpi.mal .kv { color: var(--bad); }
+/* Según la app: concepto alineado con el título; el punto va por fuera, a la izquierda */
+.rc-app .cmp-t { position: relative; }
+.rc-app .cmp-t .pt { position: absolute; left: -18px; top: 50%; margin: -4.5px 0 0; }
+.rc-app .cmp-t.tot .pt { top: 22px; }
+.rc-app .cmp-t small { padding-left: 0; }
+.rc-app .cmp-t.no { background: color-mix(in srgb, var(--bad) 8%, transparent); }
+.rc-app .cmp-t { padding-left: 8px; padding-right: 8px; } .rc-app .cmp-t.cmp-cab { padding-left: 8px; }
+.pl-tit span em { font-style: normal; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--tx3); margin-right: 6px; }
+.pl-desc .pl-tit span em { color: var(--tx3); }
+.pl-n small.pl-n-x { color: var(--tx3) !important; margin-top: 2px; }
+@media (max-width: 560px) { .rc-app .cmp-t { padding-left: 16px; } .rc-app .cmp-t .pt { left: 2px; } .rc-app .cmp-t.cmp-cab { padding-left: 16px; } }
