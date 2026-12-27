@@ -155,7 +155,14 @@
     const bonito = t => { const x = t.toLowerCase().replace(/\s+/g, ' ').trim(); return x.charAt(0).toUpperCase() + x.slice(1); };
     const limpia = x => x.replace(/^\s*\d{2,6}\s+/, '').replace(/\b(50|100)\s*%/g, '').replace(/\b(22|10|8)\s*H(S)?\b/gi, '').replace(/\b\d{1,2}\s*%/g, '');
     r.descuentos = {};
+    // lo que paga el empleador (contribuciones "050", costo total empleador, ART, seguridad social) no es tuyo: se ignora.
+    // Si el recibo tiene un apartado "Costo total empleador", todo lo que sigue se ignora.
+    const EMPL = /CONTRIBUC|\bCONTRIB\b|EMPLEADOR|PATRONAL|COSTO\s*(TOTAL|ART|LABORAL)|TOTAL\s*SEG\.?\s*SOCIAL|SEGURIDAD\s*SOCIAL\s*EMPL/;
+    let enEmpleador = false;
     lineas.forEach((l, li) => {
+      const ln = norm(l);
+      if (/COSTO\s*TOTAL\s*(DEL\s*)?EMPLEADOR|CONTRIBUCIONES\s*(PATRONALES|DEL\s*EMPLEADOR)|APORTES\s*PATRONALES/.test(ln)) enEmpleador = true;
+      if (enEmpleador || EMPL.test(ln)) return;
       // el nombre del concepto: sin el código del principio ni los importes (se dejan los "50%", "8 HS", etc.)
       const nombre = norm(l).replace(/^\s*\d{2,6}\s+/, '').replace(/-?\b\d{1,3}(?:\.\d{3})*,\d{1,2}\b/g, ' ').replace(/\s+/g, ' ').trim();
       const nomPDF = String(l).replace(/^\s*\d{2,6}\s+/, '').replace(/-?\b\d{1,3}(?:\.\d{3})*,\d{1,2}\b/g, ' ').replace(/\s+\d{1,3}\s*$/, '').replace(/\s+/g, ' ').trim();

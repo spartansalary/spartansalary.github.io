@@ -44,4 +44,14 @@ assert.equal(I(['Fecha de ingreso 15/03/2022', 'Lugar y Fecha de Pago 05/03/2026
   assert.deepEqual(JSON.parse(JSON.stringify(d.totales)), { rem: 1150000, nr: 340000, desc: 140000 });
   assert.equal(d.montos.bruto, 1490000); assert.equal(d.montos.neto, 1350000); assert.equal(d.horas.e50, 4); assert.equal(d.cantidades.v8, 4);
   assert.equal(d.descuentos.d_gan, -10000); assert.equal(d.conceptos.filter(c => c.g === 'lic').length, 2); assert.equal(d.conceptos.find(c => c.cod === '1405').g, 'nr'); }
+
+// lo del empleador (contribuciones 050, costo total empleador) no se suma: ni como concepto ni como descuento
+{
+  const e = I(['Período: 11/2026', '0202 SUELDO BASICO 1.000.000,00', '0401 JUBILACION 110.000,00', 'NETO A COBRAR 890.000,00',
+    'COSTO TOTAL EMPLEADOR', '050 CONTRIBUCION JUBILACION 160.000,00', '050 CONTRIB ASIGN FAMILIARES 70.000,00', 'JUBILACION 160.000,00', 'Empleador 90.000,00 Empleador 20.000,00', 'Total Seg. Social: 300.000,00']);
+  assert.ok(!e.conceptos.some(c => /CONTRIB|EMPLEADOR|SEG/i.test(c.nombre)), 'quedó algo del empleador');
+  assert.equal(e.conceptos.filter(c => c.g === 'desc').length, 1);
+  const e2 = I(['Período: 11/2026', '0202 SUELDO BASICO 1.000.000,00', '050 CONTRIBUCION O. SOCIAL 50.000,00', '0401 JUBILACION 110.000,00']);
+  assert.equal(e2.conceptos.length, 2);
+}
 console.log('lectura de recibo OK');
