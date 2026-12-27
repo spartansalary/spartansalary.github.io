@@ -223,7 +223,7 @@
     const v = SS.pintar('recibo', 'Control del recibo', 'Recibo de ' + nombreMes(mesRec).toLowerCase() + ' · horas ' + (SS.rangoTxt(mes) || 'de ' + nombreMes(mes).toLowerCase()), '<div id="rc"><div class="esqueleto" style="height:260px"></div></div>');
     SS.conectarMesbar(v, () => SS.estado.mesRecibo, m => { location.hash = 'recibo?m=' + m; }, false, true);
     let guardado = null;
-    try { await SS.diasDeMeses([mes, SS.masMeses(mes, -1)]); const r = await SS.api('recibos', mes); guardado = r[0] || null; } catch (e) { SS.toast(e.message, true); }
+    try { await SS.diasDeMeses([mes, SS.masMeses(mes, -1)]); guardado = await SS.reciboDe(mes); } catch (e) { SS.toast(e.message, true); }
     const cont = document.getElementById('rc'); if (!cont) return;
     const calc = SS.calcularMes(mes);
     let datos = guardado ? guardado.datos : null;
@@ -312,7 +312,7 @@
       if (e.target.closest('[data-manual]')) revisar(datos ? { montos: Object.assign({}, datos.montos), horas: Object.assign({}, datos.horas), cantidades: Object.assign({}, datos.cantidades || {}) } : { montos: {}, horas: {}, cantidades: {} });
       const bd = e.target.closest('[data-borrar]');
       if (bd && await SS.confirmar('Borrar recibo', 'Se borran los números guardados de este recibo.', 'Borrar', true)) {
-        await SS.conBoton(bd, async () => { SS.D().recibos = await SS.api('borrarRecibo', mes); datos = null; pintar(); SS.toast('Recibo borrado'); });
+        await SS.conBoton(bd, async () => { SS.olvidarRecibo(mes); SS.D().recibos = await SS.api('borrarRecibo', mes); datos = null; pintar(); SS.toast('Recibo borrado'); });
       }
       const ad = e.target.closest('[data-adeudar]');
       if (ad) await SS.conBoton(ad, async () => {
@@ -340,7 +340,7 @@
         if (d.montos.bruto == null) d.montos.bruto = ['basico', 'antiguedad', 'pazSocial', 'adicionalCampo', 'e50', 'e50n', 'e100', 'e100n', 'desarraigo', 'presentismo'].reduce((s, k) => s + (d.montos[k] || 0), 0);
         d.bruto = d.montos.bruto || 0; d.neto = d.montos.neto || 0; d.brutoApp = calc.liquidacion.bruto;
         const cmp = diferencias(d, calc);
-        SS.D().recibos = await SS.api('guardarRecibo', d, { difs: cmp.difs, brutoApp: calc.liquidacion.bruto });
+        SS.olvidarRecibo(mes); SS.D().recibos = await SS.api('guardarRecibo', d, { difs: cmp.difs, brutoApp: calc.liquidacion.bruto });
         const H = calc.liquidacion.horas;
         SS.api('guardarResumen', { periodo: mes, horas: Object.values(H).reduce((a, b) => a + b, 0) - H.viaje, e50: H.e50 + H.e50n, e100: H.e100 + H.e100n, nocturnas: calc.liquidacion.nocturnas, brutoApp: calc.liquidacion.bruto, brutoRecibo: d.bruto, netoRecibo: d.neto, diferencia: d.bruto - calc.liquidacion.bruto }).catch(() => { });
         // el valor del día de licencia sale del recibo: la app lo toma para los próximos cálculos
@@ -407,7 +407,7 @@
     const v = SS.pintar('recibo', 'Control del recibo', SS.nombrePeriodo(mes) + ' · semestre ' + nombreMes(meses[0]).toLowerCase() + ' a ' + nombreMes(meses[5]).toLowerCase(), '<div id="rc"><div class="esqueleto" style="height:260px"></div></div>');
     SS.conectarMesbar(v, () => SS.estado.mesRecibo, m => { location.hash = 'recibo?m=' + m; }, false, true);
     let guardado = null;
-    try { await SS.diasDeMeses([SS.masMeses(m0, -1)].concat(meses)); const r = await SS.api('recibos', mes); guardado = r[0] || null; } catch (e) { SS.toast(e.message, true); }
+    try { await SS.diasDeMeses([SS.masMeses(m0, -1)].concat(meses)); guardado = await SS.reciboDe(mes); } catch (e) { SS.toast(e.message, true); }
     const cont = document.getElementById('rc'); if (!cont) return;
     const M = meses.map(m => { const L = SS.calcularMes(m).liquidacion; return { m, rem: L.remunerativo || 0, dias: L.diasTrabajados || 0 }; });
     const mejor = M.slice().sort((a, b) => b.rem - a.rem)[0];
@@ -459,13 +459,13 @@
     cont.addEventListener('click', async e => {
       const bd = e.target.closest('[data-borrar]'); if (!bd) return;
       if (!await SS.confirmar('Borrar recibo', 'Se borra lo que se leyó del recibo de ' + SS.nombrePeriodo(mes).toLowerCase() + '.', 'Borrar', true)) return;
-      await SS.conBoton(bd, async () => { SS.D().recibos = await SS.api('borrarRecibo', mes); datos = null; pintar(); SS.toast('Recibo borrado'); });
+      await SS.conBoton(bd, async () => { SS.olvidarRecibo(mes); SS.D().recibos = await SS.api('borrarRecibo', mes); datos = null; pintar(); SS.toast('Recibo borrado'); });
     });
     async function guardarSAC(r, archivo) {
       const d = { periodo: mes, horas: r.horas, montos: r.montos, cantidades: r.cantidades, conceptos: (r.conceptos || []).map(c => ({ k: c.k, g: c.g || '', cod: c.cod || '', nombre: c.nombre, monto: c.monto, cantidad: c.cantidad })), archivo, brutoApp: sacApp };
       if (r.totales) d.totales = r.totales;
       d.bruto = (r.montos && r.montos.bruto) || (r.montos && r.montos.sac) || 0; d.neto = (r.montos && r.montos.neto) || 0;
-      SS.D().recibos = await SS.api('guardarRecibo', d, { sacApp, netoApp });
+      SS.olvidarRecibo(mes); SS.D().recibos = await SS.api('guardarRecibo', d, { sacApp, netoApp });
       datos = d; pintar(); SS.toast('Recibo del aguinaldo guardado y comparado');
     }
     SS.estado.guardarSACPrueba = guardarSAC;   // para las pruebas

@@ -466,16 +466,29 @@
   SS.aumentosPropios = () => { const p = SS.D().perfil || {}; if (Array.isArray(p.aumentos)) return p.aumentos; try { return JSON.parse(localStorage.getItem('ss-aumentos') || '[]'); } catch (_) { return []; } };
   SS.perfilCalc = () => Object.assign({}, SS.D().perfil || {}, { ingreso: (SS.sesion || {}).ingreso || '', aumentos: SS.aumentosPropios() });
   /** Días registrados de un mes (los trae del servidor si no están). */
+  // meses que se están bajando ahora (para no pedir dos veces el mismo)
+  const bajando = {};
+  function bajarMes(m) {
+    const ya = SS.estado.mesesCargados || (SS.estado.mesesCargados = {});
+    if (ya[m]) return Promise.resolve();
+    if (!bajando[m]) bajando[m] = SS.api('mes', m).then(r => {
+      const D = SS.D(); ya[m] = 1;
+      D.dias = (D.dias || []).filter(d => d.fecha.slice(0, 7) !== m).concat(r.dias || []).sort((a, b) => a.fecha.localeCompare(b.fecha));
+    }).finally(() => { delete bajando[m]; });
+    return bajando[m];
+  }
+  const hayQueBajar = m => { const ya = SS.estado.mesesCargados || {}; return !ya[m] && !(SS.D().dias || []).some(d => d.fecha.slice(0, 7) === m) && !estaEnVentana(m); };
+  // recibo guardado de un mes: se pide una vez y queda en memoria (al guardar o borrar se olvida)
+  const recCache = {};
+  SS.reciboDe = async mes => { if (!(mes in recCache)) { const r = await SS.api('recibos', mes); recCache[mes] = r[0] || null; } return recCache[mes]; };
+  SS.olvidarRecibo = mes => { delete recCache[mes]; };
   SS.diasDeMeses = async meses => {
-    const D = SS.D(); const ya = SS.estado.mesesCargados || (SS.estado.mesesCargados = {});
-    const rango = (D.dias || []).map(d => d.fecha.slice(0, 7));
-    const faltan = meses.filter(m => !ya[m] && !rango.includes(m) && !estaEnVentana(m));
-    for (const m of faltan) {
-      const r = await SS.api('mes', m); ya[m] = 1;
-      const otros = (D.dias || []).filter(d => d.fecha.slice(0, 7) !== m);
-      D.dias = otros.concat(r.dias).sort((a, b) => a.fecha.localeCompare(b.fecha));
-    }
-    return D.dias || [];
+    // todos los meses que faltan a la vez (antes era uno detrás del otro)
+    await Promise.all(meses.filter(hayQueBajar).map(bajarMes));
+    // y de fondo los meses de al lado, para que el próximo cambio de mes sea al instante
+    const m0 = meses.slice().sort()[0], m1 = meses.slice().sort().pop();
+    setTimeout(() => [masMeses(m0, -1), masMeses(m0, -2), masMeses(m1, 1)].filter(hayQueBajar).forEach(m => bajarMes(m).catch(() => { })), 300);
+    return SS.D().dias || [];
   };
   function estaEnVentana(m) { const h = mesISO(); return m >= masMeses(h, -3) && m <= masMeses(h, 2); }
 
