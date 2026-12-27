@@ -270,7 +270,15 @@
     // con licencia por enfermedad o accidente se pierde el presentismo (así figura en el recibo; con mudanza u otras se mantiene)
     const licPierde = (registros || []).some(r => r.clase === 'licencia' && r.fecha >= rg.desde && r.fecha <= rg.hasta && /enfermedad|accidente/i.test(r.lugar || 'Enfermedad'));
     if (licPierde) sueldo = Object.assign({}, sueldo, { presentismo: 0 });
+    // descansos de 7 h o menos (más de 2 h entre un horario y el siguiente): se pagan al 50% (nocturnas si caen de 21 a 6)
+    const dc = descansosCortos(registros || [], rg.desde, rg.hasta);
+    dc.huecos.forEach(x => {
+      let c = dias.find(d => d.fecha === x.fecha);
+      if (!c) return;
+      c.e50 = r2(c.e50 + x.horas - x.noct); c.e50n = r2(c.e50n + x.noct); c.descanso50 = r2((c.descanso50 || 0) + x.horas);
+    });
     const liq = liquidar(dias, sueldo);
+    liq.descansoCorto = { total: dc.total, lista: dc.lista };
     if (licPierde) liq.presentismoPerdido = true;
     // días de licencia (enfermedad, accidente, mudanza…): se descuenta el día del sueldo fijo (fijo ÷ 30) y se paga el promedio diario
     // (como en el recibo: "Días enfermedad" / "Lic. por …" y "Días no trabajados p/lic.")
@@ -317,15 +325,19 @@
     // es del día en que empieza (si empieza a las 00:00, del día nuevo) y un día entra en la lista
     // solo si la suma de sus huecos no pasa de `max` horas
     const fechaDe = k => { const d = new Date(dia0); d.setDate(d.getDate() + k); return d.toISOString().slice(0, 10); };
-    const porDia = {};
+    const porDia = {}, huecos = [];
     let fin = seg.length ? seg[0].b : 0;
     for (let i = 1; i < seg.length; i++) {
       const g = seg[i].a - fin;
-      if (g > min + 1e-9 && g <= max + 1e-9) { const f = fechaDe(Math.floor(fin / 24 + 1e-9)); porDia[f] = (porDia[f] || 0) + g; }
+      if (g > min + 1e-9 && g <= max + 1e-9) { const f = fechaDe(Math.floor(fin / 24 + 1e-9)); porDia[f] = (porDia[f] || 0) + g; huecos.push({ fecha: f, a: fin, b: seg[i].a }); }
       fin = Math.max(fin, seg[i].b);
     }
     const lista = Object.keys(porDia).sort().filter(f => porDia[f] <= max + 1e-9).map(f => ({ fecha: f, horas: r2(porDia[f]) }));
-    return { lista, total: r2(lista.reduce((s, x) => s + x.horas, 0)) };
+    const ok = new Set(lista.map(x => x.fecha));
+    // nocturnas del hueco: las que caen de 21 a 6
+    const noct = (a, b) => { let n = 0; for (let k = Math.floor(a / 24); k * 24 < b; k++) NOCHE.forEach(([c, d]) => n += solapa(a, b, k * 24 + c, k * 24 + d)); return n; };
+    const det = huecos.filter(x => ok.has(x.fecha)).map(x => ({ fecha: x.fecha, horas: r2(x.b - x.a), noct: r2(noct(x.a, x.b)) }));
+    return { lista, total: r2(lista.reduce((s, x) => s + x.horas, 0)), huecos: det };
   }
   const API = { descansosCortos, valorBono, rangoPeriodo, aniosCumplidos, descuentos, partirTramos, clasificarDia, valorHora, liquidar, tipoDelDia, claseSugerida, claseEfectiva, sueldoDe, calcularMes, COEF };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else raiz.SSMotor = API;

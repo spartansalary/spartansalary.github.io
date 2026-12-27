@@ -269,6 +269,8 @@
       lugar: perfil.lugar || '', alojamiento: perfil.alojamiento || 'hotel',
       tramos: JSON.parse(JSON.stringify(presets()[sug.turno === 'base' ? 'base' : turnoSug])), nota: ''
     };
+    // en un día ya guardado, cambiar el turno no toca las horas (salvo que en esta edición hayas elegido otro tipo de día)
+    let horasDeTipo = false;
     if (!r && DEF_TIPO[st.clase]) aplicarTipo(st.clase, turnoSug);
     if (st.turno !== 'noche') st.turno = 'dia';   // "base" ya no es un turno
     st.tramos.forEach(t => { if (t.hasta === '24:00') t.hasta = '00:00'; });
@@ -545,8 +547,9 @@
       if (ds.dia) { location.hash = 'cargar?f=' + masDias(st.fecha, +ds.dia); return; }
       if (ds.tramo) { activo = +ds.tramo; repintar(); return; }
       if (ds.lic) { st.lugar = ds.lic; repintar(); return; }
-      if (ds.clase) { if (st.clase !== ds.clase) { st.clase = ds.clase; aplicarTipo(ds.clase); activo = -1; } repintar(); }
-      else if (ds.turno) { if (st.turno !== ds.turno) { st.turno = ds.turno; if ((DEF_TIPO[st.clase] || {}).porTurno) { aplicarTipo(st.clase, ds.turno); activo = -1; } } repintar(); }
+      if (ds.clase) { if (st.clase !== ds.clase) { st.clase = ds.clase; aplicarTipo(ds.clase); activo = -1; horasDeTipo = true; } repintar(); }
+      else if (ds.turno) { if (st.turno !== ds.turno) { st.turno = ds.turno; // en un día ya guardado solo cambia el turno: las horas cargadas quedan como están
+        if ((!r || horasDeTipo) && (DEF_TIPO[st.clase] || {}).porTurno) { aplicarTipo(st.clase, ds.turno); activo = -1; } } repintar(); }
       else if (ds.aloj) { st.alojamiento = ds.aloj; repintar(); }
       else if (ds.tipo) { const t = st.tramos[+ds.tipo]; t.tipo = SIG_TR[t.tipo] || 'viaje'; repintar(); }
       else if (ds.quitar) { st.tramos.splice(+ds.quitar, 1); activo = -1; repintar(); }

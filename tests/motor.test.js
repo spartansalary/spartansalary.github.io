@@ -126,4 +126,14 @@ t('pozo 00-09 y 16-00: las normales salen de las horas de día y las de noche qu
   const r = M.clasificarDia({ tramos: [{ a: 0, b: 9, tipo: 'trabajo' }, { a: 9, b: 16, tipo: 'descanso' }, { a: 16, b: 24, tipo: 'trabajo' }], turno: 'dia', clase: 'normal' });
   assert.equal(r.normales, 8); assert.equal(r.e50, 0); assert.equal(r.e50n, 9);
 });
+t('descansos de 7 h o menos se pagan al 50% (nocturnas si caen de 21 a 6)', () => {
+  const T = (d, h, tipo) => ({ desde: d, hasta: h, tipo: tipo || 'trabajo' });
+  const s = { basico: 1800000, antiguedad: 0, pazSocial: 0, adicionalCampo: 0, viandas: {}, bonos: [] };
+  const regs = [{ fecha: '2027-08-10', turno: 'dia', clase: 'pozo', tramos: [T('00:00', '09:00'), T('09:00', '16:00', 'descanso'), T('16:00', '00:00')] },
+    { fecha: '2027-08-12', turno: 'dia', clase: 'pozo', tramos: [T('08:00', '12:00'), T('13:00', '17:00'), T('20:00', '00:00')] },
+    { fecha: '2027-08-13', turno: 'dia', clase: 'pozo', tramos: [T('03:00', '09:00')] }];
+  const L = M.calcularMes('2027-08', regs, s, []).liquidacion;
+  assert.equal(L.descansoCorto.total, 13);
+  assert.equal(L.horas.e50, 11); assert.equal(L.horas.e50n, 15);
+});
 console.log(n + ' pruebas OK');

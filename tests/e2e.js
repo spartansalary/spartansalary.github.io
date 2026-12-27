@@ -492,7 +492,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     });
     await w.goto(B + '#recibo?m=2027-02'); await w.waitForSelector('.dc-box'); await w.waitForTimeout(300);
     const t = await w.$eval('.dc-box', x => x.textContent);
-    if (!/Total\s*14 h/.test(t) || !/Coincide/.test(t)) throw new Error('descansos: ' + t);
+    if (!/Total\s*14 h/.test(t) || !/La app te suma estas horas al 50%/.test(t)) throw new Error('descansos: ' + t);
     await (await w.$('.rc-fav')).screenshot({ path: (process.env.SHOTS || '/tmp') + '/63-descansos.png' });
   });
 
@@ -502,6 +502,16 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await w.click('[data-agregar=descanso]'); await w.waitForTimeout(200);
     const t = await w.$$eval('.tramo2', fs => fs.map(f => f.querySelector('.tipo-t').textContent.trim() + ' ' + [...f.querySelectorAll('.hora-btn')].map(b => b.textContent.trim()).join('-')));
     if (!t.some(x => /Descanso 22:00-00:00/.test(x))) throw new Error('bloques: ' + t.join(' | '));
+  });
+
+
+  await paso('día guardado: cambiar el turno no toca las horas', async () => {
+    await u.goto(B + '#cargar?f=2026-12-02'); await u.waitForSelector('.tramo2');
+    const antes = await u.$$eval('.tramo2 .hora-btn', x => x.map(y => y.textContent.trim()).join(' '));
+    const otro = await u.$eval('[data-turno].on', b => b.dataset.turno === 'dia' ? 'noche' : 'dia');
+    await u.click('[data-turno=' + otro + ']'); await u.waitForTimeout(200);
+    const desp = await u.$$eval('.tramo2 .hora-btn', x => x.map(y => y.textContent.trim()).join(' '));
+    if (antes !== desp) throw new Error(antes + ' -> ' + desp);
   });
 
 

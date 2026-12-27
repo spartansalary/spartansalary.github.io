@@ -278,7 +278,7 @@
             return `<div class="inf dc-box"><div class="dc-cab"><b>${esc(f.n)}</b><span class="dc-tot">Total <b>${fmtH(f.dc.total)}</b></span></div>
               <div class="dc-sub">${dias.length} ${dias.length === 1 ? 'día' : 'días'}</div>
               <div class="dc-chips">${dias.map(d => `<span class="dc-chip">Día ${Number(d.slice(8))} <b>${fmtH(porDia[d])}</b></span>`).join('')}</div>
-              <div class="dc-est ${f.coincide ? 'si' : 'no'}">${f.coincide ? '✓ Coincide: el recibo te pagó esas ' + fmtH(f.dc.total) + ' al 50%' : '✕ No coincide: el recibo paga ' + (f.de > 0 ? fmtH(f.de) + ' de más al 50%' : 'las mismas horas al 50% que la app')}</div></div>`;
+              <div class="dc-est si">✓ La app te suma estas horas al 50% (nocturnas si caen de 21 a 6)</div></div>`;
           }).join('');
           return fv.length || cn.length || inf.length ? `<div class="g12 rc-fav">${fv.length ? `<div class="fav"><b>A favor tuyo</b><ul>${fv.map(it).join('')}</ul></div>` : ''}${cn.length ? `<div class="con"><b>En contra tuyo</b><ul>${cn.map(it).join('')}</ul></div>` : ''}${cajaInf}</div>`
             : '<div class="g12 rc-fav"><div class="fav"><b>Todo coincide</b><ul><li>Lo que leyó del recibo coincide con lo que calculó la app.</li></ul></div></div>'; })() : ''}
@@ -372,15 +372,9 @@
       const dif = r0(a - r), ok = Math.abs(dif) < 0.25;
       filas.push({ n, app: fmtH(a), rec: fmtH(r), ok, favor: Math.sign(r - a), keys: [k], nota: ok ? '' : dif > 0 ? 'Faltan ' + fmtH(dif) + ' · ' + fmtPesos(dif * vh * C[k]) : 'Te pagaron ' + fmtH(-dif) + ' de más' });
     });
-    // descansos cortos (más de 2 h y hasta 7 h entre un horario y el siguiente): se revisa si el recibo los paga al 50%
-    const rg = L.rango || SS.rangoPeriodo(calc.mes || '');
-    const dc = rg && rg.desde ? SSMotor.descansosCortos(SS.D().dias || [], rg.desde, rg.hasta) : { total: 0, lista: [] };
-    if (dc.total > 0) {
-      const r50 = rh.e50 != null || rh.e50n != null ? (rh.e50 || 0) + (rh.e50n || 0) : null, a50 = H.e50 + H.e50n, de = r50 == null ? null : r0(r50 - a50);
-      const coincide = de != null && Math.abs(de - dc.total) < 0.5;
-      filas.push({ n: 'Descansos de 7 h o menos', app: fmtH(dc.total), rec: de == null ? '—' : de > 0 ? '+' + fmtH(de) + ' al 50%' : 'No los paga', ok: coincide ? true : null, coincide: de == null ? null : coincide, favor: 0, info: true, keys: [], dc, de,
-        nota: dc.lista.length + (dc.lista.length === 1 ? ' descanso corto' : ' descansos cortos') + ' (' + dc.lista.map(x => fechaCorta(x.fecha) + ' ' + fmtH(x.horas)).join(', ') + ')' + (de == null ? '' : coincide ? ' · El recibo paga al 50% justo esas horas de más: parece que te pagan los descansos cortos' : ' · Las horas de más al 50% del recibo no coinciden con estos descansos') });
-    }
+    // descansos de 7 h o menos: la app ya los suma al 50% (o al 50% nocturno si caen de 21 a 6)
+    const dc = L.descansoCorto || { total: 0, lista: [] };
+    if (dc.total > 0) filas.push({ n: 'Descansos de 7 h o menos', app: fmtH(dc.total), rec: 'Al 50%', ok: true, coincide: true, favor: 0, info: true, keys: [], dc, de: null, nota: '' });
     const dA = L.desarraigo.dias10 + L.desarraigo.dias20, dR = rq.desarraigo;
     filas.push({ n: 'Desarraigo (días)', app: String(dA), rec: dR == null ? '—' : SS.fmtN(dR), ok: dR == null ? null : dR === dA, favor: dR == null ? 0 : Math.sign(dR - dA), keys: ['desarraigo'], nota: dR != null && dR < dA ? 'Faltan ' + (dA - dR) + (dA - dR === 1 ? ' día' : ' días') : '' });
     filas.push(fMonto('Desarraigo ($)', L.montos.desarraigo || 0, rm.desarraigo, 'desarraigo'));
