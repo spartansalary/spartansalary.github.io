@@ -49,7 +49,7 @@
       const c = SS.cuentas().find(x => x.u === b.dataset.cuenta); if (!c) return;
       const err = $('#eIng'); err.textContent = '';
       await SS.conBoton(b, async () => {
-        try { const s = await SS.llamar('canjearDispositivo', [c.d]); SS.guardarSesion(s, true); SS.snd('login'); await SS.entrar(); }
+        try { const s = await SS.llamar('canjearDispositivo', [c.d]); SS.guardarSesion(s, true); SS.snd('login'); SS.estado.loginNuevo = true; await SS.entrar(); }
         catch (x) { SS.olvidarCuenta(c.u); SS.pantallaIngreso('Volvé a ingresar con tu contraseña', c.u); SS.snd('error'); SS.zumbido(); }
       });
     };
@@ -61,7 +61,7 @@
         try {
           const s = await SS.llamar('login', [f.usuario.value, f.clave.value, f.recordar.checked]);
           SS.guardarSesion(s, f.recordar.checked);
-          SS.snd('login');
+          SS.snd('login'); SS.estado.loginNuevo = true;
           await SS.entrar();
         } catch (x) { errLogin(err, x.message); SS.snd('error'); }
       });

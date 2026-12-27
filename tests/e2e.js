@@ -515,6 +515,18 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   });
 
 
+  await paso('recargar con la sesión abierta: sin pantalla negra; pestaña nueva abre la sección', async () => {
+    await u.goto(B + '#calendario'); await u.waitForSelector('.cal');
+    await u.reload(); await u.waitForSelector('.cal', { timeout: 3000 });
+    const sp = await u.evaluate(() => { const s = document.getElementById('splash'); return !s || s.hidden || getComputedStyle(s).display === 'none'; });
+    if (!sp) throw new Error('se ve la pantalla de carga al recargar');
+    if (await u.$('canvas.lluvia')) throw new Error('lluvia al recargar');
+    const t = await u.context().newPage(); await t.goto(B + '#recibo'); await t.waitForSelector('#rc', { timeout: 8000 });
+    const v = await t.evaluate(() => location.hash + ' ' + document.title); await t.close();
+    if (!/recibo/i.test(v)) throw new Error('pestaña nueva: ' + v);
+  });
+
+
   await browser.close(); srv.close();
   console.log(errores.length ? '\nERRORES:\n' + errores.join('\n') : '\nSin errores');
   process.exit(errores.length ? 1 : 0);

@@ -1029,7 +1029,7 @@ html[data-marca="rojo"] img.casco { content: url(../img/casco-rojo.webp); }
 
 /* ===== Pantalla de carga (igual a Finance) ===== */
 #splash { position: fixed; inset: 0; z-index: 200; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: opacity .3s; }
-#splash[hidden] { display: none; }
+#splash[hidden], html.rapido #splash { display: none; }
 #splash.fuera { opacity: 0; pointer-events: none; }
 .sp-lock { position: absolute; left: 0; right: 0; top: 7%; display: flex; flex-direction: column; align-items: center; gap: .6rem; }
 .sp-ico { position: relative; width: 72px; height: 72px; }

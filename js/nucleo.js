@@ -83,7 +83,7 @@
   SS.olvidarCuenta = u => guardarCuentas(SS.cuentas().filter(c => c.u !== u));
   SS.olvidarSesion = todo => {
     SS.sesion = null; SS.estado.datos = null;
-    try { sessionStorage.removeItem(SES); localStorage.removeItem(SES); if (todo) localStorage.removeItem(DISP); } catch (_) { }
+    try { sessionStorage.removeItem(SES); localStorage.removeItem(SES); sessionStorage.removeItem('ss_datos'); localStorage.removeItem('ss_datos'); if (todo) localStorage.removeItem(DISP); } catch (_) { }
   };
   SS.tokenDispositivo = () => { try { return localStorage.getItem(DISP) || ''; } catch (_) { return ''; } };
 
@@ -383,7 +383,7 @@
   // ---------- datos del usuario ----------
   SS.cargarDatos = async () => {
     const d = await SS.api('inicio');
-    SS.estado.datos = d;
+    SS.estado.datos = d; SS.guardarDatos();
     if (d.usuario) { Object.assign(SS.sesion, d.usuario); SS.guardarSesion(SS.sesion, !!localStorage.getItem('ss_ses')); }
     SS.estado.mesesCargados = {};
     SS.sincronizarCobro();
@@ -455,6 +455,13 @@
     if (b.isConnected) { b.disabled = false; b.textContent = txt0; }
   }
   SS.D = () => SS.estado.datos || {};
+  // copia de los datos en este dispositivo, para abrir al instante al recargar (se borra al cerrar sesión)
+  const DAT = 'ss_datos';
+  const dondeDatos = () => localStorage.getItem(SES) ? localStorage : sessionStorage;
+  SS.guardarDatos = () => { try { const d = SS.estado.datos; if (d && SS.sesion) dondeDatos().setItem(DAT, JSON.stringify({ u: SS.sesion.usuario, d })); } catch (_) { } };
+  SS.datosGuardados = () => { try { const x = JSON.parse(sessionStorage.getItem(DAT) || localStorage.getItem(DAT) || 'null'); return x && SS.sesion && x.u === SS.sesion.usuario ? x.d : null; } catch (_) { return null; } };
+  window.addEventListener('pagehide', SS.guardarDatos);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') SS.guardarDatos(); });
   /** Perfil para los cálculos: suma la fecha de ingreso (la antigüedad se cuenta sola mes a mes). */
   /** 1 = cobra a mes vencido (en enero, las horas de diciembre); 0 = cobra en el mismo mes. */
   /** Día en que empieza el período de horas (1 = mes calendario; 16 = del 16 de un mes al 15 del siguiente). */

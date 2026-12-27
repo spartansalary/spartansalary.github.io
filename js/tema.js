@@ -13,3 +13,6 @@
     document.head.appendChild(l);
   }
 } catch (e) {} })();
+
+// al recargar con la sesión abierta y datos guardados no se muestra la pantalla de carga (la app pinta lo último al instante)
+try { if ((sessionStorage.getItem('ss_ses') || localStorage.getItem('ss_ses')) && (sessionStorage.getItem('ss_datos') || localStorage.getItem('ss_datos'))) document.documentElement.classList.add('rapido'); } catch (_) { }

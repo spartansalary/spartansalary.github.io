@@ -3,23 +3,34 @@
   'use strict';
   const SS = window.SS;
 
-  SS.entrar = async () => {
+  SS.entrar = async (yaPintado) => {
     const ok = await SS.pedirPermisos();
     if (!ok) return;
-    SS.pantallaCargando();
+    if (!yaPintado) SS.pantallaCargando();
     try { await SS.cargarDatos(); }
     catch (e) { if (!SS.sesion) return; SS.pantallaIngreso(e.message); return; }
-    SS.ir();
+    // administradores: la lluvia de código solo al iniciar sesión (no al recargar); tapa la pantalla antes de pintar el inicio
+    const lluvia = SS.esAdmin() && SS.estado.loginNuevo;
+    SS.estado.loginNuevo = false;
+    if (lluvia) { try { SS.lluvia(); } catch (_) { } }
+    if (yaPintado) { if (!/^#?cargar/.test(location.hash) && !document.querySelector('.hoja')) SS.ir(); } else SS.ir();
     SS.refrescarAvisos(); SS.latidos(); SS.ubicacionAlAbrir(); SS.pushRefrescar();
-    // administradores: lluvia de código después de la carga (una vez por apertura; se corta sola a los 3,5 s)
-    try {
-      if (SS.esAdmin() && !sessionStorage.getItem('ss_lluvia')) { sessionStorage.setItem('ss_lluvia', '1'); await SS.splashFin(); SS.lluvia(); }
-    } catch (_) { }
   };
 
   SS.iniciar = async () => {
     SS.aplicarTema();
-    if (SS.sesion && SS.sesion.token) {
+    // al recargar con la sesión abierta: se muestra enseguida lo último que había (sin pantalla negra) y se actualiza de fondo
+    const copia = SS.sesion && SS.sesion.token ? SS.datosGuardados() : null;
+    const sp = document.getElementById('splash');
+    if (copia && sp) sp.hidden = true;
+    document.documentElement.classList.remove('rapido');
+    if (copia) {
+      SS.estado.datos = copia; SS.estado.mesesCargados = {};
+      SS.ir();
+      try { const u = await SS.llamar('validarSesion', [SS.sesion.token]); Object.assign(SS.sesion, u); return SS.entrar(true); }
+      catch (_) { SS.estado.datos = null; SS.pantallaCargando(); }
+    }
+    if (!copia && SS.sesion && SS.sesion.token) {
       SS.pantallaCargando();
       try { const u = await SS.llamar('validarSesion', [SS.sesion.token]); Object.assign(SS.sesion, u); return SS.entrar(); }
       catch (_) { /* sesión vencida: se prueba con el dispositivo recordado */ }
