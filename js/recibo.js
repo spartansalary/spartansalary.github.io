@@ -271,7 +271,15 @@
         ${datos ? (() => { const fv = filas.filter(f => f.ok === false && f.favor > 0 && !f.total), cn = filas.filter(f => f.ok === false && f.favor < 0 && !f.total);
           const it = f => `<li><b>${esc(f.n)}</b>${f.nota ? ' · ' + esc(f.nota) : ': el recibo dice ' + f.rec + ' y la app ' + f.app}</li>`;
           const inf = filas.filter(f => f.info && f.coincide != null);
-          const cajaInf = inf.map(f => `<div class="inf"><b>${esc(f.n)}</b><ul><li>${esc(f.nota)}</li></ul></div>`).join('');
+          const cajaInf = inf.map(f => {
+            // un chip por día (si hay dos descansos el mismo día se suman), el total y si coincide con el recibo
+            const porDia = {}; f.dc.lista.forEach(x => porDia[x.fecha] = (porDia[x.fecha] || 0) + x.horas);
+            const dias = Object.keys(porDia).sort();
+            return `<div class="inf dc-box"><div class="dc-cab"><b>${esc(f.n)}</b><span class="dc-tot">Total <b>${fmtH(f.dc.total)}</b></span></div>
+              <div class="dc-sub">${dias.length} ${dias.length === 1 ? 'día' : 'días'}</div>
+              <div class="dc-chips">${dias.map(d => `<span class="dc-chip">Día ${Number(d.slice(8))} <b>${fmtH(porDia[d])}</b></span>`).join('')}</div>
+              <div class="dc-est ${f.coincide ? 'si' : 'no'}">${f.coincide ? '✓ Coincide: el recibo te pagó esas ' + fmtH(f.dc.total) + ' al 50%' : '✕ No coincide: el recibo paga ' + (f.de > 0 ? fmtH(f.de) + ' de más al 50%' : 'las mismas horas al 50% que la app')}</div></div>`;
+          }).join('');
           return fv.length || cn.length || inf.length ? `<div class="g12 rc-fav">${fv.length ? `<div class="fav"><b>A favor tuyo</b><ul>${fv.map(it).join('')}</ul></div>` : ''}${cn.length ? `<div class="con"><b>En contra tuyo</b><ul>${cn.map(it).join('')}</ul></div>` : ''}${cajaInf}</div>`
             : '<div class="g12 rc-fav"><div class="fav"><b>Todo coincide</b><ul><li>Lo que leyó del recibo coincide con lo que calculó la app.</li></ul></div></div>'; })() : ''}
         <section class="c ${datos ? 'g12 rc-app' : 'g7 col'}">${datos ? `<div class="tit"><span class="k">Según la app</span><span class="sub">Lo que calculó con tus días cargados</span></div>` : ''}<div class="rc-app-in"><div class="cmp-t cmp-cab"><span>Concepto</span><span>La app calculó</span><span>El recibo dice</span><span></span></div>
@@ -370,7 +378,7 @@
     if (dc.total > 0) {
       const r50 = rh.e50 != null || rh.e50n != null ? (rh.e50 || 0) + (rh.e50n || 0) : null, a50 = H.e50 + H.e50n, de = r50 == null ? null : r0(r50 - a50);
       const coincide = de != null && Math.abs(de - dc.total) < 0.5;
-      filas.push({ n: 'Descansos de 7 h o menos', app: fmtH(dc.total), rec: de == null ? '—' : de > 0 ? '+' + fmtH(de) + ' al 50%' : 'No los paga', ok: coincide ? true : null, coincide: de == null ? null : coincide, favor: 0, info: true, keys: [],
+      filas.push({ n: 'Descansos de 7 h o menos', app: fmtH(dc.total), rec: de == null ? '—' : de > 0 ? '+' + fmtH(de) + ' al 50%' : 'No los paga', ok: coincide ? true : null, coincide: de == null ? null : coincide, favor: 0, info: true, keys: [], dc, de,
         nota: dc.lista.length + (dc.lista.length === 1 ? ' descanso corto' : ' descansos cortos') + ' (' + dc.lista.map(x => fechaCorta(x.fecha) + ' ' + fmtH(x.horas)).join(', ') + ')' + (de == null ? '' : coincide ? ' · El recibo paga al 50% justo esas horas de más: parece que te pagan los descansos cortos' : ' · Las horas de más al 50% del recibo no coinciden con estos descansos') });
     }
     const dA = L.desarraigo.dias10 + L.desarraigo.dias20, dR = rq.desarraigo;

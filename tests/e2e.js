@@ -478,6 +478,25 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   });
 
 
+  await paso('recibo: descansos de 7 h o menos', async () => {
+    await w.goto(B + '#inicio'); await w.waitForTimeout(400);
+    await w.evaluate(async () => {
+      const D = SS.D();
+      for (const f of ['2027-02-10', '2027-02-11', '2027-02-12']) {
+        const d = { fecha: f, turno: 'dia', clase: 'pozo', lugar: 'Pozo', alojamiento: 'trailer', nota: '', tramos: [{ desde: '05:00', hasta: '08:00', tipo: 'viaje' }, { desde: '08:00', hasta: '20:00', tipo: 'trabajo' }, { desde: '20:00', hasta: '22:00', tipo: 'viaje' }] };
+        await SS.api('guardarDia', d); D.dias = (D.dias || []).filter(x => x.fecha !== f).concat([d]);
+      }
+      D.dias.sort((a, b) => a.fecha.localeCompare(b.fecha));
+      const L = SS.calcularMes('2027-02').liquidacion;
+      SS.D().recibos = await SS.api('guardarRecibo', { periodo: '2027-02', horas: { e50: L.horas.e50 + 14, e50n: L.horas.e50n }, montos: {}, cantidades: {}, conceptos: [], bruto: 1, neto: 0 }, {});
+    });
+    await w.goto(B + '#recibo?m=2027-02'); await w.waitForSelector('.dc-box'); await w.waitForTimeout(300);
+    const t = await w.$eval('.dc-box', x => x.textContent);
+    if (!/Total\s*14 h/.test(t) || !/Coincide/.test(t)) throw new Error('descansos: ' + t);
+    await (await w.$('.rc-fav')).screenshot({ path: (process.env.SHOTS || '/tmp') + '/63-descansos.png' });
+  });
+
+
   await browser.close(); srv.close();
   console.log(errores.length ? '\nERRORES:\n' + errores.join('\n') : '\nSin errores');
   process.exit(errores.length ? 1 : 0);
