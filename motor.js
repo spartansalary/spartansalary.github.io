@@ -311,11 +311,16 @@
       }
     });
     seg.sort((x, y) => x.a - y.a);
-    const lista = [];
+    // cada descanso cuenta para el día en que empieza (el del tramo que termina antes);
+    // un día entra en la lista solo si la suma de sus descansos no pasa de `max` horas
+    const porDia = {};
+    let ant = seg[0];
     for (let i = 1; i < seg.length; i++) {
-      const fin = Math.max(...seg.slice(0, i).map(x => x.b)), g = seg[i].a - fin;
-      if (g > min + 1e-9 && g <= max + 1e-9) lista.push({ fecha: seg[i].fecha, horas: r2(g) });
+      const g = seg[i].a - ant.b;
+      if (g > min + 1e-9) porDia[ant.fecha] = (porDia[ant.fecha] || 0) + g;
+      if (seg[i].b > ant.b) ant = seg[i];
     }
+    const lista = Object.keys(porDia).sort().filter(f => porDia[f] <= max + 1e-9).map(f => ({ fecha: f, horas: r2(porDia[f]) }));
     return { lista, total: r2(lista.reduce((s, x) => s + x.horas, 0)) };
   }
   const API = { descansosCortos, valorBono, rangoPeriodo, aniosCumplidos, descuentos, partirTramos, clasificarDia, valorHora, liquidar, tipoDelDia, claseSugerida, claseEfectiva, sueldoDe, calcularMes, COEF };

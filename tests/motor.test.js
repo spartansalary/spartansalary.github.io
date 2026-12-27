@@ -110,4 +110,11 @@ t('licencia: se descuenta el día (fijo ÷ 30) y se paga el valor por día', () 
   assert.equal(M.calcularMes('2026-02', regs, conPres, []).liquidacion.montos.presentismo, 0);
   assert.ok(M.calcularMes('2026-02', [{ fecha: '2026-02-03', clase: 'licencia', lugar: 'Mudanza', tramos: [] }], conPres, []).liquidacion.montos.presentismo > 0);
 });
+t('descansos cortos: cuentan para el día en que empiezan y por día suman hasta 7 h', () => {
+  const T = (d, h, tipo) => ({ desde: d, hasta: h, tipo: tipo || 'trabajo' });
+  const r = M.descansosCortos([
+    { fecha: '2027-08-12', tramos: [T('00:00', '09:00'), T('09:00', '16:00', 'descanso'), T('16:00', '21:00'), T('21:00', '00:00', 'descanso')] },
+    { fecha: '2027-08-13', tramos: [T('00:00', '09:00'), T('09:00', '16:00', 'descanso'), T('16:00', '00:00')] }], '2027-08-01', '2027-08-31');
+  assert.deepEqual(r.lista, [{ fecha: '2027-08-13', horas: 7 }]); assert.equal(r.total, 7);
+});
 console.log(n + ' pruebas OK');
