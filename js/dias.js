@@ -369,7 +369,7 @@
           <button type="button" class="hora-btn" data-hora="${i}" data-c="hasta" aria-label="Hasta ${t.hasta}">${esc(t.hasta)}${x && x.b > 1440 && aMin(t.hasta) !== 0 ? '<sup>+1</sup>' : ''}</button>
           <span class="dur num">${x ? SS.fmtN((x.b - x.a) / 60) + ' h' : ''}</span>
           <button type="button" class="btn-ic" data-quitar="${i}" aria-label="Quitar horario">${SS.ic.x}</button></div>`; }).join('') || '<p class="vacio" style="padding:14px">Sin horarios. Usá un atajo o agregá uno.</p>'}</div>
-        <div class="chips" style="margin-top:10px"><button type="button" class="chip" data-agregar="trabajo">+ Trabajo</button><button type="button" class="chip" data-agregar="viaje">+ Viaje</button>
+        <div class="chips" style="margin-top:10px"><button type="button" class="chip" data-agregar="trabajo">+ Trabajo</button><button type="button" class="chip" data-agregar="viaje">+ Viaje</button><button type="button" class="chip" data-agregar="descanso">+ Descanso</button>
           <span style="flex:1"></span><span class="atajos"><span class="sub">Atajos:</span><button type="button" class="chip" data-preset="dia">Día 08–20</button><button type="button" class="chip" data-preset="noche">Noche 20–08</button></span></div>
         <p class="sub" style="margin-top:8px">Los atajos cambian solo las horas de trabajo: los viajes quedan como están.</p>`}
         <label class="campo" style="margin-top:10px"><span>Nota (opcional)</span><input class="in" name="nota" maxlength="300" value="${esc(st.nota || '')}"></label>
@@ -551,8 +551,11 @@
       else if (ds.tipo) { const t = st.tramos[+ds.tipo]; t.tipo = SIG_TR[t.tipo] || 'viaje'; repintar(); }
       else if (ds.quitar) { st.tramos.splice(+ds.quitar, 1); activo = -1; repintar(); }
       else if (ds.agregar) {
-        const u = st.tramos[st.tramos.length - 1], ini = u ? u.hasta : '08:00';
-        st.tramos.push({ desde: ini, hasta: deMin(aMin(ini) + 120), tipo: ds.agregar }); activo = st.tramos.length - 1; repintar();
+        // el bloque nuevo va en el primer hueco libre entre los horarios cargados, con ese horario; si no hay hueco, va al final (2 h)
+        const ab = absolutos(st.tramos), hueco = ab.findIndex((x, i) => ab[i + 1] && ab[i + 1].a > x.b);
+        if (hueco >= 0) { st.tramos.splice(hueco + 1, 0, { desde: deMin(ab[hueco].b), hasta: deMin(ab[hueco + 1].a), tipo: ds.agregar }); activo = hueco + 1; }
+        else { const u = st.tramos[st.tramos.length - 1], ini = u ? u.hasta : '08:00'; st.tramos.push({ desde: ini, hasta: deMin(aMin(ini) + 120), tipo: ds.agregar }); activo = st.tramos.length - 1; }
+        repintar();
       }
       else if (ds.preset) { aplicarPreset(ds.preset); activo = -1; repintar(); }
       else if (ds.copiar) { copiar(ds.copiar); }

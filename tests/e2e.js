@@ -469,6 +469,15 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   });
 
 
+  await paso('bloque nuevo en el hueco libre (+ Descanso)', async () => {
+    await w.goto(B + '#cargar?f=2027-01-20'); await w.waitForSelector('[data-clase=pozo]'); await w.click('[data-clase=pozo]'); await w.click('[data-turno=noche]'); await w.waitForTimeout(200);
+    await w.click('[data-agregar=descanso]'); await w.waitForTimeout(200);
+    const t = await w.$$eval('.tramo2', fs => fs.map(f => f.querySelector('.tipo-t').textContent.trim() + ' ' + [...f.querySelectorAll('.hora-btn')].map(b => b.textContent.trim()).join('-')));
+    if (!t.some(x => /Descanso 10:00-18:00/.test(x))) throw new Error('bloques: ' + t.join(' | '));
+    await foto(w, '62-web-descanso-hueco');
+  });
+
+
   await browser.close(); srv.close();
   console.log(errores.length ? '\nERRORES:\n' + errores.join('\n') : '\nSin errores');
   process.exit(errores.length ? 1 : 0);
