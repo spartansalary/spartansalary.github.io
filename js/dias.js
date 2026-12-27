@@ -554,6 +554,14 @@
         // el bloque nuevo va en el primer hueco libre entre los horarios cargados, con ese horario; si no hay hueco, va al final (2 h)
         const ab = absolutos(st.tramos), hueco = ab.findIndex((x, i) => ab[i + 1] && ab[i + 1].a > x.b);
         if (hueco >= 0) { st.tramos.splice(hueco + 1, 0, { desde: deMin(ab[hueco].b), hasta: deMin(ab[hueco + 1].a), tipo: ds.agregar }); activo = hueco + 1; }
+        else if (ab.length && ab[ab.length - 1].b % 1440 !== 0) {
+          // sin hueco en el medio: va desde el último horario hasta las 00:00 (fin del día)
+          const fin = ab[ab.length - 1].b; st.tramos.push({ desde: deMin(fin), hasta: deMin(Math.ceil(fin / 1440) * 1440), tipo: ds.agregar }); activo = st.tramos.length - 1;
+        }
+        else if (ab.length && ab[0].a % 1440 !== 0) {
+          // el día termina a las 00:00: va desde las 00:00 hasta el primer horario
+          st.tramos.unshift({ desde: '00:00', hasta: deMin(ab[0].a), tipo: ds.agregar }); activo = 0;
+        }
         else { const u = st.tramos[st.tramos.length - 1], ini = u ? u.hasta : '08:00'; st.tramos.push({ desde: ini, hasta: deMin(aMin(ini) + 120), tipo: ds.agregar }); activo = st.tramos.length - 1; }
         repintar();
       }
