@@ -35,7 +35,8 @@
   // Clasifica las horas de UN día del calendario.
   // dia = { tramos:[{a,b,tipo}], turno:'dia'|'noche'|'base', clase:'normal'(base)|'pozo'|'subida'|'bajada'|'feriado'|'franco_trabajado', alojamiento:'hotel'|'trailer'|'casa' }
   function clasificarDia(dia) {
-    const tr = dia.tramos.slice().sort((x, y) => x.a - y.a);
+    // el descanso que se marca en el día no se paga: solo queda anotado
+    const tr = dia.tramos.filter(t => t.tipo !== 'descanso').sort((x, y) => x.a - y.a);
     const res = { normales: 0, e50: 0, e50n: 0, e100: 0, e100n: 0, viaje: 0, total: 0 };
     const noct = (a, b) => NOCHE.reduce((s, [c, d]) => s + solapa(a, b, c, d), 0);
     // la subida se liquida como un día normal; solo es al 100% si subís en tu franco (eso llega como 'franco_trabajado')
@@ -295,6 +296,28 @@
     return { dias, liquidacion: liq };
   }
 
-  const API = { valorBono, rangoPeriodo, aniosCumplidos, descuentos, partirTramos, clasificarDia, valorHora, liquidar, tipoDelDia, claseSugerida, claseEfectiva, sueldoDe, calcularMes, COEF };
+  /** Descansos cortos entre turnos: los huecos de más de 2 h y hasta 7 h entre el fin de un horario y el comienzo del siguiente (aunque sea de otro día). */
+  function descansosCortos(registros, desde, hasta, max, min) {
+    max = max == null ? 7 : max; min = min == null ? 2 : min;
+    const dia0 = new Date(desde + 'T12:00:00');
+    const idx = f => Math.round((new Date(f + 'T12:00:00') - dia0) / 864e5);
+    const seg = [];
+    registros.filter(r => r.fecha >= desde && r.fecha <= hasta && (r.tramos || []).length).sort((x, y) => x.fecha.localeCompare(y.fecha)).forEach(r => {
+      let off = 0, fin = -1;
+      for (const t of r.tramos) {
+        let a = h(t.desde) + off; if (a < fin - 1e-9) { off += 24; a += 24; }
+        let b = h(t.hasta) + off; if (b <= a) b += 24; fin = b;
+        if (t.tipo !== 'descanso') seg.push({ a: a + idx(r.fecha) * 24, b: b + idx(r.fecha) * 24, fecha: r.fecha });
+      }
+    });
+    seg.sort((x, y) => x.a - y.a);
+    const lista = [];
+    for (let i = 1; i < seg.length; i++) {
+      const fin = Math.max(...seg.slice(0, i).map(x => x.b)), g = seg[i].a - fin;
+      if (g > min + 1e-9 && g <= max + 1e-9) lista.push({ fecha: seg[i].fecha, horas: r2(g) });
+    }
+    return { lista, total: r2(lista.reduce((s, x) => s + x.horas, 0)) };
+  }
+  const API = { descansosCortos, valorBono, rangoPeriodo, aniosCumplidos, descuentos, partirTramos, clasificarDia, valorHora, liquidar, tipoDelDia, claseSugerida, claseEfectiva, sueldoDe, calcularMes, COEF };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else raiz.SSMotor = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

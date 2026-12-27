@@ -4,6 +4,8 @@
   const SS = window.SS, { esc, fmtH, nombreMes, hoyISO, masDias, fechaLarga, fechaCorta, pad, diasDelMes, MES_C } = SS;
 
   // ================= CALENDARIO =================
+  // tipos de horario: tocando el botón se pasa de uno a otro. El descanso pago se liquida al 50% (al 100% en feriado o franco)
+  const TIPO_TR = { trabajo: '🛠️ Trabajo', viaje: '🚐 Viaje', descanso: '😴 Descanso' }, SIG_TR = { trabajo: 'viaje', viaje: 'descanso', descanso: 'trabajo' }, NOM_TR = { trabajo: 'Trabajo', viaje: 'Viaje', descanso: 'Descanso pago' };
   const CL_NOM = { normal: 'Base', pozo: 'Pozo', subida: 'Subida', bajada: 'Bajada', feriado: 'Feriado', franco_trabajado: 'Franco trabajado', licencia: 'Licencia', compensatorio: 'Compensatorio' };
   const VI_NOM = { v8: 'Vianda 8 h', v10: 'Vianda 10 h', desayuno: 'Desayuno', merienda: 'Merienda', v22: 'Vianda 22 h' };
   SS.pantallas.calendario = async (p) => {
@@ -32,8 +34,9 @@
       if (r && r.clase === 'compensatorio') return 'comp';
       if (c && c.total > 0) {
         const cl = (r && r.clase) || c.clase;
-        if (c.clase === 'franco_trabajado' || cl === 'franco_trabajado') return 'ft';
+        // la subida (aunque caiga en franco, como la de noche el día antes del diagrama) se ve como subida, no como franco trabajado
         if (cl === 'subida') return 'sub'; if (cl === 'bajada') return 'baj';
+        if (c.clase === 'franco_trabajado' || cl === 'franco_trabajado') return 'ft';
         if (c.clase === 'feriado') return 'fer';
         return (r ? r.turno : c.turno) === 'noche' ? 'noche' : 'dia';
       }
@@ -94,7 +97,7 @@
         ${fer ? `<p class="sub" style="margin:6px 0 0">📅 ${esc(fer.nombre)}</p>` : ''}
         ${r ? `<div class="chips" style="margin:12px 0 4px"><span class="chip">${esc(CL_NOM[r.clase] || r.clase)}</span><span class="chip">Turno ${r.turno === 'noche' ? 'noche' : 'día'}</span><span class="chip">${esc({ casa: 'Casa', hotel: 'Hotel', trailer: 'Tráiler' }[r.alojamiento] || r.alojamiento)}</span></div>
           <div style="margin:10px 0">${lineaTiempo(r.tramos)}</div>
-          ${r.tramos.map(x => `<div class="fila"><span>${x.tipo === 'viaje' ? '🚐 Viaje' : '🛠️ Trabajo'}</span><b class="num">${esc(x.desde)} – ${esc(x.hasta)}</b></div>`).join('')}`
+          ${r.tramos.map(x => `<div class="fila"><span>${TIPO_TR[x.tipo] || TIPO_TR.trabajo}</span><b class="num">${esc(x.desde)} – ${esc(x.hasta)}</b></div>`).join('')}`
           : `<p class="vacio" style="padding:18px 6px">No cargaste horas este día.</p>`}
         ${det ? `<div style="margin-top:12px">${det}</div>` : ''}
         ${r && r.nota ? `<p class="sub">📝 ${esc(r.nota)}</p>` : ''}
@@ -167,7 +170,7 @@
     let marcas = '';
     for (let m = 0; m <= total; m += total > 1440 ? 240 : 180) marcas += `<span class="lt-m" style="left:${pos(m)}">${pad((m / 60) % 24)}</span>`;
     const noche = [[0, 360], [1260, 1800], [2700, 3240]].filter(([a]) => a < total).map(([a, b]) => `<i class="lt-n" style="left:${pos(a)};width:calc(${pos(Math.min(b, total))} - ${pos(a)})"></i>`).join('');
-    const bloques = ab.map(x => `<button type="button" class="lt-b ${x.tipo}${activo === x.i ? ' on' : ''}" data-tramo="${x.i}" style="left:${pos(x.a)};width:calc(${pos(x.b)} - ${pos(x.a)})" title="${x.tipo === 'viaje' ? 'Viaje' : 'Trabajo'} ${deMin(x.a)}–${deMin(x.b)}"><span>${((x.b - x.a) / 60).toLocaleString('es-AR', { maximumFractionDigits: 2 })} h</span></button>`).join('');
+    const bloques = ab.map(x => `<button type="button" class="lt-b ${x.tipo}${activo === x.i ? ' on' : ''}" data-tramo="${x.i}" style="left:${pos(x.a)};width:calc(${pos(x.b)} - ${pos(x.a)})" title="${NOM_TR[x.tipo] || 'Trabajo'} ${deMin(x.a)}–${deMin(x.b)}"><span>${((x.b - x.a) / 60).toLocaleString('es-AR', { maximumFractionDigits: 2 })} h</span></button>`).join('');
     return `<div class="lt" aria-hidden="true">${noche}${fin > 1440 ? `<i class="lt-24" style="left:${pos(1440)}"><em>00 h</em></i>` : ''}${bloques}</div><div class="lt-esc">${marcas}</div>`;
   }
   /** Tabla de lo que se cobra por un día clasificado, al valor hora del mes. */
@@ -193,10 +196,11 @@
   function explicacion(st, c) {
     const rango = t => t.desde + ' a ' + t.hasta;
     const lista = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1] : a[0] || '';
-    const tr = st.tramos.filter(t => t.tipo === 'trabajo').map(rango), vi = st.tramos.filter(t => t.tipo === 'viaje').map(rango);
+    const tr = st.tramos.filter(t => t.tipo === 'trabajo').map(rango), vi = st.tramos.filter(t => t.tipo === 'viaje').map(rango); const de = st.tramos.filter(t => t.tipo === 'descanso').map(rango);
     const p = [];
     if (tr.length) p.push('Trabajo de ' + lista(tr) + '.');
     if (vi.length) p.push('Viaje de ' + lista(vi) + ', que cuenta como extra.');
+    if (de.length) p.push('Descanso pago de ' + lista(de) + ': no entra en el básico y se paga como extra.');
     if (c.e100 + c.e100n > 0 && !(c.e50 + c.e50n)) p.push('Todas las horas van al 100%.');
     else if (c.normales) p.push(c.e50 + c.e50n ? 'Las primeras ' + SS.fmtN(c.normales) + ' h van en el básico y el resto al 50%.' : 'Las ' + SS.fmtN(c.normales) + ' h van en el básico, sin extras.');
     if (c.e50n + c.e100n) p.push(SS.fmtN(c.e50n + c.e100n) + ' h caen de noche (21 a 6) y se pagan como nocturnas.');
@@ -274,7 +278,7 @@
     const esFranco = () => (SS.tipoDia(st.fecha) || {}).tipo === 'franco';
     const avisoClase = () => {
       const ef = SSMotor.claseEfectiva(st.fecha, st.clase, D.diagrama || [], (D.config || {}).feriados || []);
-      if (st.clase === 'subida') return ef === 'franco_trabajado' ? '<span class="tag n">Subís en tu franco: se paga al 100%</span>' : ef === 'feriado' ? '<span class="tag n">Es feriado: al 100%</span>' : '<span class="tag">Subida en día de trabajo: se liquida normal</span>';
+      if (st.clase === 'subida') return ef === 'franco_trabajado' ? '<span class="tag n">Subís en tu franco: se paga al 100% (no cuenta como franco trabajado)</span>' : ef === 'feriado' ? '<span class="tag n">Es feriado: al 100%</span>' : '<span class="tag">Subida en día de trabajo: se liquida normal</span>';
       if (st.clase === 'bajada') return ef === 'franco_trabajado' ? '<span class="tag n">Bajás en tu franco: se paga al 100%</span>' : ef === 'feriado' ? '<span class="tag n">Es feriado: al 100%</span>' : '<span class="tag">Bajada en día de trabajo: se liquida normal</span>';
       if ((st.clase === 'normal' || st.clase === 'pozo') && ef === 'feriado') return '<span class="tag n">Es feriado: al 100%</span>';
       if ((st.clase === 'normal' || st.clase === 'pozo') && esFranco()) return '<span class="tag">Según tu diagrama es franco. Si trabajaste, elegí "Franco trabajado".</span>';
@@ -359,7 +363,7 @@
         <div class="tit" style="margin:18px 0 8px"><p class="k" style="margin:0">Horarios</p><span class="sub">${SS.fmtN(ab.reduce((s, x) => s + (x.b - x.a), 0) / 60)} h en total</span></div>
         ${st.tramos.length ? lineaTiempo(st.tramos, activo) : ''}
         <div class="tramos">${st.tramos.map((t, i) => { const x = ab[i]; return `<div class="tramo2${activo === i ? ' on' : ''}" data-fila="${i}">
-          <button type="button" class="tipo-t ${t.tipo}" data-tipo="${i}" aria-label="Cambiar a ${t.tipo === 'viaje' ? 'trabajo' : 'viaje'}">${t.tipo === 'viaje' ? '🚐 Viaje' : '🛠️ Trabajo'}</button>
+          <button type="button" class="tipo-t ${t.tipo}" data-tipo="${i}" aria-label="Cambiar a ${(NOM_TR[SIG_TR[t.tipo] || 'viaje']).toLowerCase()}">${TIPO_TR[t.tipo] || TIPO_TR.trabajo}</button>
           <button type="button" class="hora-btn" data-hora="${i}" data-c="desde" aria-label="Desde ${t.desde}">${esc(t.desde)}</button>
           <span class="flecha" aria-hidden="true">→</span>
           <button type="button" class="hora-btn" data-hora="${i}" data-c="hasta" aria-label="Hasta ${t.hasta}">${esc(t.hasta)}${x && x.b > 1440 && aMin(t.hasta) !== 0 ? '<sup>+1</sup>' : ''}</button>
@@ -544,7 +548,7 @@
       if (ds.clase) { if (st.clase !== ds.clase) { st.clase = ds.clase; aplicarTipo(ds.clase); activo = -1; } repintar(); }
       else if (ds.turno) { if (st.turno !== ds.turno) { st.turno = ds.turno; if ((DEF_TIPO[st.clase] || {}).porTurno) { aplicarTipo(st.clase, ds.turno); activo = -1; } } repintar(); }
       else if (ds.aloj) { st.alojamiento = ds.aloj; repintar(); }
-      else if (ds.tipo) { const t = st.tramos[+ds.tipo]; t.tipo = t.tipo === 'viaje' ? 'trabajo' : 'viaje'; repintar(); }
+      else if (ds.tipo) { const t = st.tramos[+ds.tipo]; t.tipo = SIG_TR[t.tipo] || 'viaje'; repintar(); }
       else if (ds.quitar) { st.tramos.splice(+ds.quitar, 1); activo = -1; repintar(); }
       else if (ds.agregar) {
         const u = st.tramos[st.tramos.length - 1], ini = u ? u.hasta : '08:00';
@@ -564,7 +568,8 @@
             const fp = (D2.francos || []).filter(x => x.estado === 'pendiente').sort((a, b) => a.fecha.localeCompare(b.fecha))[0];
             if (fp) { D2.francos = await SS.api('guardarFranco', { id: fp.id, fecha: fp.fecha, arreglo: fp.arreglo, compensada: st.fecha, nota: fp.nota || '' }); SS.toast('Compensatorio guardado: se usó el franco del ' + fechaCorta(fp.fecha)); SS.estado.mes = st.fecha.slice(0, 7); SS.estado.diaSel = st.fecha; location.hash = 'calendario'; return; }
           }
-          if (SSMotor.claseEfectiva(st.fecha, st.clase, D.diagrama || [], []) === 'franco_trabajado' && !(D2.francos || []).some(x => x.fecha === st.fecha)) {
+          // subir en tu franco (ej.: la subida de noche el día antes del diagrama) se paga al 100%, pero no deja un franco a favor
+          if (st.clase !== 'subida' && SSMotor.claseEfectiva(st.fecha, st.clase, D.diagrama || [], []) === 'franco_trabajado' && !(D2.francos || []).some(x => x.fecha === st.fecha)) {
             SS.toast('Día guardado. Ahora contanos cómo te lo compensan.');
             location.hash = 'francos?nuevo=1&f=' + st.fecha; return;
           }

@@ -456,6 +456,19 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   });
 
 
+  await paso('subida en franco: no pide arreglo de franco y descanso pago al 50%', async () => {
+    const f = await u.evaluate(() => { for (let i = 1; i < 60; i++) { const d = SS.masDias('2026-12-01', i); const t = SS.tipoDia(d); if (t && t.tipo === 'franco' && !(SS.D().dias || []).some(x => x.fecha === d)) return d; } return null; });
+    if (!f) throw new Error('sin franco libre');
+    await u.goto(B + '#cargar?f=' + f); await u.waitForSelector('[data-clase=subida]'); await u.click('[data-clase=subida]'); await u.waitForTimeout(200);
+    await u.click('[data-guardar]'); await u.waitForFunction(() => location.hash === '#calendario', null, { timeout: 15000 });
+    if ((await u.evaluate(fe => (SS.D().francos || []).some(x => x.fecha === fe), f))) throw new Error('la subida quedó como franco a favor');
+    const c = await u.evaluate(() => SSMotor.clasificarDia({ tramos: [{ a: 8, b: 12, tipo: 'trabajo' }, { a: 12, b: 19, tipo: 'descanso' }, { a: 19, b: 23, tipo: 'trabajo' }], turno: 'dia', clase: 'normal' }));
+    if (c.normales !== 8 || c.e50 + c.e50n !== 0 || c.total !== 8) throw new Error('descanso: ' + JSON.stringify(c));
+    const dc = await u.evaluate(() => SSMotor.descansosCortos([{ fecha: '2026-03-01', tramos: [{ desde: '08:00', hasta: '20:00', tipo: 'trabajo' }, { desde: '20:00', hasta: '22:00', tipo: 'viaje' }] }, { fecha: '2026-03-02', tramos: [{ desde: '05:00', hasta: '08:00', tipo: 'viaje' }, { desde: '08:00', hasta: '20:00', tipo: 'trabajo' }] }], '2026-03-01', '2026-03-31'));
+    if (dc.total !== 7 || dc.lista.length !== 1) throw new Error('descansos cortos: ' + JSON.stringify(dc));
+  });
+
+
   await browser.close(); srv.close();
   console.log(errores.length ? '\nERRORES:\n' + errores.join('\n') : '\nSin errores');
   process.exit(errores.length ? 1 : 0);

@@ -1567,3 +1567,7 @@ html[data-tema="dia"] .va-bar i.k-noche, html[data-tema="dia"] .va-bar i.k-lic, 
 html[data-tema="dia"] .va-bar i.k-noche, html[data-tema="dia"] .va-bar i.k-lic, html[data-tema="dia"] .va-bar i.k-ft, html[data-tema="dia"] .va-bar i.k-comp { color: #fff; } html[data-tema="dia"] .va-bar i.k-franco { color: #0B120E; }
 .va-bar i.k-noche { --kc: #3B6FD6; color: #fff !important; } .va-ley .lc.k-noche { --kc: #3B6FD6; }
 .va-bar i.k-franco { --kc: #8C99A5; color: #0B120E !important; } .va-ley .lc.k-franco { --kc: #8C99A5; }
+/* horario de descanso pago */
+.lt-b.descanso { background: #8C99A5; color: #0B120E; }
+.tipo-t.descanso { border-color: color-mix(in srgb, #8C99A5 60%, transparent); background: color-mix(in srgb, #8C99A5 16%, var(--s2)); }
+.rc-fav .inf { background: color-mix(in srgb, #3B6FD6 9%, var(--s1)); border-color: color-mix(in srgb, #3B6FD6 40%, transparent); } .rc-fav .inf > b { color: #6E94E6; } html[data-tema="dia"] .rc-fav .inf > b { color: #2F5BBF; }

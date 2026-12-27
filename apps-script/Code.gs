@@ -1623,7 +1623,7 @@ function validarTramos_(tramos) {
   return tramos.map(t => {
     const ok = x => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(x)) || String(x) === '24:00';
     if (!ok(t.desde) || !ok(t.hasta)) throw new Error('Horario inválido (HH:MM)');
-    const tipo = t.tipo === 'viaje' ? 'viaje' : 'trabajo';
+    const tipo = t.tipo === 'viaje' || t.tipo === 'descanso' ? t.tipo : 'trabajo';
     return { desde: String(t.desde), hasta: String(t.hasta), tipo: tipo };
   });
 }
