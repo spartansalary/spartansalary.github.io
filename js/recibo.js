@@ -52,7 +52,7 @@
     { t: 'No remunerativos', s: 'Sumas exentas', es: c => c.g === 'nr' && c.k !== 'desarraigo' },
     { t: 'Otros conceptos', s: 'Lo que no se pudo ubicar', es: c => c.g === 'otro' || (!c.g && c.k === 'x') }
   ];
-  function leidoAgrupado(conceptos, malK, totales) {
+  function leidoAgrupado(conceptos, malK, totales, netoApp) {
     const usados = new Set(), sg = v => (v < 0 ? '− ' : '') + SS.fmtPesos(Math.abs(v));
     const filaL = (c, u, desc) => {
       usados.add(c);
@@ -74,16 +74,26 @@
     const totDesc = dTot ? dTot.monto : totales && totales.desc != null ? totales.desc : suma(desc);
     G.Descuentos = desc.length || dTot ? sec('Descuentos', 'Aportes y retenciones', desc.map(c => filaL(c, null, true)).join(''), '− ' + SS.fmtPesos(totDesc), 'pl-desc') : '';
     // de a dos por renglón: sueldo | licencias · extras | viandas · no remunerativos | descuentos
-    const par = (a, b) => a || b ? `<div class="pl-par${a && b ? '' : ' uno'}">${a ? `<div>${a}</div>` : ''}${b ? `<div>${b}</div>` : ''}</div>` : '';
+    // cada sección ocupa media pantalla, aunque la de al lado no tenga datos
+    const par = (a, b) => a || b ? `<div class="pl-par"><div>${a || ''}</div><div>${b || ''}</div></div>` : '';
     let html = par(G['Sueldo y adicionales'], G.Licencias) + par(G['Horas extras'] + G.Desarraigo, G['Viandas y comidas']) + par(G['No remunerativos'] + G['Otros conceptos'], G.Descuentos);
     const tB = conceptos.find(c => c.k === 'bruto'), tN = conceptos.find(c => c.k === 'neto');
-    const ft = (n, sub, v, cls) => `<div class="pl-tot${cls ? ' ' + cls : ''}"><span>${n}<small>${sub}</small></span><b>${v}</b></div>`;
-    let tots = '';
-    if (totales) tots += ft('Total remunerativo', 'Sujeto a aportes', SS.fmtPesos(totales.rem)) + ft('Total no remunerativo', 'Exento', SS.fmtPesos(totales.nr));
-    if (tB) tots += ft('Total bruto', 'Antes de los descuentos', SS.fmtPesos(tB.monto));
-    if (desc.length || dTot) tots += ft('Total descuentos', 'Aportes y retenciones', '− ' + SS.fmtPesos(totDesc), 'desc');
-    if (tN) tots += ft('Neto a cobrar', 'Lo que te depositan', SS.fmtPesos(tN.monto), 'neto');
-    if (tots) html += `<div class="pl-sec pl-tots">${tots}</div>`;
+    // totales del recibo, en renglones debajo del detalle
+    const fr = (n, sub, v, cls) => `<div class="pl-f pl-tf${cls ? ' ' + cls : ''}"><span></span><span>${n}<small class="sub">${sub}</small></span><span></span><span class="pl-imp${cls === 'desc' ? ' neg' : ''}">${v}</span></div>`;
+    let tr = '';
+    if (totales) tr += fr('Total remunerativo', 'Sujeto a aportes', SS.fmtPesos(totales.rem)) + fr('Total no remunerativo', 'Exento', SS.fmtPesos(totales.nr));
+    if (tB) tr += fr('Total bruto', 'Antes de los descuentos', SS.fmtPesos(tB.monto));
+    if (desc.length || dTot) tr += fr('Total descuentos', 'Aportes y retenciones', '− ' + SS.fmtPesos(totDesc), 'desc');
+    if (tr) html += `<div class="pl-par"><div>${sec('Totales del recibo', 'Lo que suma cada columna', tr, null, 'pl-totr')}</div><div></div></div>`;
+    // neto: según la app, el que cobraste y la diferencia
+    if (tN) {
+      const dif = netoApp != null ? Math.round((tN.monto - netoApp) * 100) / 100 : null, fav = dif != null && dif >= 0;
+      html += `<div class="pl-netos">
+        <div class="pl-n"><span>Neto según la app</span><b>${netoApp != null ? SS.fmtPesos(netoApp) : '—'}</b><small>Sin impuesto a las ganancias</small></div>
+        <div class="pl-n cob"><span>Neto que cobraste</span><b>${SS.fmtPesos(tN.monto)}</b><small>Lo que dice el recibo</small></div>
+        ${dif != null ? `<div class="pl-n ${fav ? 'fav' : 'con'}"><span>Diferencia</span><b>${fav ? '+ ' : '− '}${SS.fmtPesos(Math.abs(dif))}</b><small>${Math.abs(dif) < 1 ? 'Coincide' : fav ? 'A favor tuyo: cobraste más de lo calculado' : 'En contra: cobraste menos de lo calculado'}</small></div>` : ''}
+      </div>`;
+    }
     return html;
   }
 
@@ -243,7 +253,7 @@
       }
       const malK = new Set(malos.flatMap(f => f.keys || []));
       const leido = datos && nConc
-        ? `<div class="pdf-lee pl2">${leidoAgrupado(datos.conceptos, malK, datos.totales)}</div>
+        ? `<div class="pdf-lee pl2">${leidoAgrupado(datos.conceptos, malK, datos.totales, L.neto)}</div>
           <p class="sub" style="margin:10px 0 0">Las líneas en naranja son las que no coinciden con tus días cargados.</p>`
         : datos ? `<div class="pdf-lee pl2">${leidoAgrupado(CONCEPTOS.filter(c => datos.montos[c.k] != null || datos.horas[c.k] != null || (datos.cantidades || {})[c.k] != null).map(c => ({ k: c.k, nombre: c.n, cantidad: datos.horas[c.k] != null ? datos.horas[c.k] : (datos.cantidades || {})[c.k], monto: datos.montos[c.k] != null ? datos.montos[c.k] : null })), malK)}</div>
           <p class="sub" style="margin:10px 0 0">Estos números los cargaste a mano. Las líneas en naranja no coinciden con tus días.</p>`
@@ -259,8 +269,12 @@
           : `<button class="btn sec chico" data-manual>Cargar a mano</button><label class="btn chico" style="cursor:pointer"><span>Subir PDF</span><input type="file" accept="application/pdf" class="sr" data-pdf></label>`}</div>
         ${datos ? '' : `<div class="g12 rc-guia">${SS.ic.recibo || ''}<p>Estos montos se calcularon con las horas <b>${esc(SS.rangoTxt(mes) || 'de ' + nombreMes(mes).toLowerCase())}</b>. Para que coincida, subí el recibo de <b>${esc(nombreMes(mesRec).toLowerCase())}</b>. <a href="#perfil">¿Te pagan distinto?</a></p></div>`}
         <div class="rc-kpis">${kpis}</div>
+        ${datos ? (() => { const fv = filas.filter(f => f.ok === false && f.favor > 0 && !f.total), cn = filas.filter(f => f.ok === false && f.favor < 0 && !f.total);
+          const it = f => `<li><b>${esc(f.n)}</b>${f.nota ? ' · ' + esc(f.nota) : ': el recibo dice ' + f.rec + ' y la app ' + f.app}</li>`;
+          return fv.length || cn.length ? `<div class="g12 rc-fav">${fv.length ? `<div class="fav"><b>A favor tuyo</b><ul>${fv.map(it).join('')}</ul></div>` : ''}${cn.length ? `<div class="con"><b>En contra</b><ul>${cn.map(it).join('')}</ul></div>` : ''}</div>`
+            : '<div class="g12 rc-fav"><div class="fav"><b>Todo coincide</b><ul><li>Lo que leyó del recibo coincide con lo que calculó la app.</li></ul></div></div>'; })() : ''}
         <section class="c ${datos ? 'g12 rc-app' : 'g7 col'}">${datos ? `<div class="tit"><span class="k">Según la app</span><span class="sub">Lo que calculó con tus días cargados</span></div>` : ''}<div class="rc-app-in"><div class="cmp-t cmp-cab"><span>Concepto</span><span>La app calculó</span><span>El recibo dice</span><span></span></div>
-          ${filas.map(f => `<div class="cmp-t${f.total ? ' tot' : ''}"><span>${esc(f.n)}${f.nota ? `<small class="${f.ok === false ? 'mal' : ''}">${esc(f.nota)}</small>` : ''}</span><span>${f.app}</span><span class="${f.ok === false ? 'mal' : ''}">${f.rec}</span><span class="${f.ok === false ? 'x' : f.ok ? 'ok' : ''}">${f.ok === false ? '✕' : f.ok ? '✓' : '·'}</span></div>`).join('')}
+          ${filas.map(f => `<div class="cmp-t${f.total ? ' tot' : ''}"><span>${f.ok == null ? '<i class="pt"></i>' : `<i class="pt ${f.ok || f.favor > 0 ? 'v' : 'r'}"></i>`}${esc(f.n)}${f.nota ? `<small class="${f.ok === false ? (f.favor > 0 ? 'fav' : 'con') : ''}">${esc(f.nota)}</small>` : ''}</span><span>${f.app}</span><span class="${f.ok === false ? (f.favor > 0 ? 'fav' : 'con') : ''}">${f.rec}</span><span class="${f.ok === false ? 'x' : f.ok ? 'ok' : ''}">${f.ok === false ? '✕' : f.ok ? '✓' : '·'}</span></div>`).join('')}
           ${datos && datos.neto ? `<div class="cmp-t neto"><span>Neto<small>La diferencia incluye ganancias</small></span><span>${fmtPesos(L.neto)}</span><span>${fmtPesos(datos.neto)}</span><span></span></div>` : ''}</div></section>
         <section class="c ${datos ? 'g12 rc-leido' : 'g5 col'}"><div class="tit"><span class="k">${datos ? 'Lo que leyó del recibo' : 'Recibo de ' + esc(nombreMes(mesRec).toLowerCase())}</span><span class="sub">${datos ? 'Recibo de ' + esc(nombreMes(mesRec).toLowerCase()) : 'Horas de ' + esc(nombreMes(mes).toLowerCase())}</span></div>${leido}
           <p class="sub" style="margin:12px 0 0">El recibo de <b>${esc(nombreMes(mesRec).toLowerCase())}</b> trae las horas de <b>${esc(nombreMes(mes).toLowerCase())}</b> (${SS.desfasePago() ? 'se cobra a mes vencido' : 'se cobra en el mismo mes'}).</p></section></div>`;
@@ -319,6 +333,13 @@
         SS.D().recibos = await SS.api('guardarRecibo', d, { difs: cmp.difs, brutoApp: calc.liquidacion.bruto });
         const H = calc.liquidacion.horas;
         SS.api('guardarResumen', { periodo: mes, horas: Object.values(H).reduce((a, b) => a + b, 0) - H.viaje, e50: H.e50 + H.e50n, e100: H.e100 + H.e100n, nocturnas: calc.liquidacion.nocturnas, brutoApp: calc.liquidacion.bruto, brutoRecibo: d.bruto, netoRecibo: d.neto, diferencia: d.bruto - calc.liquidacion.bruto }).catch(() => { });
+        // el valor del día de licencia sale del recibo: la app lo toma para los próximos cálculos
+        const lic = licenciaDelRecibo(d), pf0 = SS.D().perfil || {};
+        if (lic && lic.valorDia > 0 && (!(Number(pf0.valorLicencia) > 0) || (pf0.valorLicenciaMes || '') <= mesRec)) {
+          try { const pf = await SS.api('guardarPerfil', { valorLicencia: lic.valorDia, valorLicenciaMes: mesRec }); SS.D().perfil = Object.assign({}, SS.D().perfil, pf && pf.valorLicencia ? pf : { valorLicencia: lic.valorDia, valorLicenciaMes: mesRec }); } catch (_) { }
+          cerrar(); SS.toast('Recibo guardado. El día de licencia ahora vale ' + fmtPesos(lic.valorDia) + ', como en el recibo');
+          return SS.ir();
+        }
         datos = d; cerrar(); pintar(); SS.toast('Recibo guardado y comparado');
       });
     }
@@ -334,32 +355,48 @@
     // valor hora del recibo: monto / (horas × coeficiente) del primer concepto de extras que tenga los dos
     let vhR = null;
     for (const k of ['e50', 'e100', 'e50n', 'e100n']) if (rh[k] > 0 && rm[k] > 0) { vhR = rm[k] / (rh[k] * C[k]); break; }
-    filas.push({ n: 'Valor hora', app: fmtPesos(vh), rec: vhR == null ? '—' : fmtPesos(vhR), ok: vhR == null ? null : Math.abs(vhR - vh) <= Math.max(5, vh * 0.002), keys: [] });
+    filas.push({ n: 'Valor hora', app: fmtPesos(vh), rec: vhR == null ? '—' : fmtPesos(vhR), ok: vhR == null ? null : Math.abs(vhR - vh) <= Math.max(5, vh * 0.002), favor: vhR == null ? 0 : Math.sign(vhR - vh), keys: [] });
     [['e50', 'Horas al 50%'], ['e100', 'Horas al 100%'], ['e50n', 'Horas 50% nocturnas'], ['e100n', 'Horas 100% nocturnas']].forEach(([k, n]) => {
       const a = H[k], r = rh[k];
       if (r == null) return filas.push({ n, app: fmtH(a), rec: '—', ok: null, keys: [k] });
       const dif = r0(a - r), ok = Math.abs(dif) < 0.25;
-      filas.push({ n, app: fmtH(a), rec: fmtH(r), ok, keys: [k], nota: ok ? '' : dif > 0 ? 'Faltan ' + fmtH(dif) + ' · ' + fmtPesos(dif * vh * C[k]) : 'Te pagaron ' + fmtH(-dif) + ' de más' });
+      filas.push({ n, app: fmtH(a), rec: fmtH(r), ok, favor: Math.sign(r - a), keys: [k], nota: ok ? '' : dif > 0 ? 'Faltan ' + fmtH(dif) + ' · ' + fmtPesos(dif * vh * C[k]) : 'Te pagaron ' + fmtH(-dif) + ' de más' });
     });
     const dA = L.desarraigo.dias10 + L.desarraigo.dias20, dR = rq.desarraigo;
-    filas.push({ n: 'Desarraigo (días)', app: String(dA), rec: dR == null ? '—' : SS.fmtN(dR), ok: dR == null ? null : dR === dA, keys: ['desarraigo'], nota: dR != null && dR < dA ? 'Faltan ' + (dA - dR) + (dA - dR === 1 ? ' día' : ' días') : '' });
+    filas.push({ n: 'Desarraigo (días)', app: String(dA), rec: dR == null ? '—' : SS.fmtN(dR), ok: dR == null ? null : dR === dA, favor: dR == null ? 0 : Math.sign(dR - dA), keys: ['desarraigo'], nota: dR != null && dR < dA ? 'Faltan ' + (dA - dR) + (dA - dR === 1 ? ' día' : ' días') : '' });
     filas.push(fMonto('Desarraigo ($)', L.montos.desarraigo || 0, rm.desarraigo, 'desarraigo'));
-    if (L.licencia) filas.push({ n: 'Licencia (' + L.licencia.dias + ' días)', app: fmtPesos(L.licencia.pago + L.licencia.descuento), rec: '—', nota: fmtPesos(L.licencia.valorDia) + ' por día menos ' + fmtPesos(L.licencia.fijoDia) + ' de día no trabajado', ok: null, keys: [] });
+    const lic = licenciaDelRecibo(d);
+    if (L.licencia || lic) {
+      const aL = L.licencia ? L.licencia.pago + L.licencia.descuento : 0, dL = L.licencia ? L.licencia.dias : 0;
+      const f = fMonto('Licencia (' + (lic ? lic.dias + ' días en el recibo' : dL + ' días') + ')', aL, lic ? lic.neto : null, 'licencia');
+      f.nota = (L.licencia ? 'App: ' + dL + (dL === 1 ? ' día' : ' días') + ' a ' + fmtPesos(L.licencia.valorDia) + ' menos ' + fmtPesos(L.licencia.fijoDia) + ' de día no trabajado' : 'No cargaste días de licencia') + (lic ? ' · Recibo: ' + fmtPesos(lic.valorDia) + ' por día' : '');
+      if (lic && dL && lic.dias !== dL) f.nota += ' · El recibo paga ' + lic.dias + ' días y cargaste ' + dL;
+      filas.push(f);
+    }
     [['v8', 'Vianda 8 h'], ['v10', 'Vianda 10 h'], ['v22', 'Vianda 22 h'], ['desayuno', 'Desayuno'], ['merienda', 'Merienda']].forEach(([k, n]) => {
       const a = L.viandas[k] || 0, r = rq[k];
       if (!a && r == null) return;
       const ok = r == null ? null : r === a;
-      filas.push({ n, app: String(a), rec: r == null ? '—' : SS.fmtN(r), ok, keys: [k], nota: r != null && r < a ? 'Faltan ' + (a - r) + ' · ' + fmtPesos((a - r) * (V[k] || 0)) : '' });
+      filas.push({ n, app: String(a), rec: r == null ? '—' : SS.fmtN(r), ok, keys: [k], favor: r == null ? 0 : Math.sign(r - a), nota: r != null && r < a ? 'Faltan ' + (a - r) + ' · ' + fmtPesos((a - r) * (V[k] || 0)) : '' });
     });
     filas.push(fMonto('Presentismo', L.montos.presentismo || 0, rm.presentismo, 'presentismo'));
     const fb = fMonto('Total haberes', L.bruto, d ? d.bruto : null, 'bruto'); fb.total = true;
-    if (fb.ok === false) fb.nota = 'Diferencia ' + fmtPesos(Math.abs((d.bruto || 0) - L.bruto));
+    if (fb.ok === false) fb.nota = ((d.bruto || 0) > L.bruto ? 'A favor ' : 'En contra ') + fmtPesos(Math.abs((d.bruto || 0) - L.bruto));
     filas.push(fb);
     return filas;
   }
+  /** Licencia según el recibo: días pagados, lo pagado, lo descontado y el valor por día. */
+  function licenciaDelRecibo(d) {
+    const cs = ((d && d.conceptos) || []).filter(c => c.g === 'lic' && c.monto != null);
+    if (!cs.length) return null;
+    const pagos = cs.filter(c => c.monto > 0), desc = cs.filter(c => c.monto < 0);
+    const dias = pagos.reduce((a, c) => a + (c.cantidad || 0), 0), pago = pagos.reduce((a, c) => a + c.monto, 0), descuento = desc.reduce((a, c) => a + c.monto, 0);
+    return { dias, pago, descuento, neto: Math.round((pago + descuento) * 100) / 100, valorDia: dias ? Math.round(pago / dias * 100) / 100 : 0 };
+  }
+  SS.licenciaDelRecibo = licenciaDelRecibo;
   function fMonto(n, a, r, k) {
     const ok = r == null ? null : Math.abs(r - a) <= Math.max(2, Math.abs(a) * 0.001);
-    return { n, app: fmtPesos(a), rec: r == null ? '—' : fmtPesos(r), ok, keys: [k], nota: ok === false ? (r < a ? 'Faltan ' : 'De más ') + fmtPesos(Math.abs(a - r)) : '' };
+    return { n, app: fmtPesos(a), rec: r == null ? '—' : fmtPesos(r), ok, favor: r == null ? 0 : Math.sign(r - a), keys: [k], nota: ok === false ? (r < a ? 'Faltan ' : 'De más ') + fmtPesos(Math.abs(a - r)) : '' };
   }
   /** Diferencias por concepto: horas (recibo − app) y su valor al valor hora de la app. */
   function diferencias(d, calc) {

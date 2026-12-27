@@ -434,7 +434,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     });
     await w.goto(B + '#recibo?m=2026-10'); await w.waitForSelector('.pl-desc'); await w.waitForTimeout(300); await foto(w, '60-web-recibo-leido');
     const t = await w.$eval('.pdf-lee', x => x.textContent);
-    if (!/Sueldo y adicionales/.test(t) || !/Descuentos/.test(t) || !/Neto a cobrar/.test(t)) throw new Error('secciones: ' + t.slice(0, 200));
+    if (!/Sueldo y adicionales/.test(t) || !/Descuentos/.test(t) || !/Neto que cobraste/.test(t)) throw new Error('secciones: ' + t.slice(0, 200));
     await u.goto(B + '#recibo?m=2026-10'); await u.waitForSelector('.pl-desc'); await u.waitForTimeout(300); await u.$eval('.pdf-lee', x => x.scrollIntoView()); await foto(u, '60b-recibo-leido');
   });
 
