@@ -312,19 +312,14 @@
     });
     seg.sort((x, y) => x.a - y.a);
     // un hueco cuenta si dura más de `min` y hasta `max` horas (uno más largo es un descanso normal);
-    // se reparte por día de calendario (lo que cae después de las 00:00 es del día siguiente)
-    // y un día entra en la lista solo si la suma de sus huecos no pasa de `max` horas
+    // es del día en que empieza (si empieza a las 00:00, del día nuevo) y un día entra en la lista
+    // solo si la suma de sus huecos no pasa de `max` horas
     const fechaDe = k => { const d = new Date(dia0); d.setDate(d.getDate() + k); return d.toISOString().slice(0, 10); };
     const porDia = {};
     let fin = seg.length ? seg[0].b : 0;
     for (let i = 1; i < seg.length; i++) {
-      const a = seg[i].a, g = a - fin;
-      if (g > min + 1e-9 && g <= max + 1e-9) {
-        for (let k = Math.floor(fin / 24 + 1e-9); k * 24 < a - 1e-9; k++) {
-          const x = Math.max(fin, k * 24), y = Math.min(a, (k + 1) * 24);
-          if (y > x + 1e-9) { const f = fechaDe(k); porDia[f] = (porDia[f] || 0) + (y - x); }
-        }
-      }
+      const g = seg[i].a - fin;
+      if (g > min + 1e-9 && g <= max + 1e-9) { const f = fechaDe(Math.floor(fin / 24 + 1e-9)); porDia[f] = (porDia[f] || 0) + g; }
       fin = Math.max(fin, seg[i].b);
     }
     const lista = Object.keys(porDia).sort().filter(f => porDia[f] <= max + 1e-9).map(f => ({ fecha: f, horas: r2(porDia[f]) }));

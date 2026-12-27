@@ -465,7 +465,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     const c = await u.evaluate(() => SSMotor.clasificarDia({ tramos: [{ a: 8, b: 12, tipo: 'trabajo' }, { a: 12, b: 19, tipo: 'descanso' }, { a: 19, b: 23, tipo: 'trabajo' }], turno: 'dia', clase: 'normal' }));
     if (c.normales !== 8 || c.e50 + c.e50n !== 0 || c.total !== 8) throw new Error('descanso: ' + JSON.stringify(c));
     const dc = await u.evaluate(() => SSMotor.descansosCortos([{ fecha: '2026-03-01', tramos: [{ desde: '08:00', hasta: '20:00', tipo: 'trabajo' }, { desde: '20:00', hasta: '22:00', tipo: 'viaje' }] }, { fecha: '2026-03-02', tramos: [{ desde: '05:00', hasta: '08:00', tipo: 'viaje' }, { desde: '08:00', hasta: '20:00', tipo: 'trabajo' }] }], '2026-03-01', '2026-03-31'));
-    if (dc.total !== 7 || dc.lista.length !== 1) throw new Error('descansos cortos: ' + JSON.stringify(dc));
+    if (dc.total !== 7 || dc.lista.length !== 1 || dc.lista[0].fecha !== '2026-03-01') throw new Error('descansos cortos: ' + JSON.stringify(dc));
   });
 
 
