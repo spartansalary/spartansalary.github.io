@@ -1438,6 +1438,9 @@ function ym_(v) {
 }
 function exigirFecha_(f) { f = ymd_(f); if (!f) throw new Error('Fecha inválida'); return f; }
 function exigirMes_(m) { m = ym_(m); if (!m) throw new Error('Mes inválido (AAAA-MM)'); return m; }
+/** Período de un recibo: un mes (AAAA-MM) o un aguinaldo (AAAA-06S / AAAA-12S). */
+function perRec_(v) { const s = String(v || '').trim(); return /^\d{4}-(06|12)S$/.test(s) ? s : ym_(v); }
+function exigirPerRec_(v) { const p = perRec_(v); if (!p) throw new Error('Período inválido'); return p; }
 function texto_(s, max) { return String(s == null ? '' : s).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max || 200); }
 function num_(v, min, max) {
   const n = Number(v);
@@ -1572,9 +1575,9 @@ function vacacionesLeer_() {
 }
 function recibosLeer_(conDatos) {
   return filas_(hojaU_('Recibos'), 5).map(r => {
-    const o = { periodo: ym_(r[0]), cargado: r[1] instanceof Date ? r[1].getTime() : 0, nota: String(r[4] || '') };
+    const o = { periodo: perRec_(r[0]), cargado: r[1] instanceof Date ? r[1].getTime() : 0, nota: String(r[4] || '') };
     const d = json_(r[2]) || {};
-    o.resumen = { bruto: d.bruto || 0, neto: d.neto || 0, horas: d.horas || null };
+    o.resumen = { bruto: d.bruto || 0, neto: d.neto || 0, horas: d.horas || null, brutoApp: d.brutoApp || 0 };
     if (conDatos) { o.datos = d; o.comparacion = json_(r[3]); }
     return o;
   }).filter(x => x.periodo).sort((a, b) => b.periodo.localeCompare(a.periodo));
@@ -1721,13 +1724,13 @@ function borrarPorId_(hoja, id, leer) {
  */
 function guardarRecibo_(u, datos, comparacion, nota) {
   datos = datos || {};
-  const periodo = exigirMes_(datos.periodo);
+  const periodo = exigirPerRec_(datos.periodo);
   const txt = JSON.stringify(datos);
   if (txt.length > 45000) throw new Error('El recibo tiene demasiados datos');
   const cmp = comparacion ? JSON.stringify(comparacion).slice(0, 45000) : '';
   conLock_(() => {
     const sh = hojaU_('Recibos');
-    const per = filas_(sh, 1).map(r => ym_(r[0]));
+    const per = filas_(sh, 1).map(r => perRec_(r[0]));
     const fila = [periodo, new Date(), txt, cmp, seguro_(texto_(nota, 200))];
     const i = per.indexOf(periodo);
     if (i >= 0) sh.getRange(i + 2, 1, 1, 5).setValues([fila]);
@@ -1736,10 +1739,10 @@ function guardarRecibo_(u, datos, comparacion, nota) {
   return recibosLeer_(false);
 }
 function borrarRecibo_(u, periodo) {
-  periodo = exigirMes_(periodo);
+  periodo = exigirPerRec_(periodo);
   return conLock_(() => {
     const sh = hojaU_('Recibos');
-    const per = filas_(sh, 1).map(r => ym_(r[0]));
+    const per = filas_(sh, 1).map(r => perRec_(r[0]));
     for (let i = per.length - 1; i >= 0; i--) if (per[i] === periodo) sh.deleteRow(i + 2);
     return recibosLeer_(false);
   });
@@ -1747,7 +1750,7 @@ function borrarRecibo_(u, periodo) {
 /** Detalle de un recibo (o de todos si no se pide periodo). */
 function recibos_(u, periodo) {
   const l = recibosLeer_(true);
-  return periodo ? l.filter(x => x.periodo === ym_(periodo)) : l;
+  return periodo ? l.filter(x => x.periodo === perRec_(periodo)) : l;
 }
 
 // ---------- deuda (horas que faltaron en el recibo) ----------

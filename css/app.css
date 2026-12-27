@@ -1541,3 +1541,4 @@ html[data-tema="dia"] .pl-tot.neto b { color: var(--ok); }
 .pl-desc .pl-tit span em { color: var(--tx3); }
 .pl-n small.pl-n-x { color: var(--tx3) !important; margin-top: 2px; }
 @media (max-width: 560px) { .rc-app .cmp-t { padding-left: 16px; } .rc-app .cmp-t .pt { left: 2px; } .rc-app .cmp-t.cmp-cab { padding-left: 16px; } }
+.mespick .meses.sac { grid-template-columns: 1fr 1fr; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line3); } .mespick .meses.sac button { font-size: 12.5px; }

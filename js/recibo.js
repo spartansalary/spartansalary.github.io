@@ -15,6 +15,7 @@
     { k: 'pazSocial', n: 'Paz social', re: /PAZ\s*SOCIAL/ },
     { k: 'adicionalCampo', n: 'Adicional torre/campo', re: /ADIC.*(TORRE|CAMPO|YACIM)/ },
     { k: 'antiguedad', n: 'Antigüedad', re: /ANTIG/ },
+    { k: 'sac', n: 'Aguinaldo (SAC)', re: /AGUINALDO|\bS\.?\s?A\.?\s?C\b|SUELDO\s*ANUAL/ },
     { k: 'basico', n: 'Básico', re: /BASICO|SUELDO\s*BAS/ },
     { k: 'desayuno', n: 'Desayuno', re: /DESAYUNO/, cant: true },
     { k: 'merienda', n: 'Merienda', re: /MERIENDA/, cant: true },
@@ -44,7 +45,7 @@
   /** Lo leído del PDF, separado en secciones con títulos de columna. */
   const K_EXT = ['e50', 'e100', 'e50n', 'e100n'], K_VIA = ['v8', 'v10', 'v22', 'desayuno', 'merienda'];
   const GRUPOS_LEE = [
-    { t: 'Sueldo y adicionales', s: 'Remunerativo', es: c => (c.g === 'rem' && !K_EXT.includes(c.k) && !K_VIA.includes(c.k) && c.k !== 'desarraigo') || (!c.g && ['basico', 'antiguedad', 'pazSocial', 'adicionalCampo', 'presentismo'].includes(c.k)) },
+    { t: 'Sueldo y adicionales', s: 'Remunerativo', es: c => (c.g === 'rem' && !K_EXT.includes(c.k) && !K_VIA.includes(c.k) && c.k !== 'desarraigo') || (!c.g && ['sac', 'basico', 'antiguedad', 'pazSocial', 'adicionalCampo', 'presentismo'].includes(c.k)) },
     { t: 'Licencias', s: 'Días pagados y descontados', u: 'días', es: c => c.g === 'lic' },
     { t: 'Horas extras', s: 'Cantidad en horas', u: 'h', es: c => K_EXT.includes(c.k) },
     { t: 'Desarraigo', s: 'Cantidad en días', u: 'días', es: c => c.k === 'desarraigo' },
@@ -214,12 +215,13 @@
 
   // ================= PANTALLA RECIBO =================
   SS.pantallas.recibo = async (p) => {
-    const mes = /^\d{4}-\d{2}$/.test(p.m || '') ? p.m : (SS.estado.mesRecibo || SS.masMeses(SS.mesISO(), -SS.desfasePago()));
+    const mes = /^\d{4}-\d{2}S?$/.test(p.m || '') && (!/S$/.test(p.m) || SS.esSAC(p.m)) ? p.m : (SS.estado.mesRecibo || SS.masMeses(SS.mesISO(), -SS.desfasePago()));
     SS.estado.mesRecibo = mes;
+    if (SS.esSAC(mes)) return aguinaldo(mes);
     // mes = mes trabajado. A mes vencido el recibo del mes siguiente trae estas horas; si cobra en el mismo mes, es el recibo de ese mes.
     const mesRec = SS.masMeses(mes, SS.desfasePago());
     const v = SS.pintar('recibo', 'Control del recibo', 'Recibo de ' + nombreMes(mesRec).toLowerCase() + ' · horas ' + (SS.rangoTxt(mes) || 'de ' + nombreMes(mes).toLowerCase()), '<div id="rc"><div class="esqueleto" style="height:260px"></div></div>');
-    SS.conectarMesbar(v, () => SS.estado.mesRecibo, m => { location.hash = 'recibo?m=' + m; });
+    SS.conectarMesbar(v, () => SS.estado.mesRecibo, m => { location.hash = 'recibo?m=' + m; }, false, true);
     let guardado = null;
     try { await SS.diasDeMeses([mes, SS.masMeses(mes, -1)]); const r = await SS.api('recibos', mes); guardado = r[0] || null; } catch (e) { SS.toast(e.message, true); }
     const cont = document.getElementById('rc'); if (!cont) return;
@@ -240,12 +242,12 @@
         const nocR = ['e50n', 'e100n'].reduce((s, k) => s + (datos.horas[k] || 0), 0), nocA = H.e50n + H.e100n;
         kpis = kpi('Diferencia en haberes', (dB > 0 ? '+ ' : dB < 0 ? '− ' : '') + fmtPesos(Math.abs(dB)), (menos ? 'En contra: te pagaron de menos' : Math.abs(dB) <= 1 ? 'Coincide con la app' : 'A favor: te pagaron de más') + ' · bruto, antes de descuentos', menos ? 'mal' : 'fav')
           + kpi('Neto del recibo', datos.neto ? fmtPesos(datos.neto) : '—', 'La app estimó ' + fmtPesos(L.neto) + ' (sin ganancias)')
-          + kpi('Saldo a favor acumulado', '<span data-favacu>…</span>', '<span data-favacu-s>Sumando todos tus recibos</span>', 'fav')
+          + kpi('Saldo a favor acumulado', '<span data-favacu>Calculando…</span>', '<span data-favacu-s>Sumando todos tus recibos</span>', 'fav')
           + kpi('Deuda acumulada', fmtPesos(deudaTot), deudaPer ? deudaPer + (deudaPer === 1 ? ' mes pendiente' : ' meses pendientes') + ' · <a href="#deuda">ver</a>' : 'Nada pendiente · <a href="#deuda">ver</a>', deudaTot > 0 ? 'deuda' : '');
       } else {
         kpis = kpi('Bruto estimado', fmtPesos(L.bruto), 'Lo que la app calcula para estas horas')
           + kpi('Neto estimado', fmtPesos(L.neto), 'Sin impuesto a las ganancias')
-          + kpi('Horas nocturnas', fmtH(H.e50n + H.e100n), fmtH(H.e50n) + ' al 50% · ' + fmtH(H.e100n) + ' al 100%', 'noc')
+          + kpi('Saldo a favor acumulado', '<span data-favacu>Calculando…</span>', '<span data-favacu-s>Sumando todos tus recibos</span>', 'fav')
           + kpi('Deuda acumulada', fmtPesos(deudaTot), deudaPer ? deudaPer + (deudaPer === 1 ? ' mes pendiente' : ' meses pendientes') + ' · <a href="#deuda">ver</a>' : 'Nada pendiente · <a href="#deuda">ver</a>', deudaTot > 0 ? 'deuda' : '');
       }
       const malK = new Set(malos.flatMap(f => f.keys || []));
@@ -271,7 +273,7 @@
           return fv.length || cn.length ? `<div class="g12 rc-fav">${fv.length ? `<div class="fav"><b>A favor tuyo</b><ul>${fv.map(it).join('')}</ul></div>` : ''}${cn.length ? `<div class="con"><b>En contra tuyo</b><ul>${cn.map(it).join('')}</ul></div>` : ''}</div>`
             : '<div class="g12 rc-fav"><div class="fav"><b>Todo coincide</b><ul><li>Lo que leyó del recibo coincide con lo que calculó la app.</li></ul></div></div>'; })() : ''}
         <section class="c ${datos ? 'g12 rc-app' : 'g7 col'}">${datos ? `<div class="tit"><span class="k">Según la app</span><span class="sub">Lo que calculó con tus días cargados</span></div>` : ''}<div class="rc-app-in"><div class="cmp-t cmp-cab"><span>Concepto</span><span>La app calculó</span><span>El recibo dice</span><span></span></div>
-          ${filas.map(f => `<div class="cmp-t${f.total ? ' tot' : ''}${f.ok === false ? ' no' : ''}"><span>${f.ok == null ? '<i class="pt"></i>' : `<i class="pt ${f.ok || f.favor > 0 ? 'v' : 'r'}"></i>`}${esc(f.n)}${f.nota && !f.sinNota ? `<small class="${f.ok === false ? (f.favor > 0 ? 'fav' : 'con') : ''}">${esc(f.nota)}</small>` : ''}</span><span>${f.app}</span><span class="${f.ok === false ? (f.favor > 0 ? 'fav' : 'con') : ''}">${f.rec}</span><span class="${f.ok === false ? 'x' : f.ok ? 'ok' : ''}">${f.ok === false ? '✕' : f.ok ? '✓' : '·'}</span></div>`).join('')}
+          ${filas.map(f => `<div class="cmp-t${f.total ? ' tot' : ''}${f.ok === false ? ' no' : ''}"><span>${f.ok == null ? '<i class="pt"></i>' : `<i class="pt ${f.ok || f.favor > 0 ? 'v' : 'r'}"></i>`}${esc(f.n)}</span><span>${f.app}</span><span class="${f.ok === false ? (f.favor > 0 ? 'fav' : 'con') : ''}">${f.rec}</span><span class="${f.ok === false ? 'x' : f.ok ? 'ok' : ''}">${f.ok === false ? '✕' : f.ok ? '✓' : '·'}</span></div>`).join('')}
           ${datos && datos.neto ? `<div class="cmp-t neto"><span>Neto<small>La diferencia incluye ganancias</small></span><span>${fmtPesos(L.neto)}</span><span>${fmtPesos(datos.neto)}</span><span></span></div>` : ''}</div></section>
         <section class="c ${datos ? 'g12 rc-leido' : 'g5 col'}"><div class="tit"><span class="k">${datos ? 'Lo que leyó del recibo' : 'Recibo de ' + esc(nombreMes(mesRec).toLowerCase())}</span><span class="sub">${datos ? 'Recibo de ' + esc(nombreMes(mesRec).toLowerCase()) : 'Horas de ' + esc(nombreMes(mes).toLowerCase())}</span></div>${leido}
           <p class="sub" style="margin:12px 0 0">El recibo de <b>${esc(nombreMes(mesRec).toLowerCase())}</b> trae las horas de <b>${esc(nombreMes(mes).toLowerCase())}</b> (${SS.desfasePago() ? 'se cobra a mes vencido' : 'se cobra en el mismo mes'}).</p></section></div>`;
@@ -326,7 +328,7 @@
         if (r.totales) d.totales = r.totales;
         if (r.archivo) d.archivo = r.archivo;
         if (d.montos.bruto == null) d.montos.bruto = ['basico', 'antiguedad', 'pazSocial', 'adicionalCampo', 'e50', 'e50n', 'e100', 'e100n', 'desarraigo', 'presentismo'].reduce((s, k) => s + (d.montos[k] || 0), 0);
-        d.bruto = d.montos.bruto || 0; d.neto = d.montos.neto || 0;
+        d.bruto = d.montos.bruto || 0; d.neto = d.montos.neto || 0; d.brutoApp = calc.liquidacion.bruto;
         const cmp = diferencias(d, calc);
         SS.D().recibos = await SS.api('guardarRecibo', d, { difs: cmp.difs, brutoApp: calc.liquidacion.bruto });
         const H = calc.liquidacion.horas;
@@ -384,13 +386,93 @@
     filas.push(fb);
     return filas;
   }
+  // ================= AGUINALDO =================
+  /** Aguinaldo (SAC): 50% de la mejor remuneración mensual del semestre. Se calcula con los días cargados y se compara con su recibo. */
+  async function aguinaldo(mes) {
+    const anio = mes.slice(0, 4), m0 = mes.slice(5, 7) === '06' ? anio + '-01' : anio + '-07';
+    const meses = [0, 1, 2, 3, 4, 5].map(i => SS.masMeses(m0, i));
+    const v = SS.pintar('recibo', 'Control del recibo', SS.nombrePeriodo(mes) + ' · semestre ' + nombreMes(meses[0]).toLowerCase() + ' a ' + nombreMes(meses[5]).toLowerCase(), '<div id="rc"><div class="esqueleto" style="height:260px"></div></div>');
+    SS.conectarMesbar(v, () => SS.estado.mesRecibo, m => { location.hash = 'recibo?m=' + m; }, false, true);
+    let guardado = null;
+    try { await SS.diasDeMeses([SS.masMeses(m0, -1)].concat(meses)); const r = await SS.api('recibos', mes); guardado = r[0] || null; } catch (e) { SS.toast(e.message, true); }
+    const cont = document.getElementById('rc'); if (!cont) return;
+    const M = meses.map(m => { const L = SS.calcularMes(m).liquidacion; return { m, rem: L.remunerativo || 0, dias: L.diasTrabajados || 0 }; });
+    const mejor = M.slice().sort((a, b) => b.rem - a.rem)[0];
+    const sacApp = Math.round(mejor.rem / 2 * 100) / 100;
+    const sueldo = SSMotor.sueldoDe(meses[5], (SS.sesion || {}).categoria, SS.D().config, SS.perfilCalc());
+    const descApp = SSMotor.descuentos({ remunerativo: sacApp }, Object.assign({}, sueldo, { asigVacaMuerta: 0 }));
+    const netoApp = Math.round((sacApp - descApp.total) * 100) / 100;
+    let datos = guardado ? guardado.datos : null;
+    const pintar = () => {
+      const recSac = datos ? (datos.montos && datos.montos.sac != null ? datos.montos.sac : datos.bruto || null) : null;
+      const fila = (n, a, r, inv) => { const ok = r == null ? null : Math.abs(r - a) <= Math.max(2, a * 0.001), fav = r == null ? 0 : Math.sign(r - a) * (inv ? -1 : 1);
+        return `<div class="cmp-t${ok === false ? ' no' : ''}"><span>${ok == null ? '<i class="pt"></i>' : `<i class="pt ${ok || fav > 0 ? 'v' : 'r'}"></i>`}${esc(n)}</span><span>${fmtPesos(a)}</span><span class="${ok === false ? (fav > 0 ? 'fav' : 'con') : ''}">${r == null ? '—' : fmtPesos(r)}</span><span class="${ok === false ? 'x' : ok ? 'ok' : ''}">${ok === false ? '✕' : ok ? '✓' : '·'}</span></div>`; };
+      const dif = recSac != null ? recSac - sacApp : null;
+      const kpis = kpi('Aguinaldo según la app', fmtPesos(sacApp), '50% del mejor mes: ' + nombreMes(mejor.m).toLowerCase())
+        + kpi(datos ? 'Neto del recibo' : 'Neto estimado', datos && datos.neto ? fmtPesos(datos.neto) : fmtPesos(netoApp), datos && datos.neto ? 'La app estimó ' + fmtPesos(netoApp) : 'Después de jubilación, obra social y sindicato')
+        + (dif != null ? kpi('Diferencia', (dif > 0 ? '+ ' : dif < 0 ? '− ' : '') + fmtPesos(Math.abs(dif)), Math.abs(dif) <= 2 ? 'Coincide con la app' : dif > 0 ? 'A favor: te pagaron de más' : 'En contra: te pagaron de menos', dif < -2 ? 'mal' : 'fav')
+          : kpi('Mejor mes del semestre', fmtPesos(mejor.rem), nombreMes(mejor.m) + ' · remunerativo'))
+        + kpi('Saldo a favor acumulado', '<span data-favacu>Calculando…</span>', '<span data-favacu-s>Sumando todos tus recibos</span>', 'fav');
+      cont.innerHTML = `<div class="grilla">
+        <div class="g12 rc-barra">${SS.mesbarHTML(mes)}<span class="chip">${datos ? (datos.archivo ? esc(datos.archivo) + ' · ' : '') + ((datos.conceptos || []).length) + ' conceptos leídos' : 'Todavía no cargaste el recibo del aguinaldo'}</span><span class="esp"></span>
+          ${datos ? `<label class="btn sec chico" style="cursor:pointer"><span>Subir otro PDF</span><input type="file" accept="application/pdf" class="sr" data-pdf></label><button class="btn-ic" data-borrar aria-label="Borrar recibo">${SS.ic.basura}</button>`
+            : `<label class="btn chico" style="cursor:pointer"><span>Subir PDF del aguinaldo</span><input type="file" accept="application/pdf" class="sr" data-pdf></label>`}</div>
+        <div class="g12 rc-guia">${SS.ic.recibo || ''}<p>El aguinaldo es el <b>50% de la mejor remuneración mensual</b> del semestre (${esc(nombreMes(meses[0]).toLowerCase())} a ${esc(nombreMes(meses[5]).toLowerCase())}). La app usa el remunerativo de cada mes, calculado con tus días cargados.</p></div>
+        <div class="rc-kpis">${kpis}</div>
+        <section class="c g12 rc-app"><div class="tit"><span class="k">Según la app</span><span class="sub">Remunerativo de cada mes del semestre</span></div><div class="rc-app-in">
+          <div class="cmp-t cmp-cab"><span>Mes</span><span>Días trabajados</span><span>Remunerativo</span><span></span></div>
+          ${M.map(x => `<div class="cmp-t${x === mejor ? ' mejor' : ''}"><span>${esc(nombreMes(x.m))}${x === mejor ? ' <b class="pill p-vig">Mejor mes</b>' : ''}</span><span>${x.dias}</span><span>${x.rem ? fmtPesos(x.rem) : '—'}</span><span></span></div>`).join('')}
+          <div class="cmp-t cmp-cab" style="margin-top:14px"><span>Concepto</span><span>La app calculó</span><span>El recibo dice</span><span></span></div>
+          ${fila('Aguinaldo (SAC)', sacApp, recSac)}${fila('Descuentos', descApp.total, datos && datos.totales ? datos.totales.desc : null, true)}
+          <div class="cmp-t tot"><span>Neto</span><span>${fmtPesos(netoApp)}</span><span>${datos && datos.neto ? fmtPesos(datos.neto) : '—'}</span><span></span></div></div></section>
+        ${datos ? `<section class="c g12 rc-leido"><div class="tit"><span class="k">Lo que leyó del recibo</span><span class="sub">${esc(SS.nombrePeriodo(mes))}</span></div><div class="pdf-lee pl2">${leidoAgrupado(datos.conceptos || [], new Set(), datos.totales, netoApp, descApp.total)}</div></section>`
+          : `<section class="c g12"><div class="rc-vacio">${SS.ic.subir}<b>Subí el PDF del recibo de ${esc(SS.nombrePeriodo(mes).toLowerCase())}</b><p class="sub">Se lee en tu dispositivo y <b>no se sube a ningún lado</b>: solo se guardan los números para comparar.</p><label class="btn" style="cursor:pointer">${SS.ic.subir}<span>Elegir PDF</span><input type="file" accept="application/pdf" class="sr" data-pdf></label></div></section>`}
+      </div>`;
+      favorAcumulado().then(x => { cont.querySelectorAll('[data-favacu]').forEach(e => e.textContent = fmtPesos(x.total)); cont.querySelectorAll('[data-favacu-s]').forEach(e => e.textContent = x.meses ? 'A favor en ' + x.meses + (x.meses === 1 ? ' recibo' : ' recibos') : 'Ningún recibo a favor todavía'); }).catch(() => { });
+    };
+    pintar();
+    cont.addEventListener('change', async e => {
+      const inp = e.target.closest('[data-pdf]'); if (!inp || !inp.files[0]) return;
+      const f = inp.files[0]; inp.value = '';
+      if (f.size > 8e6) return SS.toast('El PDF es muy grande (máximo 8 MB)', true);
+      SS.toast('Leyendo el recibo…');
+      try {
+        const lineas = await lineasPDF(f);
+        if (!lineas.length) throw new Error('El PDF no tiene texto (puede ser una foto escaneada).');
+        const r = interpretar(lineas);
+        await guardarSAC(r, f.name.slice(0, 60));
+      } catch (er) { SS.toast(er.message, true); }
+    });
+    cont.addEventListener('click', async e => {
+      const bd = e.target.closest('[data-borrar]'); if (!bd) return;
+      if (!await SS.confirmar('Borrar recibo', 'Se borra lo que se leyó del recibo de ' + SS.nombrePeriodo(mes).toLowerCase() + '.', 'Borrar', true)) return;
+      await SS.conBoton(bd, async () => { SS.D().recibos = await SS.api('borrarRecibo', mes); datos = null; pintar(); SS.toast('Recibo borrado'); });
+    });
+    async function guardarSAC(r, archivo) {
+      const d = { periodo: mes, horas: r.horas, montos: r.montos, cantidades: r.cantidades, conceptos: (r.conceptos || []).map(c => ({ k: c.k, g: c.g || '', cod: c.cod || '', nombre: c.nombre, monto: c.monto, cantidad: c.cantidad })), archivo, brutoApp: sacApp };
+      if (r.totales) d.totales = r.totales;
+      d.bruto = (r.montos && r.montos.bruto) || (r.montos && r.montos.sac) || 0; d.neto = (r.montos && r.montos.neto) || 0;
+      SS.D().recibos = await SS.api('guardarRecibo', d, { sacApp, netoApp });
+      datos = d; pintar(); SS.toast('Recibo del aguinaldo guardado y comparado');
+    }
+    SS.estado.guardarSACPrueba = guardarSAC;   // para las pruebas
+  }
+
   /** Lo que te pagaron de más, sumando todos los recibos guardados (bruto del recibo − bruto de la app, solo los meses a favor). */
   async function favorAcumulado() {
-    const recs = (SS.D().recibos || []).filter(r => r.resumen && r.resumen.bruto > 0);
+    const recs = (SS.D().recibos || []).filter(r => r.resumen && r.resumen.bruto > 0 && (!SS.esSAC(r.periodo) || r.resumen.brutoApp > 0));
     if (!recs.length) return { total: 0, meses: 0 };
-    await SS.diasDeMeses(recs.flatMap(r => [r.periodo, SS.masMeses(r.periodo, -1)]));
+    // rápido: el bruto de la app se guarda con el recibo; si no está, se usa lo calculado antes en este equipo
+    const clave = r => 'ss-fav-' + r.periodo + '-' + (r.cargado || 0);
+    const leerC = r => { try { const v = localStorage.getItem(clave(r)); return v == null ? null : Number(v); } catch (_) { return null; } };
+    const brutoApp = r => r.resumen.brutoApp > 0 ? r.resumen.brutoApp : leerC(r);
+    const faltan = recs.filter(r => brutoApp(r) == null);
+    if (faltan.length) {
+      await SS.diasDeMeses([...new Set(faltan.flatMap(r => [r.periodo, SS.masMeses(r.periodo, -1)]))]);
+      faltan.forEach(r => { const b = SS.calcularMes(r.periodo).liquidacion.bruto; try { localStorage.setItem(clave(r), String(b)); } catch (_) { } });
+    }
     let total = 0, meses = 0;
-    recs.forEach(r => { const d = r.resumen.bruto - SS.calcularMes(r.periodo).liquidacion.bruto; if (d > 1) { total += d; meses++; } });
+    recs.forEach(r => { const d = r.resumen.bruto - brutoApp(r); if (d > 1) { total += d; meses++; } });
     return { total: Math.round(total * 100) / 100, meses };
   }
   /** Licencia según el recibo: días pagados, lo pagado, lo descontado y el valor por día. */

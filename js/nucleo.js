@@ -247,18 +247,30 @@
   SS.arrancarContador = () => { clearInterval(cuentaT); ultVals = []; tic(); cuentaT = setInterval(tic, 1000); };
 
   // ---------- selector de mes (como Finance) ----------
+  // aguinaldos en el selector: "2026-06S" = aguinaldo de junio, "2026-12S" = aguinaldo de diciembre
+  SS.esSAC = m => /^\d{4}-(06|12)S$/.test(m || '');
+  SS.nombrePeriodo = m => SS.esSAC(m) ? 'Aguinaldo ' + nombreMes(m.slice(0, 7)).toLowerCase() : nombreMes(m);
+  /** Mes siguiente o anterior; con aguinaldos, después de junio y de diciembre viene su aguinaldo. */
+  SS.pasoPeriodo = (m, n, conSAC) => {
+    if (!conSAC) return masMeses(m, n);
+    if (SS.esSAC(m)) return n > 0 ? masMeses(m.slice(0, 7), 1) : m.slice(0, 7);
+    const sig = masMeses(m, n);
+    if (n > 0 && /-(06|12)$/.test(m)) return m + 'S';
+    if (n < 0 && /-(06|12)$/.test(sig)) return sig + 'S';
+    return sig;
+  };
   SS.mesbarHTML = (m, conAnio) => `<div class="mesbar" style="position:relative">
     <button class="fl" data-mes="-1" aria-label="Mes anterior">${SS.ic.izq}</button>
-    <button class="mes" data-mespick aria-haspopup="dialog">${conAnio ? m.slice(0, 4) : nombreMes(m)}</button>
+    <button class="mes" data-mespick aria-haspopup="dialog">${conAnio ? m.slice(0, 4) : SS.nombrePeriodo(m)}</button>
     <button class="fl" data-mes="1" aria-label="Mes siguiente">${SS.ic.der}</button></div>`;
-  SS.conectarMesbar = (raiz, valor, alCambiar, conAnio) => {
+  SS.conectarMesbar = (raiz, valor, alCambiar, conAnio, conSAC) => {
     raiz.addEventListener('click', e => {
       const b = e.target.closest('[data-mes]');
-      if (b && b.closest('.mesbar')) { alCambiar(conAnio ? (Number(valor().slice(0, 4)) + Number(b.dataset.mes)) + valor().slice(4) : masMeses(valor(), Number(b.dataset.mes))); return; }
-      if (e.target.closest('[data-mespick]')) abrirPicker(e.target.closest('.mesbar'), valor(), alCambiar, conAnio);
+      if (b && b.closest('.mesbar')) { alCambiar(conAnio ? (Number(valor().slice(0, 4)) + Number(b.dataset.mes)) + valor().slice(4) : SS.pasoPeriodo(valor(), Number(b.dataset.mes), conSAC)); return; }
+      if (e.target.closest('[data-mespick]')) abrirPicker(e.target.closest('.mesbar'), valor(), alCambiar, conAnio, conSAC);
     });
   };
-  function abrirPicker(bar, actual, alCambiar, soloAnio) {
+  function abrirPicker(bar, actual, alCambiar, soloAnio, conSAC) {
     const viejo = $('.mespick-fondo'); if (viejo) { viejo.remove(); return; }
     let anio = Number(actual.slice(0, 4));
     // se abre centrado en la pantalla, sobre un fondo oscuro, para que siempre se vea entero
@@ -268,7 +280,7 @@
     const esc = ev => { if (ev.key === 'Escape') cerrar(); };
     const pintar = () => {
       p.innerHTML = `<div class="anio"><button class="btn-ic" data-a="-1" aria-label="Año anterior">${SS.ic.izq}</button><span>${anio}</span><button class="btn-ic" data-a="1" aria-label="Año siguiente">${SS.ic.der}</button></div>
-        ${soloAnio ? `<button class="btn ancho" data-anio>Ver ${anio}</button>` : `<div class="meses">${MES_C.map((n, i) => `<button data-m="${anio}-${pad(i + 1)}" class="${actual === anio + '-' + pad(i + 1) ? 'on' : ''}">${n}</button>`).join('')}</div>`}`;
+        ${soloAnio ? `<button class="btn ancho" data-anio>Ver ${anio}</button>` : `<div class="meses">${MES_C.map((n, i) => `<button data-m="${anio}-${pad(i + 1)}" class="${actual === anio + '-' + pad(i + 1) ? 'on' : ''}">${n}</button>`).join('')}</div>${conSAC ? `<div class="meses sac">${['06', '12'].map(x => `<button data-m="${anio}-${x}S" class="${actual === anio + '-' + x + 'S' ? 'on' : ''}">Aguinaldo ${x === '06' ? 'junio' : 'diciembre'}</button>`).join('')}</div>` : ''}`}`;
     };
     pintar();
     p.addEventListener('click', e => {

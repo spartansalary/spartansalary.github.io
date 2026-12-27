@@ -439,6 +439,23 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   });
 
 
+  await paso('aguinaldo: selector, cálculo y recibo', async () => {
+    await w.goto(B + '#recibo?m=2026-06'); await w.waitForSelector('.mesbar [data-mes="1"]'); await w.waitForTimeout(400);
+    await w.click('.mesbar [data-mes="1"]'); await w.waitForFunction(() => location.hash === '#recibo?m=2026-06S');
+    await w.waitForSelector('.rc-app .cmp-t.mejor'); await w.waitForTimeout(300); await foto(w, '61-web-aguinaldo');
+    if (!/Aguinaldo junio 2026/.test(await w.$eval('.mesbar .mes', x => x.textContent))) throw new Error('etiqueta del selector');
+    await w.evaluate(async () => {
+      const L = ['Cod. Concepto Cant. Sujeto Ret. Exentos Descuentos', '0500 SAC 1ER SEMESTRE 2.000.000,00', '0401 JUBILACION 220.000,00', '0402 LEY 19032 60.000,00', '0408 OBRA SOCIAL (Sind) 60.000,00', 'Total Neto $ 1.660.000,00'];
+      L.cols = [null, 'rem', 'desc', 'desc', 'desc', null];
+      await SS.estado.guardarSACPrueba(SS.reciboInterpretar(L), 'aguinaldo-ejemplo.pdf');
+    });
+    await w.waitForSelector('.rc-leido'); await w.waitForTimeout(300); await foto(w, '61b-web-aguinaldo-recibo');
+    await w.click('.mesbar [data-mes="1"]'); await w.waitForFunction(() => location.hash === '#recibo?m=2026-07');
+    await w.click('.mesbar [data-mes="-1"]'); await w.waitForFunction(() => location.hash === '#recibo?m=2026-06S');
+    await u.goto(B + '#recibo?m=2026-06S'); await u.waitForSelector('.rc-leido'); await u.waitForTimeout(300); await foto(u, '61c-aguinaldo');
+  });
+
+
   await browser.close(); srv.close();
   console.log(errores.length ? '\nERRORES:\n' + errores.join('\n') : '\nSin errores');
   process.exit(errores.length ? 1 : 0);
