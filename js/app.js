@@ -48,6 +48,12 @@
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.ssIr) { location.hash = e.data.ssIr; SS.refrescarAvisos(); } });
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { }));
+    // cuando entra una versión nueva, la app se recarga sola una vez (salvo que estés cargando un día)
+    const habiaSW = !!navigator.serviceWorker.controller; let recargando = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!habiaSW || recargando || /^#?cargar/.test(location.hash) || document.querySelector('.hoja')) return;
+      recargando = true; location.reload();
+    });
   }
   // al volver a la app se actualiza la campanita
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && SS.estado.datos) SS.refrescarAvisos(); });
