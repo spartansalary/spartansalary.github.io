@@ -14,7 +14,7 @@ t('noche corte a medianoche', () => {
   const p = M.partirTramos('2026-12-23', [{ desde: '18:00', hasta: '20:00', tipo: 'viaje' }, { desde: '20:00', hasta: '08:00', tipo: 'trabajo' }, { desde: '08:00', hasta: '10:00', tipo: 'viaje' }]);
   assert.deepEqual(Object.keys(p), ['2026-12-23', '2026-12-24']);
   const d24 = M.clasificarDia({ tramos: [...p['2026-12-24'], { a: 18, b: 20, tipo: 'viaje' }, { a: 20, b: 24, tipo: 'trabajo' }], turno: 'noche' });
-  assert.equal(d24.total, 16); assert.equal(d24.normales, 8); assert.equal(d24.e50 + d24.e50n, 8); assert.equal(d24.e50n, 2); });
+  assert.equal(d24.total, 16); assert.equal(d24.normales, 8); assert.equal(d24.e50 + d24.e50n, 8); assert.equal(d24.e50n, 4); });
 t('último día de noche 00-08 + viaje', () => { const r = M.clasificarDia({ tramos: [{ a: 0, b: 8, tipo: 'trabajo' }, { a: 8, b: 10, tipo: 'viaje' }], turno: 'noche' });
   assert.equal(r.normales, 8); assert.equal(r.e50, 2); assert.equal(r.e50n, 0); });
 t('subida en día de trabajo: normal; en franco: 100%', () => {

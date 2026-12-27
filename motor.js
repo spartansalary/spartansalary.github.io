@@ -48,11 +48,12 @@
     if (todo100) {
       piezas.forEach(p => { if (p.n) res.e100n += p.d; else res.e100 += p.d; });
     } else {
-      // hasta 8 normales: primero las de la ventana del turno, después las primeras horas de trabajo
+      // hasta 8 normales: primero las de día dentro de la ventana del turno, después las demás de día
+      // y recién al final las de noche (en cualquier turno, las de 21 a 6 quedan como extra nocturna)
       const vent = VENTANAS[dia.turno] || VENTANAS.dia;
       let quedan = 8;
       const enVentana = p => vent.some(([c, d]) => p.a >= c - 1e-9 && p.b <= d + 1e-9);
-      for (const p of piezas) if (quedan > 1e-9 && p.tipo === 'trabajo' && enVentana(p)) { p.normal = true; quedan -= p.d; }
+      for (const p of piezas) if (quedan > 1e-9 && p.tipo === 'trabajo' && enVentana(p) && !p.n) { p.normal = true; quedan -= p.d; }
       // si faltan, primero las de día y recién después las de noche (las nocturnas quedan como extra nocturna)
       for (const p of piezas) if (quedan > 1e-9 && p.tipo === 'trabajo' && !p.normal && !p.n) { p.normal = true; quedan -= p.d; }
       for (const p of piezas) if (quedan > 1e-9 && p.tipo === 'trabajo' && !p.normal) { p.normal = true; quedan -= p.d; }
