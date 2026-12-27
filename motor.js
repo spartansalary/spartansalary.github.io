@@ -53,6 +53,8 @@
       let quedan = 8;
       const enVentana = p => vent.some(([c, d]) => p.a >= c - 1e-9 && p.b <= d + 1e-9);
       for (const p of piezas) if (quedan > 1e-9 && p.tipo === 'trabajo' && enVentana(p)) { p.normal = true; quedan -= p.d; }
+      // si faltan, primero las de día y recién después las de noche (las nocturnas quedan como extra nocturna)
+      for (const p of piezas) if (quedan > 1e-9 && p.tipo === 'trabajo' && !p.normal && !p.n) { p.normal = true; quedan -= p.d; }
       for (const p of piezas) if (quedan > 1e-9 && p.tipo === 'trabajo' && !p.normal) { p.normal = true; quedan -= p.d; }
       piezas.forEach(p => { if (p.normal) res.normales += p.d; else if (p.n) res.e50n += p.d; else res.e50 += p.d; });
     }

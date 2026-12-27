@@ -122,4 +122,8 @@ t('descansos cortos: cuentan para el día en que empiezan y por día suman hasta
     { fecha: '2027-08-15', tramos: [T('05:00', '09:00'), T('16:00', '22:00')] }], '2027-08-01', '2027-08-31');
   assert.deepEqual(r2.lista, [{ fecha: '2027-08-14', horas: 7 }]);
 });
+t('pozo 00-09 y 16-00: las normales salen de las horas de día y las de noche quedan como extra nocturna', () => {
+  const r = M.clasificarDia({ tramos: [{ a: 0, b: 9, tipo: 'trabajo' }, { a: 9, b: 16, tipo: 'descanso' }, { a: 16, b: 24, tipo: 'trabajo' }], turno: 'dia', clase: 'normal' });
+  assert.equal(r.normales, 8); assert.equal(r.e50, 0); assert.equal(r.e50n, 9);
+});
 console.log(n + ' pruebas OK');
