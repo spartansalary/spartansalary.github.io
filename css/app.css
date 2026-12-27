@@ -1560,3 +1560,8 @@ html[data-tema="dia"] .va-bar i.k-noche, html[data-tema="dia"] .va-bar i.k-lic, 
 .es-vis.va-meses a.va-m { aspect-ratio: auto; max-height: none; background: none; border-radius: 0; }
 .es-vis.va-meses a.va-m { height: auto; outline: none; opacity: 1; display: grid; }
 .es-vis.va-meses .va-bar { width: 100%; justify-self: stretch; display: flex; } .es-vis.va-meses .va-m > b { justify-self: start; } .es-vis.va-meses .va-m { width: 100%; }
+/* Año de un vistazo: mismos tonos que "Trabajo y descanso" */
+.va-bar i.k-dia { --kc: #2EB82E; color: #041004; } .va-bar i.k-noche { --kc: #55635B; color: #E3F1E8; } .va-bar i.k-franco { --kc: #8C99A5; color: #0B120E; }
+.va-bar i.k-fer { --kc: #C9A227; color: #1A1404; } .va-bar i.k-vac { --kc: #5B9BB5; color: #06121A; } .va-bar i.k-ft { --kc: #C8643F; color: #fff; } .va-bar i.k-lic { --kc: #A07CC0; color: #fff; } .va-bar i.k-comp { --kc: #3E9E8F; color: #fff; }
+.va-ley .lc.k-dia { --kc: #2EB82E; } .va-ley .lc.k-noche { --kc: #55635B; } .va-ley .lc.k-franco { --kc: #8C99A5; } .va-ley .lc.k-fer { --kc: #C9A227; } .va-ley .lc.k-vac { --kc: #5B9BB5; } .va-ley .lc.k-ft { --kc: #C8643F; } .va-ley .lc.k-lic { --kc: #A07CC0; } .va-ley .lc.k-comp { --kc: #3E9E8F; }
+html[data-tema="dia"] .va-bar i.k-noche, html[data-tema="dia"] .va-bar i.k-lic, html[data-tema="dia"] .va-bar i.k-ft, html[data-tema="dia"] .va-bar i.k-comp { color: #fff; } html[data-tema="dia"] .va-bar i.k-franco { color: #0B120E; }
