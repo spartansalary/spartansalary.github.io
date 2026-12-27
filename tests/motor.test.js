@@ -116,5 +116,10 @@ t('descansos cortos: cuentan para el día en que empiezan y por día suman hasta
     { fecha: '2027-08-12', tramos: [T('00:00', '09:00'), T('09:00', '16:00', 'descanso'), T('16:00', '21:00'), T('21:00', '00:00', 'descanso')] },
     { fecha: '2027-08-13', tramos: [T('00:00', '09:00'), T('09:00', '16:00', 'descanso'), T('16:00', '00:00')] }], '2027-08-01', '2027-08-31');
   assert.deepEqual(r.lista, [{ fecha: '2027-08-13', horas: 7 }]); assert.equal(r.total, 7);
+  // el hueco que empieza a las 00:00 es del día siguiente, no del que terminó a medianoche
+  const r2 = M.descansosCortos([
+    { fecha: '2027-08-14', tramos: [T('00:00', '09:00'), T('09:00', '16:00', 'descanso'), T('16:00', '00:00')] },
+    { fecha: '2027-08-15', tramos: [T('05:00', '09:00'), T('16:00', '22:00')] }], '2027-08-01', '2027-08-31');
+  assert.deepEqual(r2.lista, [{ fecha: '2027-08-14', horas: 7 }]);
 });
 console.log(n + ' pruebas OK');
