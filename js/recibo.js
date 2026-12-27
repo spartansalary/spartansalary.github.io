@@ -44,13 +44,15 @@
 
   /** Lo leído del PDF, separado en secciones con títulos de columna. */
   const K_EXT = ['e50', 'e100', 'e50n', 'e100n'], K_VIA = ['v8', 'v10', 'v22', 'desayuno', 'merienda'];
+  // todo lo de desarraigo va junto (los días y las horas extras de desarraigo, "HE 50% DESARR/DFD 10%")
+  const esDesarr = c => c.k === 'desarraigo' || /desarr/i.test(c.nombre || '');
   const GRUPOS_LEE = [
-    { t: 'Sueldo y adicionales', s: 'Remunerativo', es: c => (c.g === 'rem' && !K_EXT.includes(c.k) && !K_VIA.includes(c.k) && c.k !== 'desarraigo') || (!c.g && ['sac', 'basico', 'antiguedad', 'pazSocial', 'adicionalCampo', 'presentismo'].includes(c.k)) },
+    { t: 'Sueldo y adicionales', s: 'Remunerativo', es: c => (c.g === 'rem' && !K_EXT.includes(c.k) && !K_VIA.includes(c.k) && !esDesarr(c)) || (!c.g && ['sac', 'basico', 'antiguedad', 'pazSocial', 'adicionalCampo', 'presentismo'].includes(c.k)) },
     { t: 'Licencias', s: 'Días pagados y descontados', u: 'días', es: c => c.g === 'lic' },
     { t: 'Horas extras', s: 'Cantidad en horas', u: 'h', es: c => K_EXT.includes(c.k) },
-    { t: 'Desarraigo', s: 'Cantidad en días', u: 'días', es: c => c.k === 'desarraigo' },
+    { t: 'Desarraigo', s: 'Días y horas extras', u: c => /^\s*he\b|hora/i.test(c.nombre || '') ? 'h' : 'días', es: esDesarr },
     { t: 'Viandas y comidas', s: 'Cantidad en unidades', u: 'u.', es: c => K_VIA.includes(c.k) },
-    { t: 'No remunerativos', s: 'Sumas exentas', es: c => c.g === 'nr' && c.k !== 'desarraigo' },
+    { t: 'No remunerativos', s: 'Sumas exentas', es: c => c.g === 'nr' && !esDesarr(c) },
     { t: 'Otros conceptos', s: 'Lo que no se pudo ubicar', es: c => c.g === 'otro' || (!c.g && c.k === 'x') }
   ];
   function leidoAgrupado(conceptos, malK, totales, netoApp, descApp) {
@@ -69,15 +71,16 @@
     for (const g of GRUPOS_LEE) {
       const cs = conceptos.filter(c => !usados.has(c) && !esDesc(c) && c.k !== 'bruto' && c.k !== 'neto' && g.es(c));
       cs.forEach(c => usados.add(c));
-      G[g.t] = sec(g.t, g.s, cs.map(c => filaL(c, g.u)).join(''), cs.length ? sg(suma(cs)) : null);
+      G[g.t] = sec(g.t, g.s, cs.map(c => filaL(c, typeof g.u === 'function' ? g.u(c) : g.u)).join(''), cs.length ? sg(suma(cs)) : null);
     }
     const desc = conceptos.filter(c => esDesc(c) && c.k !== 'd_tot'), dTot = conceptos.find(c => c.k === 'd_tot');
     const totDesc = dTot ? dTot.monto : totales && totales.desc != null ? totales.desc : suma(desc);
     G.Descuentos = desc.length || dTot ? sec('Descuentos', 'Aportes y retenciones', desc.map(c => filaL(c, null, true)).join(''), '− ' + SS.fmtPesos(totDesc), 'pl-desc') : '';
-    // de a dos por renglón: sueldo | licencias · extras | viandas · no remunerativos | descuentos
-    // cada sección ocupa media pantalla, aunque la de al lado no tenga datos
-    const par = (a, b) => a || b ? `<div class="pl-par"><div>${a || ''}</div><div>${b || ''}</div></div>` : '';
-    let html = par(G['Sueldo y adicionales'], G.Licencias) + par(G['Horas extras'] + G.Desarraigo, G['Viandas y comidas']) + par(G['No remunerativos'] + G['Otros conceptos'], G.Descuentos);
+    // de a dos por renglón, en este orden: sueldo · licencias · extras · viandas · no remunerativos · descuentos
+    // si una sección no tiene datos, la siguiente ocupa su lugar (el hueco, si queda, va al final)
+    const bloques = [G['Sueldo y adicionales'], G.Licencias, G['Horas extras'] + G.Desarraigo, G['Viandas y comidas'], G['No remunerativos'] + G['Otros conceptos'], G.Descuentos].filter(Boolean);
+    let html = '';
+    for (let i = 0; i < bloques.length; i += 2) html += `<div class="pl-par"><div>${bloques[i]}</div><div>${bloques[i + 1] || ''}</div></div>`;
     const tB = conceptos.find(c => c.k === 'bruto'), tN = conceptos.find(c => c.k === 'neto');
     // totales del recibo, en renglones debajo del detalle
     const fr = (n, sub, v, cls) => `<div class="pl-f pl-tf${cls ? ' ' + cls : ''}"><span></span><span>${n}<small class="sub">${sub}</small></span><span></span><span class="pl-imp${cls === 'desc' ? ' neg' : ''}">${v}</span></div>`;

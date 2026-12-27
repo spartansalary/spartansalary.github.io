@@ -527,6 +527,19 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   });
 
 
+  await paso('lo que leyó del recibo: sin huecos en el medio', async () => {
+    const pag = await u.evaluate(() => (SS.D().recibos || []).map(r => r.periodo));
+    let revisados = 0;
+    for (const m of pag) {
+      await u.goto(B + '#recibo?m=' + m); await u.waitForTimeout(600);
+      const r = await u.evaluate(() => { const ps = [...document.querySelectorAll('.pdf-lee.pl2 > .pl-par')]; return ps.map((p, i) => [...p.children].filter(c => !c.innerHTML.trim()).length && i < ps.length - 1 ? i : -1).filter(i => i >= 0); });
+      if (r.length) throw new Error(m + ': hueco en el renglón ' + r.join(','));
+      revisados++;
+    }
+    if (!revisados) throw new Error('no había recibos para revisar');
+  });
+
+
   await browser.close(); srv.close();
   console.log(errores.length ? '\nERRORES:\n' + errores.join('\n') : '\nSin errores');
   process.exit(errores.length ? 1 : 0);
