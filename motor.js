@@ -48,14 +48,13 @@
     if (todo100) {
       piezas.forEach(p => { if (p.n) res.e100n += p.d; else res.e100 += p.d; });
     } else {
-      // hasta 8 normales: primero las de la ventana del turno, después las primeras horas de trabajo
+      // hasta 8 normales: solo las trabajadas dentro de la ventana del turno
       const vent = VENTANAS[dia.turno] || VENTANAS.dia;
       let quedan = 8;
       const enVentana = p => vent.some(([c, d]) => p.a >= c - 1e-9 && p.b <= d + 1e-9);
+      // como en la planilla de la empresa: normales son solo las horas trabajadas dentro del horario del turno
+      // (día 08–12 y 13–17, noche 20–24 y 00–04); todo lo demás es extra, aunque en el horario hayas descansado
       for (const p of piezas) if (quedan > 1e-9 && p.tipo === 'trabajo' && enVentana(p)) { p.normal = true; quedan -= p.d; }
-      // si faltan, primero las de día y recién después las de noche (las nocturnas quedan como extra nocturna)
-      for (const p of piezas) if (quedan > 1e-9 && p.tipo === 'trabajo' && !p.normal && !p.n) { p.normal = true; quedan -= p.d; }
-      for (const p of piezas) if (quedan > 1e-9 && p.tipo === 'trabajo' && !p.normal) { p.normal = true; quedan -= p.d; }
       piezas.forEach(p => { if (p.normal) res.normales += p.d; else if (p.n) res.e50n += p.d; else res.e50 += p.d; });
     }
     Object.keys(res).forEach(k => res[k] = r2(res[k]));
@@ -278,7 +277,8 @@
       c.e50 = r2(c.e50 + x.horas - x.noct); c.e50n = r2(c.e50n + x.noct); c.descanso50 = r2((c.descanso50 || 0) + x.horas);
     });
     const liq = liquidar(dias, sueldo);
-    liq.descansoCorto = { total: dc.total, lista: dc.lista };
+    const dcN = r2(dc.huecos.reduce((t, x) => t + x.noct, 0));
+    liq.descansoCorto = { total: dc.total, lista: dc.lista, e50: r2(dc.total - dcN), e50n: dcN };
     if (licPierde) liq.presentismoPerdido = true;
     // días de licencia (enfermedad, accidente, mudanza…): se descuenta el día del sueldo fijo (fijo ÷ 30) y se paga el promedio diario
     // (como en el recibo: "Días enfermedad" / "Lic. por …" y "Días no trabajados p/lic.")

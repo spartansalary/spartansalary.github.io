@@ -270,7 +270,7 @@
         <div class="rc-kpis">${kpis}</div>
         ${datos ? (() => { const fv = filas.filter(f => f.ok === false && f.favor > 0 && !f.total), cn = filas.filter(f => f.ok === false && f.favor < 0 && !f.total);
           const it = f => `<li><b>${esc(f.n)}</b>${f.nota ? ' · ' + esc(f.nota) : ': el recibo dice ' + f.rec + ' y la app ' + f.app}</li>`;
-          const inf = filas.filter(f => f.info && f.coincide != null);
+          const dcL = calc.liquidacion.descansoCorto || { total: 0 }, inf = dcL.total > 0 ? [{ n: 'Descansos de 7 h o menos', dc: dcL, coincide: true }] : [];
           const cajaInf = inf.map(f => {
             // un chip por día (si hay dos descansos el mismo día se suman), el total y si coincide con el recibo
             const porDia = {}; f.dc.lista.forEach(x => porDia[x.fecha] = (porDia[x.fecha] || 0) + x.horas);
@@ -289,7 +289,7 @@
           <p class="sub" style="margin:12px 0 0">El recibo de <b>${esc(nombreMes(mesRec).toLowerCase())}</b> trae las horas de <b>${esc(nombreMes(mes).toLowerCase())}</b> (${SS.desfasePago() ? 'se cobra a mes vencido' : 'se cobra en el mismo mes'}).</p></section></div>`;
     };
     pintar();
-    favorAcumulado().then(x => { cont.querySelectorAll('[data-favacu]').forEach(e => e.textContent = fmtPesos(x.total)); cont.querySelectorAll('[data-favacu-s]').forEach(e => e.textContent = x.meses ? 'A favor en ' + x.meses + (x.meses === 1 ? ' recibo' : ' recibos') + ' · haberes de más' : 'Ningún recibo a favor todavía'); }).catch(() => { });
+    { const pf = x => { cont.querySelectorAll('[data-favacu]').forEach(e => e.textContent = fmtPesos(x.total)); cont.querySelectorAll('[data-favacu-s]').forEach(e => e.textContent = x.meses ? 'A favor en ' + x.meses + (x.meses === 1 ? ' recibo' : ' recibos') + ' · haberes de más' : 'Ningún recibo a favor todavía'); }; favorAcumulado(pf).then(pf).catch(() => { }); }
     cont.addEventListener('change', async e => {
       const inp = e.target.closest('[data-pdf]'); if (!inp || !inp.files[0]) return;
       const f = inp.files[0]; inp.value = '';
@@ -368,13 +368,13 @@
     filas.push({ n: 'Valor hora', app: fmtPesos(vh), rec: vhR == null ? '—' : fmtPesos(vhR), ok: vhR == null ? null : Math.abs(vhR - vh) <= Math.max(5, vh * 0.002), favor: vhR == null ? 0 : Math.sign(vhR - vh), keys: [] });
     [['e50', 'Horas al 50%'], ['e100', 'Horas al 100%'], ['e50n', 'Horas 50% nocturnas'], ['e100n', 'Horas 100% nocturnas']].forEach(([k, n]) => {
       const a = H[k], r = rh[k];
-      if (r == null) return filas.push({ n, app: fmtH(a), rec: '—', ok: null, keys: [k] });
+      // las horas de descansos de 7 h o menos ya van sumadas: se muestran como "+28 h" al lado del total
+      const dcK = (L.descansoCorto || {})[k] || 0, appH = dcK > 0 ? `${fmtH(r0(a - dcK))} <small class="dc-mas">+ ${fmtH(dcK)} descanso</small> = <b>${fmtH(a)}</b>` : fmtH(a);
+      if (r == null) return filas.push({ n, app: appH, rec: '—', ok: null, keys: [k] });
       const dif = r0(a - r), ok = Math.abs(dif) < 0.25;
-      filas.push({ n, app: fmtH(a), rec: fmtH(r), ok, favor: Math.sign(r - a), keys: [k], nota: ok ? '' : dif > 0 ? 'Faltan ' + fmtH(dif) + ' · ' + fmtPesos(dif * vh * C[k]) : 'Te pagaron ' + fmtH(-dif) + ' de más' });
+      filas.push({ n, app: appH, rec: fmtH(r), ok, favor: Math.sign(r - a), keys: [k], nota: ok ? '' : dif > 0 ? 'Faltan ' + fmtH(dif) + ' · ' + fmtPesos(dif * vh * C[k]) : 'Te pagaron ' + fmtH(-dif) + ' de más' });
     });
     // descansos de 7 h o menos: la app ya los suma al 50% (o al 50% nocturno si caen de 21 a 6)
-    const dc = L.descansoCorto || { total: 0, lista: [] };
-    if (dc.total > 0) filas.push({ n: 'Descansos de 7 h o menos', app: fmtH(dc.total), rec: 'Al 50%', ok: true, coincide: true, favor: 0, info: true, keys: [], dc, de: null, nota: '' });
     const dA = L.desarraigo.dias10 + L.desarraigo.dias20, dR = rq.desarraigo;
     filas.push({ n: 'Desarraigo (días)', app: String(dA), rec: dR == null ? '—' : SS.fmtN(dR), ok: dR == null ? null : dR === dA, favor: dR == null ? 0 : Math.sign(dR - dA), keys: ['desarraigo'], nota: dR != null && dR < dA ? 'Faltan ' + (dA - dR) + (dA - dR === 1 ? ' día' : ' días') : '' });
     filas.push(fMonto('Desarraigo ($)', L.montos.desarraigo || 0, rm.desarraigo, 'desarraigo'));
@@ -441,7 +441,7 @@
         ${datos ? `<section class="c g12 rc-leido"><div class="tit"><span class="k">Lo que leyó del recibo</span><span class="sub">${esc(SS.nombrePeriodo(mes))}</span></div><div class="pdf-lee pl2">${leidoAgrupado(datos.conceptos || [], new Set(), datos.totales, netoApp, descApp.total)}</div></section>`
           : `<section class="c g12"><div class="rc-vacio">${SS.ic.subir}<b>Subí el PDF del recibo de ${esc(SS.nombrePeriodo(mes).toLowerCase())}</b><p class="sub">Se lee en tu dispositivo y <b>no se sube a ningún lado</b>: solo se guardan los números para comparar.</p><label class="btn" style="cursor:pointer">${SS.ic.subir}<span>Elegir PDF</span><input type="file" accept="application/pdf" class="sr" data-pdf></label></div></section>`}
       </div>`;
-      favorAcumulado().then(x => { cont.querySelectorAll('[data-favacu]').forEach(e => e.textContent = fmtPesos(x.total)); cont.querySelectorAll('[data-favacu-s]').forEach(e => e.textContent = x.meses ? 'A favor en ' + x.meses + (x.meses === 1 ? ' recibo' : ' recibos') : 'Ningún recibo a favor todavía'); }).catch(() => { });
+      { const pf = x => { cont.querySelectorAll('[data-favacu]').forEach(e => e.textContent = fmtPesos(x.total)); cont.querySelectorAll('[data-favacu-s]').forEach(e => e.textContent = x.meses ? 'A favor en ' + x.meses + (x.meses === 1 ? ' recibo' : ' recibos') : 'Ningún recibo a favor todavía'); }; favorAcumulado(pf).then(pf).catch(() => { }); }
     };
     pintar();
     cont.addEventListener('change', async e => {
@@ -472,21 +472,26 @@
   }
 
   /** Lo que te pagaron de más, sumando todos los recibos guardados (bruto del recibo − bruto de la app, solo los meses a favor). */
-  async function favorAcumulado() {
+  async function favorAcumulado(alActualizar) {
     const recs = (SS.D().recibos || []).filter(r => r.resumen && r.resumen.bruto > 0 && (!SS.esSAC(r.periodo) || r.resumen.brutoApp > 0));
     if (!recs.length) return { total: 0, meses: 0 };
-    // rápido: el bruto de la app se guarda con el recibo; si no está, se usa lo calculado antes en este equipo
-    const clave = r => 'ss-fav-' + r.periodo + '-' + (r.cargado || 0);
-    const leerC = r => { try { const v = localStorage.getItem(clave(r)); return v == null ? null : Number(v); } catch (_) { return null; } };
-    const brutoApp = r => r.resumen.brutoApp > 0 ? r.resumen.brutoApp : leerC(r);
-    const faltan = recs.filter(r => brutoApp(r) == null);
-    if (faltan.length) {
+    // el bruto de la app de cada mes se recalcula con la versión actual de la app (cambian las reglas → cambia el saldo)
+    // y queda guardado en este equipo; mientras tanto se muestra lo último que había
+    const ver = (window.SS_CFG || {}).VERSION || '';
+    const clave = (r, v) => 'ss-fav-' + (v == null ? ver + '-' : v) + r.periodo + '-' + (r.cargado || 0);
+    const leer = k => { try { const v = localStorage.getItem(k); return v == null ? null : Number(v); } catch (_) { return null; } };
+    const nuevo = r => SS.esSAC(r.periodo) ? r.resumen.brutoApp : leer(clave(r));
+    const viejo = r => r.resumen.brutoApp > 0 ? r.resumen.brutoApp : leer(clave(r, ''));
+    const sumar = f => { let total = 0, meses = 0; recs.forEach(r => { const b = f(r); if (b == null) return; const d = r.resumen.bruto - b; if (d > 1) { total += d; meses++; } }); return { total: Math.round(total * 100) / 100, meses }; };
+    const faltan = recs.filter(r => nuevo(r) == null);
+    if (!faltan.length) return sumar(nuevo);
+    const calcular = async () => {
       await SS.diasDeMeses([...new Set(faltan.flatMap(r => [r.periodo, SS.masMeses(r.periodo, -1)]))]);
       faltan.forEach(r => { const b = SS.calcularMes(r.periodo).liquidacion.bruto; try { localStorage.setItem(clave(r), String(b)); } catch (_) { } });
-    }
-    let total = 0, meses = 0;
-    recs.forEach(r => { const d = r.resumen.bruto - brutoApp(r); if (d > 1) { total += d; meses++; } });
-    return { total: Math.round(total * 100) / 100, meses };
+      return sumar(nuevo);
+    };
+    if (alActualizar && recs.every(r => nuevo(r) != null || viejo(r) != null)) { calcular().then(alActualizar).catch(() => { }); return sumar(r => nuevo(r) != null ? nuevo(r) : viejo(r)); }
+    return calcular();
   }
   /** Licencia según el recibo: días pagados, lo pagado, lo descontado y el valor por día. */
   function licenciaDelRecibo(d) {

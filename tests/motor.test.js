@@ -16,7 +16,8 @@ t('noche corte a medianoche', () => {
   const d24 = M.clasificarDia({ tramos: [...p['2026-12-24'], { a: 18, b: 20, tipo: 'viaje' }, { a: 20, b: 24, tipo: 'trabajo' }], turno: 'noche' });
   assert.equal(d24.total, 16); assert.equal(d24.normales, 8); assert.equal(d24.e50 + d24.e50n, 8); assert.equal(d24.e50n, 2); });
 t('último día de noche 00-08 + viaje', () => { const r = M.clasificarDia({ tramos: [{ a: 0, b: 8, tipo: 'trabajo' }, { a: 8, b: 10, tipo: 'viaje' }], turno: 'noche' });
-  assert.equal(r.normales, 8); assert.equal(r.e50, 2); assert.equal(r.e50n, 0); });
+  // como la planilla de la empresa: normales solo 00–04 (horario del turno noche); 04–08 y el viaje son extra
+  assert.equal(r.normales, 4); assert.equal(r.e50, 4); assert.equal(r.e50n, 2); });
 t('subida en día de trabajo: normal; en franco: 100%', () => {
   const tr = [{ desde: '16:00', hasta: '20:00', tipo: 'viaje' }, { desde: '20:00', hasta: '24:00', tipo: 'trabajo' }];
   const r = dia(tr, 'noche', 'subida'); assert.equal(r.e100 + r.e100n, 0); assert.equal(r.normales, 4); assert.equal(r.e50, 4);
@@ -122,9 +123,9 @@ t('descansos cortos: cuentan para el día en que empiezan y por día suman hasta
     { fecha: '2027-08-15', tramos: [T('05:00', '09:00'), T('16:00', '22:00')] }], '2027-08-01', '2027-08-31');
   assert.deepEqual(r2.lista, [{ fecha: '2027-08-14', horas: 7 }]);
 });
-t('pozo 00-09 y 16-00: las normales salen de las horas de día y las de noche quedan como extra nocturna', () => {
+t('pozo 00-09 y 16-00 en turno día: normales solo 08–09 y 16–17, el resto es extra (como la planilla de la empresa)', () => {
   const r = M.clasificarDia({ tramos: [{ a: 0, b: 9, tipo: 'trabajo' }, { a: 9, b: 16, tipo: 'descanso' }, { a: 16, b: 24, tipo: 'trabajo' }], turno: 'dia', clase: 'normal' });
-  assert.equal(r.normales, 8); assert.equal(r.e50, 0); assert.equal(r.e50n, 9);
+  assert.equal(r.normales, 2); assert.equal(r.e50, 6); assert.equal(r.e50n, 9);
 });
 t('descansos de 7 h o menos se pagan al 50% (nocturnas si caen de 21 a 6)', () => {
   const T = (d, h, tipo) => ({ desde: d, hasta: h, tipo: tipo || 'trabajo' });
@@ -134,6 +135,6 @@ t('descansos de 7 h o menos se pagan al 50% (nocturnas si caen de 21 a 6)', () =
     { fecha: '2027-08-13', turno: 'dia', clase: 'pozo', tramos: [T('03:00', '09:00')] }];
   const L = M.calcularMes('2027-08', regs, s, []).liquidacion;
   assert.equal(L.descansoCorto.total, 13);
-  assert.equal(L.horas.e50, 11); assert.equal(L.horas.e50n, 15);
+  assert.equal(L.horas.e50, 19); assert.equal(L.horas.e50n, 18);
 });
 console.log(n + ' pruebas OK');

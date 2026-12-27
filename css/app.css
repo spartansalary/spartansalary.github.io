@@ -1584,3 +1584,6 @@ html[data-tema="dia"] .dc-cab > b { color: #2F5BBF; }
 .dc-chips { gap: 0; align-items: center; row-gap: 4px; }
 .dc-chip { background: none; border: 0; padding: 0; border-radius: 0; font-size: 13px; display: inline-flex; align-items: center; }
 .dc-chip + .dc-chip::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #3B6FD6; margin: 0 10px; flex: none; }
+
+/* horas de descansos cortos sumadas a las extras: "+28 h" al lado del total */
+.dc-mas { color: #3B6FD6; font-weight: 700; font-size: .85em; margin-right: 6px; }
