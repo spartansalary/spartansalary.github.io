@@ -227,7 +227,7 @@
     }
     return r;
   }
-  SS.reciboInterpretar = interpretar; SS.reciboLineas = lineasPDF; SS.reciboCompletar = d => completarLectura(d); // para las pruebas
+  SS.reciboInterpretar = interpretar; SS.reciboLineas = lineasPDF; SS.reciboCompletar = d => completarLectura(d); SS.reciboEstimarNR = (c, a) => estimarNoRem(c, a); // para las pruebas
 
   /** Si el recibo es de una categoría cuyos valores todavía no ve, el servidor la habilita cuando el básico coincide con la escala. */
   async function habilitarCategoria(r) {
@@ -252,9 +252,11 @@
     const v = SS.pintar('recibo', 'Control del recibo', 'Recibo de ' + nombreMes(mesRec).toLowerCase() + ' · horas ' + (SS.rangoTxt(mes) || 'de ' + nombreMes(mes).toLowerCase()), '<div id="rc"><div class="esqueleto" style="height:260px"></div></div>');
     SS.conectarMesbar(v, () => SS.estado.mesRecibo, m => { location.hash = 'recibo?m=' + m; }, false, true);
     let guardado = null;
-    try { await SS.diasDeMeses([mes, SS.masMeses(mes, -1)]); guardado = await SS.reciboDe(mes); } catch (e) { SS.toast(e.message, true); }
+    let previo = null;
+    try { await SS.diasDeMeses([mes, SS.masMeses(mes, -1)]); [guardado, previo] = await Promise.all([SS.reciboDe(mes), SS.reciboDe(SS.masMeses(mes, -1)).catch(() => null)]); } catch (e) { SS.toast(e.message, true); }
     const cont = document.getElementById('rc'); if (!cont) return;
     const calc = SS.calcularMes(mes);
+    estimarNoRem(calc, previo && previo.datos);
     let datos = guardado ? guardado.datos : null;
     const pintar = () => {
       const D = SS.D(), pend = (D.deuda || []).filter(x => x.estado === 'pendiente');
@@ -397,6 +399,27 @@
   const kpi = (k, val, sub, tono) => `<section class="c g3 kpi${tono ? ' ' + tono : ''}"><span class="k">${k}</span><div class="kv num">${val}</div><div class="ks">${sub}</div></section>`;
   const r0 = n => Math.round(n * 100) / 100;
   /** Filas de la tabla "la app calculó / el recibo dice". ok: true coincide, false no coincide, null sin dato del recibo. */
+  /** No remunerativos que la app no tiene cargados (da $ 0): se estiman con el recibo del mes anterior.
+   *  SNR del acta: el mismo % sobre el remunerativo; SNR sobre viandas: el mismo % sobre viandas + asig. vda. comp. fija;
+   *  los fijos (asig. vda. comp. fija, Vaca Muerta, asignación vianda): el mismo monto. Se suman al bruto y al neto de la app. */
+  function estimarNoRem(calc, ant) {
+    ant = completarLectura(ant);
+    const L = calc.liquidacion, Sd = calc.sueldo || {}, snr = L.snr || {}, am = (ant && ant.montos) || {};
+    if (!ant || !am) return;
+    const V = Sd.viandas || {}, viaApp = Object.keys(L.viandas || {}).reduce((t, k) => t + (L.viandas[k] || 0) * (V[k] || 0), 0);
+    const viaAnt = ['v8', 'v10', 'v22', 'desayuno', 'merienda'].reduce((t, k) => t + (am[k] || 0), 0);
+    const remAnt = ant.totales && ant.totales.rem > 0 ? ant.totales.rem : null;
+    const appNR = { nrAsigVda: Sd.asigVdaCompFija || 0, nrVacaMuerta: Sd.asigVacaMuerta || 0, nrSnr: (snr.rem || 0) + (Sd.paritariaNoRem || 0), nrSnrVianda: snr.viandas || 0, nrAsigVianda: 0 };
+    const est = {};
+    ['nrAsigVda', 'nrVacaMuerta', 'nrAsigVianda'].forEach(k => { if (!appNR[k] && am[k] > 0) est[k] = am[k]; });
+    const asigVda = appNR.nrAsigVda || est.nrAsigVda || 0;
+    if (!appNR.nrSnrVianda && am.nrSnrVianda > 0 && viaAnt + (am.nrAsigVda || 0) > 0) est.nrSnrVianda = r0(am.nrSnrVianda / (viaAnt + (am.nrAsigVda || 0)) * (viaApp + asigVda));
+    if (!appNR.nrSnr && am.nrSnr > 0 && remAnt) est.nrSnr = r0(am.nrSnr / remAnt * (L.remunerativo || 0));
+    const extra = r0(Object.values(est).reduce((t, v) => t + v, 0));
+    if (!extra) return;
+    L.estimadoNR = est;
+    L.noRemunerativo = r0(L.noRemunerativo + extra); L.bruto = r0(L.bruto + extra); L.neto = r0(L.neto + extra);
+  }
   /** Recibos leídos con una versión anterior: se completan los conceptos que ahora se suman (desarraigo, bonos y no remunerativos)
    *  a partir de los renglones guardados, sin tener que volver a subir el PDF. */
   function completarLectura(d) {
@@ -464,10 +487,12 @@
     // no remunerativos: cada uno contra el recibo (si la app no lo calcula y el recibo lo paga, figura igual)
     const Sd = calc.sueldo || {}, snr = L.snr || { rem: 0, viandas: 0 };
     const appNR = { nrAsigVda: Sd.asigVdaCompFija || 0, nrVacaMuerta: Sd.asigVacaMuerta || 0, nrSnr: r0((snr.rem || 0) + (Sd.paritariaNoRem || 0)), nrSnrVianda: snr.viandas || 0, nrAsigVianda: 0 };
+    const estNR = L.estimadoNR || {};
     NO_REM.forEach(x => {
-      const a = appNR[x.k] || 0; if (!a && rm[x.k] == null) return;
+      const est = estNR[x.k] || 0, a = (appNR[x.k] || 0) + est; if (!a && rm[x.k] == null) return;
       const f = fMonto(x.n, a, rm[x.k] == null ? (pdf ? 0 : null) : rm[x.k], x.k);
-      if (!a && rm[x.k] != null) f.notaH = 'la app no lo calcula';
+      if (est) { f.app = '≈ ' + f.app; f.notaH = 'estimado con el recibo del mes anterior'; }
+      else if (!a && rm[x.k] != null) f.notaH = 'la app no lo calcula';
       filas.push(f);
     });
     filas.push(fMonto('Presentismo', L.montos.presentismo || 0, rm.presentismo == null && pdf ? 0 : rm.presentismo, 'presentismo'));

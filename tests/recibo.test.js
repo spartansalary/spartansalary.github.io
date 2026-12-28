@@ -72,4 +72,17 @@ assert.equal(I(['Fecha de ingreso 15/03/2022', 'Lugar y Fecha de Pago 05/03/2026
   assert.equal(n.montos.desarraigo, 55000); assert.equal(n.cantidades.desarraigo, 5); assert.equal(n.montos.bonos, 40000);
   assert.equal(n.montos.nrAsigVda, 300000); assert.equal(n.montos.nrVacaMuerta, 200000); assert.equal(n.montos.nrSnrVianda, 10000); assert.equal(n.montos.nrSnr, 50000);
 }
+
+// no remunerativos que la app no tiene: se estiman con el recibo del mes anterior
+{
+  const E = ctx.window.SS.reciboEstimarNR;
+  const calc = { sueldo: { viandas: { v8: 1000 }, asigVdaCompFija: 0, asigVacaMuerta: 0 }, liquidacion: { viandas: { v8: 10 }, remunerativo: 2000000, noRemunerativo: 10000, bruto: 2010000, neto: 1800000, snr: null } };
+  const ant = { montos: { v8: 8000, nrAsigVda: 2000, nrSnrVianda: 500, nrSnr: 40000, nrVacaMuerta: 300000 }, totales: { rem: 1000000 }, conceptos: [] };
+  E(calc, ant);
+  const L = calc.liquidacion;
+  assert.equal(L.estimadoNR.nrAsigVda, 2000); assert.equal(L.estimadoNR.nrVacaMuerta, 300000);
+  assert.equal(L.estimadoNR.nrSnrVianda, 600);   // 500 / (8000 + 2000) × (10.000 + 2.000)
+  assert.equal(L.estimadoNR.nrSnr, 80000);       // 4% de 2.000.000
+  assert.equal(L.bruto, 2010000 + 2000 + 300000 + 600 + 80000);
+}
 console.log('lectura de recibo OK');
