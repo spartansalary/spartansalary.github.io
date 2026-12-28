@@ -500,13 +500,16 @@
   };
   function estaEnVentana(m) { const h = mesISO(); return m >= masMeses(h, -3) && m <= masMeses(h, 2); }
 
+  /** Sueldo (escala, valores y paritarias) con el que se pagan las horas de un mes: el del recibo que las trae.
+      A mes vencido, las horas de julio se cobran en el recibo de agosto, con la escala y la SNR de agosto. */
+  SS.sueldoMes = mes => SSMotor.sueldoDe(masMeses(mes, SS.desfasePago()), (SS.sesion || {}).categoria, SS.D().config, SS.perfilCalc());
   /** Liquidación estimada de un mes con el motor (días del mes + el día anterior por los turnos que cruzan la medianoche). */
   SS.calcularMes = (mes, dias, sinLic) => {
     const D = SS.D(), u = SS.sesion || {};
     const rg = SS.rangoPeriodo(mes);
     const desde = masDias(rg.desde, -1), hasta = rg.hasta;
     const regs = (dias || D.dias || []).filter(d => d.fecha >= desde && d.fecha <= hasta);
-    const sueldo = SSMotor.sueldoDe(mes, u.categoria, D.config, SS.perfilCalc());
+    const sueldo = SS.sueldoMes(mes);
     if (!sinLic && regs.some(r => r.clase === 'licencia')) sueldo.valorDiaLicencia = SS.valorDiaLicencia(mes, dias).valor;
     const r = SSMotor.calcularMes(mes, regs, sueldo, (D.config || {}).feriados, D.diagrama || [], SS.cortePago());
     r.sueldo = sueldo;

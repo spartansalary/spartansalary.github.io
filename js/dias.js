@@ -381,13 +381,13 @@
       let cuerpo = '';
       try {
         if (st.clase === 'compensatorio') {
-          const su = SSMotor.sueldoDe(st.fecha.slice(0, 7), (SS.sesion || {}).categoria, D.config, SS.perfilCalc());
+          const su = SS.sueldoMes(st.fecha.slice(0, 7));
           const dia = (su.basico + su.antiguedad + su.pazSocial + su.adicionalCampo) / 30;
           cuerpo = `<div class="lic-res comp-res"><b class="h">🏖️ Franco compensatorio</b>
             <div class="fila" style="margin-top:10px"><span>Valor de un día normal (sueldo fijo ÷ 30)</span><b class="num pos">${SS.fmtPesos(dia, true)}</b></div>
             <p class="sub">Ese valor ya está dentro de tu sueldo mensual: el día se cobra igual que si trabajaras, sin extras ni viandas, y no se suma aparte al total del mes.</p></div>`;
         } else if (st.clase === 'licencia') {
-          const m = st.fecha.slice(0, 7), su = SSMotor.sueldoDe(m, (SS.sesion || {}).categoria, D.config, SS.perfilCalc()), vl = SS.valorDiaLicencia(m);
+          const m = st.fecha.slice(0, 7), su = SS.sueldoMes(m), vl = SS.valorDiaLicencia(m);
           const fijoDia = (su.basico + su.antiguedad + su.pazSocial + su.adicionalCampo) / 30, pago = vl.valor > 0 ? vl.valor : fijoDia;
           cuerpo = `<div class="lic-res"><b class="h">🩺 Licencia · ${esc(st.lugar || 'Enfermedad')}</b>
             <div class="fila" style="margin-top:10px"><span>Se paga por día${vl.como === 'manual' ? (vl.ref ? ' (tu recibo de ' + nombreMes(vl.ref).toLowerCase() + ', con aumentos)' : ' (valor de tu recibo)') : vl.como === 'promedio' ? ' (promedio de ' + vl.meses + (vl.meses === 1 ? ' mes' : ' meses') + ' ÷ 30)' : ''}</span><b class="num pos">${SS.fmtPesos(pago, true)}</b></div>
@@ -402,7 +402,7 @@
           const clase = SSMotor.claseEfectiva(st.fecha, st.clase, D.diagrama || [], (D.config || {}).feriados || []);
           const c = SSMotor.clasificarDia({ tramos: partes[st.fecha] || [], turno: st.turno, clase, alojamiento: st.alojamiento });
           c.alojamiento = st.alojamiento;
-          const sueldo = SSMotor.sueldoDe(st.fecha.slice(0, 7), (SS.sesion || {}).categoria, D.config, SS.perfilCalc());
+          const sueldo = SS.sueldoMes(st.fecha.slice(0, 7));
           const otros = Object.keys(partes).filter(x => x !== st.fecha);
           const horasOtros = otros.reduce((s, x) => s + partes[x].reduce((a, t) => a + (t.b - t.a), 0), 0);
           cuerpo = `<div class="mini mini-r">
