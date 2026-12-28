@@ -430,11 +430,12 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
       L.cols = [null, null, 'rem', 'rem', 'rem', 'rem', 'rem', 'rem', 'rem', 'nr', 'nr', 'nr', 'nr', 'desc', 'desc', 'desc', 'desc', 'desc', null];
       const r = SS.reciboInterpretar(L);
       const d = { periodo: '2026-10', totales: r.totales, horas: r.horas, montos: r.montos, cantidades: r.cantidades, conceptos: r.conceptos, bruto: r.montos.bruto, neto: r.montos.neto, archivo: 'recibo-ejemplo.pdf' };
-      SS.D().recibos = await SS.api('guardarRecibo', d, { difs: [], brutoApp: 0 });
+      SS.D().recibos = await SS.api('guardarRecibo', d, { difs: [], brutoApp: 0 }); SS.olvidarRecibo('2026-10');
     });
     await w.goto(B + '#recibo?m=2026-10'); await w.waitForSelector('.pl-desc'); await w.waitForTimeout(300); await foto(w, '60-web-recibo-leido');
     const t = await w.$eval('.pdf-lee', x => x.textContent);
     if (!/Sueldo y adicionales/.test(t) || !/Descuentos/.test(t) || !/Neto que cobraste/.test(t)) throw new Error('secciones: ' + t.slice(0, 200));
+    await u.evaluate(() => SS.olvidarRecibo('2026-10'));   // lo guardó la otra pestaña
     await u.goto(B + '#recibo?m=2026-10'); await u.waitForSelector('.pl-desc'); await u.waitForTimeout(300); await u.$eval('.pdf-lee', x => x.scrollIntoView()); await foto(u, '60b-recibo-leido');
   });
 
@@ -488,7 +489,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
       }
       D.dias.sort((a, b) => a.fecha.localeCompare(b.fecha));
       const L = SS.calcularMes('2027-02').liquidacion;
-      SS.D().recibos = await SS.api('guardarRecibo', { periodo: '2027-02', horas: { e50: L.horas.e50 + 14, e50n: L.horas.e50n }, montos: {}, cantidades: {}, conceptos: [], bruto: 1, neto: 0 }, {});
+      SS.D().recibos = await SS.api('guardarRecibo', { periodo: '2027-02', horas: { e50: L.horas.e50 + 14, e50n: L.horas.e50n }, montos: {}, cantidades: {}, conceptos: [], bruto: 1, neto: 0 }, {}); SS.olvidarRecibo('2027-02');
     });
     await w.goto(B + '#recibo?m=2027-02'); await w.waitForSelector('.dc-box'); await w.waitForTimeout(300);
     const t = await w.$eval('.dc-box', x => x.textContent);

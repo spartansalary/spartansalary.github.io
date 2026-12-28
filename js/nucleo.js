@@ -487,7 +487,8 @@
   const hayQueBajar = m => { const ya = SS.estado.mesesCargados || {}; return !ya[m] && !(SS.D().dias || []).some(d => d.fecha.slice(0, 7) === m) && !estaEnVentana(m); };
   // recibo guardado de un mes: se pide una vez y queda en memoria (al guardar o borrar se olvida)
   const recCache = {};
-  SS.reciboDe = async mes => { if (!(mes in recCache)) { const r = await SS.api('recibos', mes); recCache[mes] = r[0] || null; } return recCache[mes]; };
+  // (dura un minuto: si lo cargaste en otro equipo o pestaña, se vuelve a pedir)
+  SS.reciboDe = async mes => { const c = recCache[mes]; if (!c || Date.now() - c.t > 60000) { const r = await SS.api('recibos', mes); recCache[mes] = { v: r[0] || null, t: Date.now() }; } return recCache[mes].v; };
   SS.olvidarRecibo = mes => { delete recCache[mes]; };
   SS.diasDeMeses = async meses => {
     // todos los meses que faltan a la vez (antes era uno detrás del otro)
