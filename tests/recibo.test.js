@@ -90,10 +90,16 @@ assert.equal(I(['Fecha de ingreso 15/03/2022', 'Lugar y Fecha de Pago 05/03/2026
   const A = ctx.window.SS.reciboAsigVianda, c = { liquidacion: { noRemunerativo: 1000, bruto: 5000, neto: 4000 } };
   const rec = (gan, av) => ({ montos: av ? { nrAsigVianda: av } : {}, conceptos: gan == null ? [] : [{ k: 'd_gan', g: 'desc', nombre: 'Imp ingreso personal ley 27743', monto: gan }, { k: 'd_otro', g: 'desc', nombre: 'Rect/dev gcias period anterior', monto: -900 }] });
   A(c, rec(600, 300)); A(c, rec(600, 300));
-  assert.equal(c.liquidacion.asigVianda.monto, 300); assert.equal(c.liquidacion.bruto, 5300); assert.equal(c.liquidacion.neto, 4300);
+  assert.equal(c.liquidacion.asigVianda.monto, 300); assert.equal(c.liquidacion.bruto, 5300); assert.equal(c.liquidacion.neto, 4300 - 600 + 900); assert.equal(c.liquidacion.soloRecibo.gan, -300);   // las ganancias del recibo se descuentan una sola vez
   A(c, rec(-500)); assert.equal(c.liquidacion.bruto, 5000);           // devolución: no se paga
   A(c, rec(null, 250)); assert.equal(c.liquidacion.bruto, 5250); assert.equal(c.liquidacion.asigVianda.calculada, false);
-  A(c, null); assert.equal(c.liquidacion.bruto, 5000); assert.equal(c.liquidacion.noRemunerativo, 1000);
+  A(c, null); assert.equal(c.liquidacion.neto, 4000); assert.equal(c.liquidacion.bruto, 5000);
+  const e = { liquidacion: { noRemunerativo: 1000, bruto: 5000, neto: 4000, estimadoNR: { nrSnr: 100, nrVacaMuerta: 50 } } };
+  A(e, { montos: { nrVacaMuerta: 50 }, conceptos: [{ k: 'nrVacaMuerta', g: 'nr', nombre: 'Asignacion vaca muerta', monto: 50 }] }); assert.equal(e.liquidacion.bruto, 4900); assert.deepEqual(e.liquidacion.estimadoNR, { nrVacaMuerta: 50 });
+  // los días de desarraigo no suman las horas extras de desarraigo, ni en lo que ya estaba guardado
+  const D = q => ctx.window.SS.reciboCompletar({ montos: {}, cantidades: { desarraigo: q }, conceptos: [['Dias desarr/dfd 10%', 4], ['He 50% desarr/dfd 10%', 30], ['Dias desarr/dfd 20%', 2], ['He 50%n desarr/dfd 10%', 8]].map(x => ({ k: 'desarraigo', g: 'rem', nombre: x[0], cantidad: x[1], monto: 100 })) }).cantidades.desarraigo;
+  assert.deepEqual([D(6), D(44), D(undefined), D(7)], [6, 6, 6, 7]);
+  assert.equal(c.liquidacion.noRemunerativo, 1000);
 }
 // bonos: horas con decimales y deducción con la tabla del usuario (valores de ejemplo)
 {
@@ -101,6 +107,10 @@ assert.equal(I(['Fecha de ingreso 15/03/2022', 'Lugar y Fecha de Pago 05/03/2026
   assert.equal(b.conceptos.find(c => c.cod === '0255').cantidad, 49.2); assert.equal(b.montos.bonos, 103400);
   const S = ctx.window.SS; Object.assign(ctx, { SS: S, SSMotor: require('../motor.js') });
   ['mibono', 'bonos'].forEach(f => vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/' + f + '.js'), 'utf8'), ctx));
+  // montaje por día según cuánto duró (valores de ejemplo): con la cantidad del recibo hay una sola respuesta
+  const mon = { id: 7, nombre: 'Montaje / desmontaje', tramos: [{ desde: 1, hasta: 3, valor: 10000 }, { desde: 4, hasta: 4, valor: 5000 }, { desde: 5, hasta: '', valor: 2000 }] }, dm = (monto, cantidad) => S.deducirBono({ nombre: 'Bono montaje/desmontaje', monto, cantidad }, [{ id: 8, nombre: 'Montaje viejo', valor: 5000 }, mon]);
+  assert.deepEqual([[10000, 1], [20000, 4], [4000, 2]].map(x => { const o = dm(...x)[0]; return o.def.id + ':' + o.cantidad + ':' + o.tramo.desde; }), ['7:1:1', '7:4:4', '7:2:5']);
+  assert.equal(dm(10000, null).filter(o => o.def.id === 7).length, 3); assert.equal(dm(10000, null)[0].cantidad, 1);
   const filas = S.bonosDelRecibo(b); assert.equal(filas.length, 2);
   const defs = [{ id: 1, nombre: 'Productividad 16', tramos: [{ desde: 10, hasta: 11.99, valor: 1517 }, { desde: 12, hasta: 13.99, valor: 2000 }] }, { id: 2, nombre: 'Montaje', valor: 2500, tramos: [] }];
   let o = S.deducirBono(filas[0], defs); assert.equal(o.length, 1); assert.equal(o[0].cantidad, 49.2); assert.equal(o[0].tramo.desde, 12);

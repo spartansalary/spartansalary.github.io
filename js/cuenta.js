@@ -91,7 +91,7 @@
     pintarBonos();
     const guardarMisBonos = async ls => { const pf = await SS.api('guardarPerfil', { misBonos: ls }); SS.D().perfil = Object.assign({}, SS.D().perfil, pf && pf.misBonos ? pf : { misBonos: ls }); pintarBonos(); };
     const editarBono = (b, inicio) => SS.charlaBono(b, nb => guardarMisBonos(misBonos().filter(x => x.id !== nb.id).concat([nb])), inicio);
-    if (p && p.nuevo) { history.replaceState(null, '', '#perfil?ver=bonos'); editarBono(null, ['horas', 'etapas', 'otro'].includes(p.nuevo) ? p.nuevo : ''); }
+    if (p && p.nuevo) { history.replaceState(null, '', '#perfil?ver=bonos'); editarBono(null, ['horas', 'etapas', 'montaje', 'otro'].includes(p.nuevo) ? p.nuevo : ''); }
     v.querySelector('.mb-card').addEventListener('click', async e => {
       if (e.target.closest('[data-mb-nuevo]')) return editarBono();
       const ed = e.target.closest('[data-mb-ed]'); if (ed) return editarBono(misBonos().find(x => String(x.id) === ed.dataset.mbEd));

@@ -1677,3 +1677,5 @@ a.bn-d { text-decoration: none; } a.bn-d.vacio { cursor: pointer; }
 .ch-st { display: flex; align-items: center; gap: 12px; } .ch-st + .ch-st { margin-top: 8px; } .ch-st span { flex: 1; font-size: 13.5px; } .ch-st .fl { width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line2); background: var(--s9); color: var(--tx); font-size: 20px; cursor: pointer; } .ch-st b { min-width: 34px; text-align: center; font-size: 18px; }
 @keyframes ch-ap { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .ch-b[data-paso] { animation: none; } }
+.bn-tr.mon { grid-template-columns: repeat(3, 1fr); } .bn-dice { margin: 10px 0 0; font-size: 13px; line-height: 1.5; color: var(--tx2); }
+.bn-tot small { display: block; max-width: 250px; margin: 2px 0; white-space: normal; font-size: 11.5px; color: var(--tx3); }

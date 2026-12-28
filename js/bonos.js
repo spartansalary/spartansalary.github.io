@@ -5,6 +5,10 @@
   const { esc, nombreMes, fmtPesos } = SS;
   const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
   const esMontaje = t => /MONTAJE/.test(norm(t));
+  /** Un montaje que se paga por día según cuánto duró: tramos = días de duración. */
+  SS.montajePorDias = b => !!b && esMontaje(b.nombre) && !!(b.tramos && b.tramos.length);
+  const pl = (n, u) => SS.fmtN(n) + ' ' + (n === 1 ? u : u + 's');
+  SS.duracion = t => t.hasta === '' || t.hasta == null ? 'más de ' + pl(t.desde - 1, 'día') : t.desde === t.hasta ? pl(t.desde, 'día') : t.desde <= 1 ? pl(t.hasta, 'día') + ' o menos' : SS.fmtN(t.desde) + ' a ' + pl(t.hasta, 'día');
   const r2 = n => Math.round(n * 100) / 100;
 
   /** Renglones de bonos de un recibo guardado (sin la paz social, que es fija). */
@@ -16,6 +20,10 @@
   SS.deducirBono = (c, defs) => {
     const out = [];
     defs.filter(b => esMontaje(b.nombre) === esMontaje(c.nombre)).forEach(b => {
+      if (SS.montajePorDias(b)) {
+        b.tramos.forEach(t => { const n = c.cantidad > 0 ? c.cantidad : Math.round(c.monto / t.valor), dif = Math.abs(c.monto - n * t.valor); if (n > 0 && dif <= 0.6) out.push({ def: b, tramo: t, cantidad: n, dif }); });
+        return;
+      }
       const tabla = b.tramos && b.tramos.length, et = SS.bonoPorEtapa(b);
       (tabla ? b.tramos : [{ valor: b.valor }]).forEach(t => {
         if (!(t.valor > 0)) return;
@@ -26,7 +34,8 @@
         if (cant > 0 && !(tabla && cant < t.desde) && dif <= (tabla && c.cantidad > 0 ? Math.max(2, cant * 0.6) : 0.6)) out.push({ def: b, tramo: tabla ? t : null, cantidad: cant, dif });
       });
     });
-    return out.sort((a, b) => a.dif - b.dif);
+    // la escala por días que duró el montaje explica mejor que un valor suelto; sin la cantidad, se toma la de menos días pagados
+    return out.sort((a, b) => (SS.montajePorDias(b.def) - SS.montajePorDias(a.def)) || (SS.montajePorDias(a.def) ? a.cantidad - b.cantidad : a.dif - b.dif));
   };
 
   const tasa = b => /mitad/i.test(b.como || '') ? 2 : 1;   // si el turno cobra la mitad, se bombeó el doble de lo que se paga
@@ -112,8 +121,8 @@
     const ls = (pf.bonos || []).filter(b => b.mes === mes).map(b => {
       const def = (pf.misBonos || []).find(x => 'u:' + x.id === b.tipo); if (!def || esMontaje(def.nombre) !== !!montaje) return '';
       const n = leerNota(b), t = (def.tramos || []).find(x => x.desde === Number(b.promedio)); if (n && n.lugar) conLugar = true;
-      const porDia = montaje ? '' : n && n.dias > 0 ? ` · promedio ${n1(b.cantidad * tasa(def) / n.dias)} h bombeadas por día (deducido)` : t && def.tramos.length > 1 ? ` · tramo de ${rango(t)} h por día` : '';
-      return `${n && n.lugar ? n.lugar + ' · ' : ''}${montaje ? '' : corto(def.nombre) + ': '}${SS.fmtN(r2(b.cantidad))}${montaje ? '' : SS.bonoPorEtapa(def) ? ' etapas' : ' h'} × ${fmtPesos(valorU(def, b))}${porDia}`;
+      const porDia = montaje ? t && SS.montajePorDias(def) ? ` · se tomó que duró ${SS.duracion(t)}` : '' : n && n.dias > 0 ? ` · promedio ${n1(b.cantidad * tasa(def) / n.dias)} h bombeadas por día (deducido)` : t && def.tramos.length > 1 ? ` · tramo de ${rango(t)} h por día` : '';
+      return `${n && n.lugar ? n.lugar + ' · ' : ''}${montaje ? '' : corto(def.nombre) + ': '}${SS.fmtN(r2(b.cantidad))}${montaje ? SS.montajePorDias(def) ? (b.cantidad === 1 ? ' día' : ' días') : '' : SS.bonoPorEtapa(def) ? ' etapas' : ' h'} × ${fmtPesos(valorU(def, b))}${porDia}`;
     }).filter(Boolean);
     const l = !montaje && !conLugar && SS.lugaresDelMes(mes);
     return l ? ls.concat(['Lugar: ' + l]) : ls;
@@ -149,11 +158,13 @@
       SS.bonosDelRecibo(r.datos).forEach(c => {
         const ops = SS.deducirBono(c, defs);
         const tipo = esMontaje(c.nombre), deEse = (perfil.bonos || []).filter(b => b.mes === r.periodo && esMontaje(nombreDe(b)) === tipo);
-        const ya = deEse.length > 0 && Math.abs(deEse.reduce((t, b) => t + valorDe(b), 0) - c.monto) <= Math.max(2, c.monto * 0.001);
+        let ya = deEse.length > 0 && Math.abs(deEse.reduce((t, b) => t + valorDe(b), 0) - c.monto) <= Math.max(2, c.monto * 0.001);
         // montaje con un valor que no está en ninguna tabla (cambió en el año): se deduce de importe ÷ cantidad
         if (tipo && !ops.length && !ya && c.cantidad > 0) { const valor = r2(c.monto / c.cantidad); ops.push({ def: { id: 9e9 + Math.round(valor * 100), nombre: 'Montaje / desmontaje ' + fmtPesos(valor), unidad: 'montajes', como: 'Deducido de tus recibos', criterio: '', valor, tramos: [] }, tramo: null, cantidad: c.cantidad, nueva: true }); }
         // productividad con las horas del recibo y un valor redondo que no está en ninguna tabla: es un valor nuevo
         if (!tipo && !ops.length && c.cantidad > 0) { const valor = Math.round(c.monto / c.cantidad); if (valor > 0 && Math.abs(c.monto - valor * c.cantidad) < 0.05) ops.push({ def: porEtapa ? defEtapa(valor) : { id: 8e9 + valor, nombre: 'Productividad ' + fmtPesos(valor) + ' la hora', unidad: 'horas de bombeo', como: 'Deducido de tus recibos', criterio: '', valor, tramos: [] }, tramo: null, cantidad: c.cantidad, nueva: !defs.some(b => b.id === 8e9 + valor) }); }
+        // un montaje guardado con un valor suelto pasa a la escala por días que duró
+        if (tipo && ya && ops.length && ops[0].tramo && !deEse.some(b => ops.some(o => 'u:' + o.def.id === b.tipo && o.tramo && o.tramo.desde === Number(b.promedio)))) ya = false;
         filas.push({ mes: r.periodo, c, tipo, ops, ya, guardado: ya ? deEse : [], est: !tipo && !ops.length && !porEtapa });
       });
     });
@@ -263,11 +274,23 @@
       const tot = f.partes.filter(x => x.on && x.r).map(x => x.r.cantidad * (x.r.tramo ? x.r.tramo.valor : 0));
       h += `<div data-res="t${i}">${f.listo && n > 1 ? `<p class="bn-cta">${tot.map(x => fmtPesos(x)).join(' + ')} = <b>${fmtPesos(tot.reduce((a, b) => a + b, 0))}</b></p>` : ''}${ed && f.partes.some(x => x.on && (x.prom || x.desde != null || x.def)) ? `<button type="button" class="btn sec chico" data-auto="${i}">↺ Que lo deduzca la app</button>` : ''}</div>`;
       const hd = f.partes.reduce((t, x) => t + (x.on && x.r ? x.r.cantidad : 0), 0);
-      if (f.c.cantidad > 0 && hd && Math.abs(hd - f.c.cantidad) > f.c.cantidad * 0.02) h += `<p class="bn-ojo">⚠ El recibo dice ${SS.fmtN(f.c.cantidad)} h y con tus tablas darían ${n1(hd)} h. Te pagaron ${fmtPesos(f.c.monto / f.c.cantidad)} por hora en promedio: falta cargar la tabla de esa cuadrilla.</p>`;
+      if (f.c.cantidad > 0 && hd && Math.abs(hd - f.c.cantidad) > f.c.cantidad * 0.02) h += `<p class="bn-ojo">⚠ El recibo dice ${SS.fmtN(f.c.cantidad)} h y con tus tablas darían ${n1(hd)} h. Te pagaron ${fmtPesos(f.c.monto / f.c.cantidad)} por hora en promedio: ${defs.some(b => !esMontaje(b.nombre) && (b.tramos || []).some(t => t.valor >= f.c.monto / f.c.cantidad)) ? 'probá con otra cuadrilla o separando las fechas.' : 'falta cargar la tabla de esa cuadrilla.'}</p>`;
       h += `<p class="sub bn-nota">${n > 1 ? 'El recibo trae un solo importe, así que el reparto entre lugares es una deducción. Si sabés las horas de un pozo, ponelas y la app acomoda el otro.' : 'Las horas salen de lo que te pagaron, porque el recibo no da justo con la tabla.'}</p>`;
       return h + '</div>';
     };
     const montaje = f => {
+      const g = f.ya && f.guardado.length === 1 && f.ops.find(o => o.tramo && 'u:' + o.def.id === f.guardado[0].tipo && o.tramo.desde === Number(f.guardado[0].promedio));
+      if (g && f.ops[0] !== g) f.ops = [g].concat(f.ops.filter(o => o !== g));
+      const d = f.ops[0];
+      if (d && SS.montajePorDias(d.def)) {
+        const varias = f.ops.filter(o => o.def === d.def), i = filas.indexOf(f), dias = d.cantidad === 1 ? '1 día' : SS.fmtN(d.cantidad) + ' días';
+        const escala = d.def.tramos.map(t => { const o = varias.find(x => x.tramo === t), on = t === d.tramo, tag = varias.length > 1 && o; return `<${tag ? `button type="button" data-mon="${i}|${t.desde}" aria-pressed="${on}"` : 'div'}${on ? ' class="on"' : ''}><small>${SS.duracion(t)}</small><b class="num">${fmtPesos(t.valor)}</b></${tag ? 'button' : 'div'}>`; }).join('');
+        return `<div class="bn-sec"><div class="bn-st"><b>Montaje / desmontaje</b><span class="bn-est ok">Cierra justo</span><b class="num bn-m">${fmtPesos(f.c.monto)}</b></div>
+          ${delRecibo(f.c, f)}<div class="bn-tit"><b>🔎 De dónde sale</b><small>el valor por día depende de cuánto duró</small></div><div class="bn-parte"><div class="bn-tr mon">${escala}</div>
+          <div class="bn-g">${dato('d', 'Duración', SS.duracion(d.tramo), 'del montaje o desmontaje', 'Es la única duración de tu escala que paga ' + fmtPesos(d.tramo.valor) + ' por día.')}${dato(f.c.cantidad > 0 ? 'r' : 'd', 'Te pagaron', dias, '', f.c.cantidad > 0 ? 'Es la cantidad que figura en el recibo.' : `${fmtPesos(f.c.monto)} ÷ ${fmtPesos(d.tramo.valor)} por día.`)}${dato('c', 'Valor por día', fmtPesos(d.tramo.valor), 'de tu escala', 'Sale de la escala de ' + d.def.nombre + '.')}</div><p class="bn-info" hidden></p>
+          <p class="bn-cta">${dias} × ${fmtPesos(d.tramo.valor)} = <b>${fmtPesos(d.cantidad * d.tramo.valor)}</b></p>
+          <p class="bn-dice">Quiere decir que se tomó que el montaje o desmontaje duró <b>${SS.duracion(d.tramo)}</b>, y a vos te pagaron ${dias}.${varias.length > 1 ? ' El recibo guardado no trae la cantidad y hay más de una forma de llegar al importe: si duró otra cosa, tocala arriba.' : ''}</p></div></div>`;
+      }
       const o = f.ops[0] || (f.guardado[0] && defDe(f.guardado[0]) ? { def: defDe(f.guardado[0]), cantidad: f.guardado[0].cantidad } : null);
       return `<div class="bn-sec"><div class="bn-st"><b>Montaje / desmontaje</b>${o ? '<span class="bn-est ok">Cierra justo</span>' : '<span class="bn-est mal">Sin explicar</span>'}<b class="num bn-m">${fmtPesos(f.c.monto)}</b></div>
         ${delRecibo(f.c, f)}<div class="bn-tit"><b>🔎 De dónde sale</b></div>${o ? `<p class="bn-cta">${SS.fmtN(o.cantidad)} × ${fmtPesos(o.def.valor)} = <b>${fmtPesos(o.cantidad * o.def.valor)}</b></p>` : '<p class="sub bn-nota">Ningún valor de tus tablas da ese importe.</p>'}</div>`;
@@ -286,7 +309,7 @@
       cont.innerHTML = `<div class="bn-top">${volver}${sin ? `<span class="sub">${sin} sin explicar: no se ${sin === 1 ? 'guarda' : 'guardan'}.</span>` : ''}${conPend > 1 || (agregar.length && !conPend) ? `<button class="btn chico" data-ok>${conPend ? 'Guardar los ' + conPend + ' meses' : 'Guardar las tablas'}</button>` : conPend ? '' : '<span class="sub bn-listo">✓ Todo guardado</span>'}</div>
         <div class="bn-ley" role="group" aria-label="Resaltar según de dónde sale el dato"><span>Tocá para resaltar:</span>${Object.keys(ORIGEN).map(k => `<button type="button" class="o-${k}${foco === k ? ' on' : ''}" data-foco="${k}" aria-pressed="${foco === k}"><i></i>${k === 'r' ? 'Figura en el recibo' : k === 'd' ? 'Deducido por la app' : 'Cargado por vos'}</button>`).join('')}</div>
         <div class="bn-kpis">${kpi('Total en bonos', fmtPesos(tp + tm), 'En ' + meses.length + (meses.length === 1 ? ' mes' : ' meses') + ' · bruto')}${kpi('Productividad', fmtPesos(tp), pr.length + (pr.length === 1 ? ' bono' : ' bonos'))}${kpi('Montaje / desmontaje', fmtPesos(tm), mo.length + (mo.length === 1 ? ' bono' : ' bonos'))}${porEtapa ? kpi('Etapas cobradas', n1(hs), hs ? 'A ' + fmtPesos(tp / hs) + ' cada una en promedio' : 'Sin etapas') : kpi('Horas de bombeo', n1(hs) + ' h', hs ? 'A ' + fmtPesos(tp / hs) + ' por hora en promedio' : 'Sin horas')}</div>
-        <div class="bn-meses${foco ? ' foco-' + foco : ''}">${pares.map(par => `<div class="bn-par">${par.map(m => [m, filas.filter(f => f.mes === m)]).map(([m, fs, t = sum(fs, f => f.c.monto)]) => `<section class="c bn-mes" data-mes="${m}"><div class="bn-cab"><div><h3>${esc(nombreMes(m))}</h3><span class="sub">Cobrado en el recibo de ${esc(nombreMes(SS.masMeses(m, SS.desfasePago())).toLowerCase())}</span></div><div class="bn-tot"><b class="num">${fmtPesos(t)}</b><a href="#recibo?m=${m}">Ver recibo</a></div></div>
+        <div class="bn-meses${foco ? ' foco-' + foco : ''}">${pares.map(par => `<div class="bn-par">${par.map(m => [m, filas.filter(f => f.mes === m)]).map(([m, fs, t = sum(fs, f => f.c.monto)]) => `<section class="c bn-mes" data-mes="${m}"><div class="bn-cab"><div><h3>${esc(nombreMes(m))}</h3><span class="sub">Cobrado en el recibo de ${esc(nombreMes(SS.masMeses(m, SS.desfasePago())).toLowerCase())}</span></div><div class="bn-tot"><b class="num">${fmtPesos(t)}</b>${fs.length > 1 ? `<small>${fs.map(f => (f.tipo ? 'Montaje ' : 'Productividad ') + fmtPesos(f.c.monto)).join(' + ')}</small>` : ''}<a href="#recibo?m=${m}">Ver recibo</a></div></div>
           <div class="bn-bar"><i style="width:${Math.max(1, Math.round(t / max * 100))}%"></i></div>${fs.map(f => f.tipo ? montaje(f) : productividad(f, filas.indexOf(f))).join('')}<div class="bn-pie">${fs.some(f => f.editar) ? `<button type="button" class="btn sec chico" data-cancelar="${m}">Cancelar</button>` : fs.some(f => f.est && f.ya) ? `<button type="button" class="btn sec chico" data-cambiar="${filas.indexOf(fs.find(f => f.est && f.ya))}">Cambiar</button>` : ''}${fs.some(pendiente) ? `<button type="button" class="btn chico" data-ok="${m}">Guardar ${esc(nombreMes(m).split(' ')[0].toLowerCase())}</button>` : fs.every(f => f.ya) ? '<span class="bn-listo">✓ Guardado</span>' : '<span class="sub">Sin explicar</span>'}</div></section>`).join('')}</div>`).join('')}</div>`;
     };
     pintar();
@@ -322,6 +345,8 @@
         const abre = !ex.classList.contains('sel'); g.querySelectorAll('.sel').forEach(x => x.classList.remove('sel'));
         ex.classList.toggle('sel', abre); inf.hidden = !abre; inf.textContent = ex.dataset.exp; return;
       }
+      const mo = t('mon');
+      if (mo) { const [i, d] = mo.dataset.mon.split('|'), f = filas[i], o = f.ops.find(x => x.tramo && x.tramo.desde === Number(d)); if (o === f.ops[0]) return; f.ops = [o].concat(f.ops.filter(x => x !== o)); f.ya = false; return repintar(); }
       const eo = t('etok');
       if (eo) {
         const f = filas[eo.dataset.etok], x = SS.numAR(cont.querySelector(`[data-etv="${eo.dataset.etok}"]`).value); if (!(x > 0)) return SS.toast('Escribí el valor de la etapa', true);
@@ -356,6 +381,9 @@
         const bonos = quedan.concat(...sel.map(({ f, ls }) => ls.map(({ o, nota }) => ({ mes: f.mes, tipo: 'u:' + o.def.id, cantidad: o.cantidad, promedio: o.tramo ? o.tramo.desde : '', nota }))));
         if (bonos.length > 60) throw new Error('Se pueden guardar hasta 60 bonos. Borrá alguno viejo y probá de nuevo.');
         const nuevos = van.filter(f => !f.est && f.ops[0].nueva).map(f => f.ops[0].def).filter((b, i, a) => a.findIndex(x => x.id === b.id) === i);
+        // con la escala por días cargada, los valores sueltos de montaje que ya no usa ningún mes no hacen falta
+        const escala = defs.some(SS.montajePorDias), sobra = b => escala && esMontaje(b.nombre) && !SS.montajePorDias(b) && !bonos.some(x => x.tipo === 'u:' + b.id);
+        for (let i = defs.length - 1; i >= 0; i--) if (sobra(defs[i])) defs.splice(i, 1);
         const cambios = { misBonos: defs.concat(nuevos), bonos };
         if (cambios.misBonos.length > 10) throw new Error('Tenés más de 10 bonos en Mi perfil. Borrá alguno que no uses y probá de nuevo.');
         const pf = await SS.api('guardarPerfil', cambios);

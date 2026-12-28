@@ -58,13 +58,13 @@
       piezas.forEach(p => { if (p.normal) res.normales += p.d; else if (p.n) res.e50n += p.d; else res.e50 += p.d; });
     }
     Object.keys(res).forEach(k => res[k] = r2(res[k]));
-    // viandas: el viaje cuenta, los bordes cuentan
+    // viandas (reglas contrastadas con 10 recibos de 2026): el viaje cuenta; la de 10 h es desde 10 h justas y la merienda, si se sigue después de las 18
     const ini = tr.length ? tr[0].a : 0, fin = tr.length ? tr[tr.length - 1].b : 0;
     res.viandas = tr.length ? {
       v8: 1,
-      v10: res.total > 10 ? 1 : 0,
+      v10: res.total >= 10 - 1e-9 ? 1 : 0,
       desayuno: ini <= 7 ? 1 : 0,
-      merienda: ini <= 18 && fin >= 18 ? 1 : 0,
+      merienda: ini <= 18 && fin > 18 + 1e-9 ? 1 : 0,
       v22: fin >= 22 ? 1 : 0
     } : { v8: 0, v10: 0, desayuno: 0, merienda: 0, v22: 0 };
     res.alojamiento = dia.alojamiento || 'casa';
@@ -166,6 +166,14 @@
     const t = tr.find(t => x >= t.desde && (t.hasta == null || t.hasta === '' || x <= t.hasta)) || tr.filter(t => x >= t.desde).slice(-1)[0];
     return t ? t.valor : 0;
   }
+  // Base imponible máxima para jubilación, PAMI y obra social (valores oficiales de ANSES, ley 24.241 art. 9), por mes del recibo.
+  // De un mes que no está se usa lo que cargó el administrador después del último, o si no el último conocido.
+  const TOPES = { '2025-12': 3731212, '2026-02': 3932339, '2026-03': 4045590, '2026-04': 4162913, '2026-05': 4303619, '2026-06': 4414652, '2026-07': 4509567, '2026-08': 4594798, '2026-09': 4691748, '2026-10': 4769631, '2026-11': 4861685, '2026-12': 4967184 };
+  function topeDe(periodo, cargado, desde) {
+    const ms = Object.keys(TOPES).sort(), ult = ms[ms.length - 1], m = ms.filter(x => x <= periodo).pop();
+    if (!m || (periodo > ult && cargado > 0 && desde > ult)) return cargado || 0;
+    return TOPES[m];
+  }
   function sueldoDe(periodo, categoria, cfg, perfil) {
     cfg = cfg || {}; perfil = perfil || {};
     const esc = vigente(cfg.escala || [], periodo, x => x.cat === categoria);
@@ -221,7 +229,7 @@
       presentismo: val.presentismo == null ? 0.06 : val.presentismo,
       viandas: { v8: r2((val.v8 || 0) * fVia * fK('v8')), v10: r2((val.v10 || 0) * fVia * fK('v10')), desayuno: r2((val.desayuno || 0) * fVia * fK('desayuno')), merienda: r2((val.merienda || 0) * fVia * fK('merienda')), v22: r2((val.v22 || 0) * fVia * fK('v22')) },
       noRemFijos: r2(asigVda + asigVM + noRem), paritariaNoRem: r2(noRem), paritariaNoRemPct: nrLiq, paritariaNoRemEf: Math.round(nrEf * 1e6) / 1e6, asigVdaCompFija: asigVda, bonos,
-      asigVacaMuerta: asigVM, topePrevisional: val.topePrevisional || 0,
+      asigVacaMuerta: asigVM, topePrevisional: topeDe(periodo, val.topePrevisional, valDesde.topePrevisional),
       pctSindical: val.pctSindical == null ? 2 : val.pctSindical, pctSolidario: val.pctSolidario == null ? 2 : val.pctSolidario, pctMutual: val.pctMutual == null ? 3.8 : val.pctMutual
     };
   }
@@ -233,11 +241,13 @@
   // cuota sindical y aporte solidario sobre remunerativo + asignación Vaca Muerta; mutual sobre el remunerativo. Ganancias no se estima.
   function descuentos(liq, s) {
     const rem = liq.remunerativo, tope = s.topePrevisional > 0 ? Math.min(rem, s.topePrevisional) : rem, sind = rem + (s.asigVacaMuerta || 0);
+    // la obra social también va sobre la asignación Vaca Muerta, hasta llegar al mismo tope
+    const os = s.topePrevisional > 0 ? Math.min(sind, s.topePrevisional) : sind;
     const it = [
       { k: 'jubilacion', nombre: 'Jubilación', base: tope, pct: 11 },
       { k: 'ley19032', nombre: 'Ley 19032 (PAMI)', base: tope, pct: 3 },
-      { k: 'obraSocial', nombre: 'Obra social', base: tope, pct: 2.55 },
-      { k: 'anssal', nombre: 'ANSSAL', base: tope, pct: 0.45 },
+      { k: 'obraSocial', nombre: 'Obra social', base: os, pct: 2.55 },
+      { k: 'anssal', nombre: 'ANSSAL', base: os, pct: 0.45 },
       { k: 'sindical', nombre: 'Cuota sindical', base: sind, pct: s.pctSindical == null ? 2 : s.pctSindical },
       { k: 'solidario', nombre: 'Aporte solidario', base: sind, pct: s.pctSolidario == null ? 2 : s.pctSolidario },
       { k: 'mutual', nombre: 'Cuota mutual', base: rem, pct: s.pctMutual == null ? 3.8 : s.pctMutual }
@@ -277,13 +287,23 @@
     const licPierde = (registros || []).some(r => r.clase === 'licencia' && r.fecha >= rg.desde && r.fecha <= rg.hasta && /enfermedad|accidente/i.test(r.lugar || 'Enfermedad'));
     if (licPierde) sueldo = Object.assign({}, sueldo, { presentismo: 0 });
     // descansos de 7 h o menos (más de 2 h entre un horario y el siguiente): se pagan al 50% (nocturnas si caen de 21 a 6)
-    const dc = descansosCortos(registros || [], rg.desde, rg.hasta);
+    // si lo que sigue es un día al 100% (feriado o franco), el descanso no se paga aparte
+    const cien = f => dias.some(d => d.fecha === f && (d.clase === 'feriado' || d.clase === 'franco_trabajado'));
+    const dc = descansosCortos(registros || [], rg.desde, rg.hasta, null, null, cien);
     dc.huecos.forEach(x => {
       let c = dias.find(d => d.fecha === x.fecha);
       if (!c) return;
       c.e50 = r2(c.e50 + x.horas - x.noct); c.e50n = r2(c.e50n + x.noct); c.descanso50 = r2((c.descanso50 || 0) + x.horas);
     });
+    // sin descanso suficiente, las horas del horario normal también se pagan al 50% (ver sinDescanso)
+    const sd = { total: 0, e50: 0, e50n: 0, lista: [] };
+    sinDescanso(registros || [], dc.huecos, dias, rg.desde).forEach(x => {
+      const c = dias.find(d => d.fecha === x.fecha); if (!c || !(c.normales > 0)) return;
+      const n = r2(x.dia + x.noct); c.normales = r2(c.normales - n); c.e50 = r2(c.e50 + x.dia); c.e50n = r2(c.e50n + x.noct);
+      sd.total = r2(sd.total + n); sd.e50 = r2(sd.e50 + x.dia); sd.e50n = r2(sd.e50n + x.noct); sd.lista.push({ fecha: x.fecha, horas: n });
+    });
     const liq = liquidar(dias, sueldo);
+    liq.sinDescanso = sd;
     const dcN = r2(dc.huecos.reduce((t, x) => t + x.noct, 0));
     liq.descansoCorto = { total: dc.total, lista: dc.lista, e50: r2(dc.total - dcN), e50n: dcN };
     if (licPierde) liq.presentismoPerdido = true;
@@ -298,10 +318,10 @@
       liq.remunerativo = r2(liq.remunerativo + liq.licencia.pago + liq.licencia.descuento);
     }
     liq.noRemunerativo = r2(liq.noRemunerativo + (sueldo.noRemFijos || 0));
-    // suma no remunerativa de la paritaria (como "SNR Acta" del recibo): % del remunerativo sin bonos y % de las viandas
+    // suma no remunerativa de la paritaria (como "SNR Acta" del recibo): % del remunerativo sin bonos más la asignación Vaca Muerta, y % de las viandas
     if (sueldo.paritariaNoRemPct) {
       const pct = (sueldo.paritariaNoRemEf != null ? sueldo.paritariaNoRemEf : sueldo.paritariaNoRemPct) / 100, viandas = liq.noRemunerativo - (sueldo.noRemFijos || 0) + (sueldo.asigVdaCompFija || 0);
-      liq.snr = { pct: sueldo.paritariaNoRemPct, rem: r2((liq.remunerativo - (liq.montos.bonos || 0)) * pct), viandas: r2(viandas * pct) };
+      liq.snr = { pct: sueldo.paritariaNoRemPct, rem: r2((liq.remunerativo - (liq.montos.bonos || 0) + (sueldo.asigVacaMuerta || 0)) * pct), viandas: r2(viandas * pct) };
       liq.noRemunerativo = r2(liq.noRemunerativo + liq.snr.rem + liq.snr.viandas);
     }
     liq.bruto = r2(liq.remunerativo + liq.noRemunerativo);
@@ -313,8 +333,49 @@
     return { dias, liquidacion: liq };
   }
 
+  /** Tramos trabajados en horas corridas desde el día "desde" (0 = las 00:00 de ese día), en orden. */
+  function corridos(registros, desde, hasta) {
+    const dia0 = new Date(desde + 'T12:00:00'), idx = f => Math.round((new Date(f + 'T12:00:00') - dia0) / 864e5), seg = [];
+    registros.filter(r => (!hasta || r.fecha <= hasta) && (r.tramos || []).length).sort((x, y) => x.fecha.localeCompare(y.fecha)).forEach(r => {
+      let off = 0, fin = -1;
+      for (const t of r.tramos) {
+        let a = h(t.desde) + off; if (a < fin - 1e-9) { off += 24; a += 24; }
+        let b = h(t.hasta) + off; if (b <= a) b += 24; fin = b;
+        if (t.tipo !== 'descanso') seg.push({ a: a + idx(r.fecha) * 24, b: b + idx(r.fecha) * 24, tipo: t.tipo });
+      }
+    });
+    return seg.sort((x, y) => x.a - y.a);
+  }
+  /** Horas del horario normal que se pagan como extra por falta de descanso (regla contrastada con los recibos de 2026):
+      - si se sigue trabajando sin un descanso en el medio, normales son solo las primeras 8 h de esa corrida (al otro día ya no hay);
+      - si la corrida empieza después de un descanso corto (el que ya se paga al 50%), no tiene horas normales.
+      Devuelve [{ fecha, dia, noct }]. dias = los días del mes ya clasificados (de ahí salen el turno y la clase). */
+  function sinDescanso(registros, huecos, dias, desde) {
+    if (!dias.length) return [];
+    const dia0 = new Date(desde + 'T12:00:00');
+    const fechaDe = k => { const d = new Date(dia0); d.setDate(d.getDate() + k); return d.toISOString().slice(0, 10); };
+    const info = {}, turnos = {}; dias.forEach(d => { info[d.fecha] = d; }); registros.forEach(r => { turnos[r.fecha] = r; });
+    const cortos = huecos.map(x => x.b), sale = {};
+    let cuota = 8, fin = null;
+    corridos(registros, desde).forEach(s => {
+      if (fin == null || s.a - fin > 2 + 1e-9 || cortos.some(x => Math.abs(x - s.a) < 1e-6)) cuota = cortos.some(x => Math.abs(x - s.a) < 1e-6) ? 0 : 8;
+      fin = fin == null ? s.b : Math.max(fin, s.b);
+      if (s.tipo !== 'trabajo') return;
+      for (let x = s.a; x < s.b - 1e-9; x += 0.25) {
+        const k = Math.floor(x / 24 + 1e-9), f = fechaDe(k), p = x - k * 24, d = info[f] || turnos[f] || {};
+        if (d.clase === 'feriado' || d.clase === 'franco_trabajado') continue;
+        const w = VENTANAS[d.turno] || VENTANAS.dia; if (!w.some(([c, e]) => p >= c - 1e-9 && p + 0.25 <= e + 1e-9)) continue;
+        if (cuota > 1e-9) { cuota -= 0.25; continue; }
+        if (!info[f]) continue;
+        const o = sale[f] = sale[f] || { fecha: f, dia: 0, noct: 0 };
+        if (NOCHE.some(([c, e]) => solapa(p, p + 0.25, c, e) > 0)) o.noct += 0.25; else o.dia += 0.25;
+      }
+    });
+    return Object.keys(sale).sort().map(f => sale[f]);
+  }
+
   /** Descansos cortos entre turnos: los huecos de más de 2 h y hasta 7 h entre el fin de un horario y el comienzo del siguiente (aunque sea de otro día). */
-  function descansosCortos(registros, desde, hasta, max, min) {
+  function descansosCortos(registros, desde, hasta, max, min, noSePaga) {
     max = max == null ? 7 : max; min = min == null ? 2 : min;
     const dia0 = new Date(desde + 'T12:00:00');
     const idx = f => Math.round((new Date(f + 'T12:00:00') - dia0) / 864e5);
@@ -332,20 +393,22 @@
     // es del día en que empieza (si empieza a las 00:00, del día nuevo) y un día entra en la lista
     // solo si la suma de sus huecos no pasa de `max` horas
     const fechaDe = k => { const d = new Date(dia0); d.setDate(d.getDate() + k); return d.toISOString().slice(0, 10); };
+    // nocturnas del hueco: las que caen de 21 a 6
+    const noct = (a, b) => { let n = 0; for (let k = Math.floor(a / 24); k * 24 < b; k++) NOCHE.forEach(([c, d]) => n += solapa(a, b, k * 24 + c, k * 24 + d)); return n; };
     const porDia = {}, huecos = [];
     let fin = seg.length ? seg[0].b : 0;
     for (let i = 1; i < seg.length; i++) {
       const g = seg[i].a - fin;
-      if (g > min + 1e-9 && g <= max + 1e-9) { const f = fechaDe(Math.floor(fin / 24 + 1e-9)); porDia[f] = (porDia[f] || 0) + g; huecos.push({ fecha: f, a: fin, b: seg[i].a }); }
+      // un corte de 2 h justas de día es el almuerzo; de noche (21 a 6) es un descanso corto
+      const corte = g > min + 1e-9 || (g >= min - 1e-9 && noct(fin, seg[i].a) >= g - 1e-9);
+      if (corte && g <= max + 1e-9 && !(noSePaga && noSePaga(fechaDe(Math.floor(seg[i].a / 24 + 1e-9))))) { const f = fechaDe(Math.floor(fin / 24 + 1e-9)); porDia[f] = (porDia[f] || 0) + g; huecos.push({ fecha: f, a: fin, b: seg[i].a }); }
       fin = Math.max(fin, seg[i].b);
     }
     const lista = Object.keys(porDia).sort().filter(f => porDia[f] <= max + 1e-9).map(f => ({ fecha: f, horas: r2(porDia[f]) }));
     const ok = new Set(lista.map(x => x.fecha));
-    // nocturnas del hueco: las que caen de 21 a 6
-    const noct = (a, b) => { let n = 0; for (let k = Math.floor(a / 24); k * 24 < b; k++) NOCHE.forEach(([c, d]) => n += solapa(a, b, k * 24 + c, k * 24 + d)); return n; };
-    const det = huecos.filter(x => ok.has(x.fecha)).map(x => ({ fecha: x.fecha, horas: r2(x.b - x.a), noct: r2(noct(x.a, x.b)) }));
+    const det = huecos.filter(x => ok.has(x.fecha)).map(x => ({ fecha: x.fecha, horas: r2(x.b - x.a), noct: r2(noct(x.a, x.b)), sigue: fechaDe(Math.floor(x.b / 24 + 1e-9)), a: x.a, b: x.b }));
     return { lista, total: r2(lista.reduce((s, x) => s + x.horas, 0)), huecos: det };
   }
-  const API = { descansosCortos, valorBono, rangoPeriodo, aniosCumplidos, descuentos, partirTramos, clasificarDia, valorHora, liquidar, tipoDelDia, claseSugerida, claseEfectiva, sueldoDe, calcularMes, COEF };
+  const API = { sinDescanso, topeDe, descansosCortos, valorBono, rangoPeriodo, aniosCumplidos, descuentos, partirTramos, clasificarDia, valorHora, liquidar, tipoDelDia, claseSugerida, claseEfectiva, sueldoDe, calcularMes, COEF };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else raiz.SSMotor = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

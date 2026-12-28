@@ -62,12 +62,22 @@ t('antigüedad por fecha de ingreso y bono productividad por categoría', () => 
   assert.equal(ix.antiguedad, 20000); assert.equal(ix.bonos[0], 2000);
   const v = M.sueldoDe('2026-10', 'V', cfg, { antiguedadAnios: 2, bonos }); assert.equal(v.antiguedad, 8000); assert.equal(v.bonos[0], 1000);
 });
+t('viandas: la de 10 h desde 10 h justas y la merienda solo si se pasa de las 18', () => {
+  const v = tr => M.clasificarDia({ tramos: tr.map(([a, b]) => ({ a, b, tipo: 'trabajo' })), turno: 'dia', clase: 'normal', alojamiento: 'casa' }).viandas;
+  assert.deepEqual(v([[7, 17]]), { v8: 1, v10: 1, desayuno: 1, merienda: 0, v22: 0 });
+  assert.equal(v([[7, 12], [13, 17]]).v10, 0); assert.equal(v([[7, 12], [13, 18]]).merienda, 0); assert.equal(v([[7, 19]]).merienda, 1); assert.equal(v([[0, 10], [18, 24]]).merienda, 1);
+});
 t('descuentos y neto (tope, sindical con Vaca Muerta)', () => {
   const d = M.descuentos({ remunerativo: 6000000, bruto: 8000000 }, { topePrevisional: 4000000, asigVacaMuerta: 400000, pctSindical: 2, pctSolidario: 2, pctMutual: 3.8 });
   const m = k => d.items.find(x => x.k === k).monto;
   assert.equal(m('jubilacion'), 440000); assert.equal(m('ley19032'), 120000); assert.equal(m('obraSocial'), 102000); assert.equal(m('anssal'), 18000);
   assert.equal(m('sindical'), 128000); assert.equal(m('solidario'), 128000); assert.equal(m('mutual'), 228000); assert.ok(d.conTope);
   const sinTope = M.descuentos({ remunerativo: 3000000 }, { topePrevisional: 4000000 }); assert.equal(sinTope.items[0].monto, 330000); assert.ok(!sinTope.conTope);
+  // la obra social suma Vaca Muerta hasta el tope, y el tope oficial sale solo por mes aunque nadie lo cargue
+  const os = v => M.descuentos({ remunerativo: v }, { topePrevisional: 4000000, asigVacaMuerta: 400000 }).items.find(x => x.k === 'obraSocial').base;
+  assert.deepEqual([os(3000000), os(3800000), os(5000000)], [3400000, 4000000, 4000000]);
+  assert.equal(M.sueldoDe('2026-04', 'IX', {}, {}).topePrevisional, 4162913); assert.equal(M.topeDe('2026-01', 9, '2026-01'), 3731212);
+  assert.equal(M.topeDe('2027-02', 6000000, '2027-01'), 6000000); assert.equal(M.topeDe('2027-02', 1, '2026-05'), 4967184); assert.equal(M.topeDe('2025-10', 0, ''), 0);
 });
 t('mes completo: la noche del 31 pasa al mes siguiente', () => {
   const regs = [{ fecha: '2026-12-30', turno: 'noche', clase: 'normal', alojamiento: 'hotel', tramos: [{ desde: '20:00', hasta: '08:00', tipo: 'trabajo' }] },
@@ -146,6 +156,22 @@ t('descansos de 7 h o menos se pagan al 50% (nocturnas si caen de 21 a 6)', () =
     { fecha: '2027-08-13', turno: 'dia', clase: 'pozo', tramos: [T('03:00', '09:00')] }];
   const L = M.calcularMes('2027-08', regs, s, []).liquidacion;
   assert.equal(L.descansoCorto.total, 13);
-  assert.equal(L.horas.e50, 19); assert.equal(L.horas.e50n, 18);
+  // y lo que sigue a un descanso corto no tiene horas normales: 16–17 del 10 y 08–09 del 13 también van al 50%
+  assert.equal(L.sinDescanso.total, 2); assert.equal(L.horas.e50, 21); assert.equal(L.horas.e50n, 18);
+});
+t('sin descanso suficiente, las horas normales también se pagan al 50%', () => {
+  const T = (d, h, tipo) => ({ desde: d, hasta: h, tipo: tipo || 'trabajo' }), base = [T('08:00', '12:00'), T('13:00', '17:00')];
+  const s = { basico: 1800000, antiguedad: 0, pazSocial: 0, adicionalCampo: 0, viandas: {}, bonos: [] };
+  const D = (f, tramos, turno, clase) => ({ fecha: '2027-08-' + f, turno: turno || 'dia', clase: clase || 'pozo', tramos }), H = (rs, fer) => { const h = M.calcularMes('2027-08', rs, s, fer || []).liquidacion.horas; return [h.normales, h.e50, h.e50n, h.e100, h.e100n]; };
+  // de corrido al otro día: el segundo día no tiene horas normales
+  assert.deepEqual(H([D('10', [T('07:00', '00:00')]), D('11', [T('00:00', '12:00'), T('13:00', '17:00')])]), [8, 16, 9, 0, 0]);
+  // turno noche: descanso de 7 h de día y la noche siguiente va toda al 50%
+  const n1 = f => D(f, [T('00:00', '10:00'), T('10:00', '17:00', 'descanso'), T('17:00', '00:00')], 'noche');
+  assert.deepEqual(H([D('13', [T('16:00', '00:00')], 'noche'), n1('14'), D('15', [T('00:00', '10:00')], 'noche')]), [8, 23, 11, 0, 0]);
+  // con 8 h de descanso todo sigue igual; y si lo que sigue es un feriado, el descanso no se paga aparte
+  const n8 = f => D(f, [T('00:00', '10:00'), T('10:00', '18:00', 'descanso'), T('18:00', '00:00')], 'noche'), a = M.calcularMes('2027-08', [n8('20'), n8('21')], s, []).liquidacion;
+  assert.equal(a.sinDescanso.total, 0); assert.equal(a.descansoCorto.total, 0);
+  const b = M.calcularMes('2027-08', [D('24', base), D('25', [T('00:00', '00:00')], 'dia', 'feriado'), D('26', [T('07:00', '17:00')])], s, [{ fecha: '2027-08-25' }]).liquidacion;
+  assert.equal(b.descansoCorto.total, 7); assert.equal(b.sinDescanso.total, 8); assert.deepEqual([b.horas.e50, b.horas.e50n], [11, 6]);
 });
 console.log(n + ' pruebas OK');

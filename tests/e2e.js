@@ -405,6 +405,25 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await u.click('#bnc .bn-top [data-ok]'); await u.waitForFunction(() => /Todo guardado/.test(document.querySelector('#bnc').textContent));
     await u.evaluate(async a => { for (const m of ['2026-05', '2026-06']) await SS.api('borrarRecibo', m).catch(() => {}); SS.D().perfil = await SS.api('guardarPerfil', a); }, antes);
   });
+  await paso('montaje por día según cuánto duró: charla, detalle y reemplazo del valor suelto', async () => {
+    const txt = s => u.evaluate(x => (document.querySelector(x) || {}).textContent || '', s), antes = await u.evaluate(() => { const p = SS.D().perfil; return { misBonos: p.misBonos || [], bonos: p.bonos || [] }; });
+    await u.goto(B + '#perfil'); await u.evaluate(async () => {
+      SS.D().perfil = await SS.api('guardarPerfil', { misBonos: [{ id: 71, nombre: 'Montaje / desmontaje', unidad: 'medios', valor: 5000, tramos: [] }], bonos: [{ mes: '2026-05', tipo: 'u:71', cantidad: 4, promedio: '' }] });
+      const rec = (periodo, monto, cantidad) => SS.api('guardarRecibo', { periodo, bruto: 5e6, neto: 4e6, horas: {}, montos: {}, cantidades: {}, conceptos: [{ k: 'bonos', g: 'rem', nombre: 'Bono montaje/desmontaje (pp)', monto, cantidad }] }, {});
+      await rec('2026-05', 20000, 4); await rec('2026-04', 10000, null); SS.olvidarRecibo('2026-05'); SS.olvidarRecibo('2026-04');
+    });
+    await u.goto(B + '#inicio'); await u.goto(B + '#perfil?ver=bonos&nuevo=montaje'); await u.click('.hoja [data-op="clase|tabla"]'); const vs = await u.$$('.hoja .mb-tf [name=tv]'); for (const [i, x] of ['10000', '5000', '2000'].entries()) await vs[i].fill(x);
+    await u.click('.hoja [data-sigue]'); await u.click('.hoja [data-sigue]'); await u.waitForSelector('.hoja .ch-da'); if (!/20\.000/.test(await txt('.hoja .ch-da'))) throw new Error('ejemplo: ' + await txt('.hoja .ch-pr'));
+    await foto(u, '51g-charla-montaje'); await u.click('.hoja [data-guarda]'); await u.waitForFunction(() => !document.querySelector('.hoja'));
+    await u.goto(B + '#bonos'); await u.waitForSelector('[data-mes="2026-05"]'); if (!/duró 4 días, y a vos te pagaron 4 días/.test(await txt('[data-mes="2026-05"]'))) throw new Error('mayo: ' + await txt('[data-mes="2026-05"]'));
+    if (!/duró 3 días o menos, y a vos te pagaron 1 día/.test(await txt('[data-mes="2026-04"]'))) throw new Error('abril: ' + await txt('[data-mes="2026-04"]'));
+    await u.click('[data-mes="2026-04"] [data-mon$="|4"]'); if (!/duró 4 días, y a vos te pagaron 2 días/.test(await txt('[data-mes="2026-04"]'))) throw new Error('abril elegido: ' + await txt('[data-mes="2026-04"]'));
+    await foto(u, '51h-montaje'); await u.click('#bnc .bn-top [data-ok]'); await u.waitForFunction(() => /Todo guardado/.test(document.querySelector('#bnc').textContent));
+    const g = await u.evaluate(() => [SS.D().perfil.misBonos.length, SS.bonosDeMes('2026-05', true)[0], SS.sueldoMes('2026-05').bonos.reduce((a, b) => a + b, 0), SS.sueldoMes('2026-04').bonos.reduce((a, b) => a + b, 0)].join(' | '));
+    if (!/^1 \| 4 días × \$\s5\.000 · se tomó que duró 4 días \| 20000 \| 10000$/.test(g)) throw new Error('guardado: ' + g);
+    await u.goto(B + '#inicio'); await u.goto(B + '#bonos'); await u.waitForSelector('[data-mes="2026-04"]'); if (!/duró 4 días/.test(await txt('[data-mes="2026-04"]')) || await u.$('#bnc [data-ok]')) throw new Error('no quedó lo elegido');
+    await u.evaluate(async a => { for (const m of ['2026-04', '2026-05']) await SS.api('borrarRecibo', m).catch(() => {}); SS.D().perfil = await SS.api('guardarPerfil', a); }, antes);
+  });
   await paso('período de horas del 16 al 15', async () => {
     await u.goto(B + '#perfil'); await u.waitForSelector('[data-corte]');
     await u.click('[data-corte]:not([data-corte="1"])'); await u.selectOption('[name=corte]', '16'); await foto(u, '52-perfil-periodo');

@@ -9,6 +9,7 @@
   const MITAD = 'Mi turno cobra la mitad.', ENTERO = 'Mi turno cobra todo.';
 
   SS.bonoPorEtapa = b => /etapa/i.test((b && b.unidad) || '');
+  const esMon = b => /montaje/i.test((b && b.nombre) || '');
   SS.bonoMitad = b => /mitad/i.test((b && b.como) || '');
   const UNIDADES = [[/etapa/, 'etapas de fractura'], [/hora/, 'horas'], [/tapon/, 'tapones'], [/pozo/, 'pozos'], [/\bpad\b/, 'pads'], [/metro/, 'metros'], [/viaje/, 'viajes'], [/operacion/, 'operaciones'], [/maniobra/, 'maniobras'], [/guardia/, 'guardias'], [/\bdias?\b/, 'días'], [/\bmes(es)?\b/, 'meses']];
   const uno = u => ({ meses: 'mes', tapones: 'tapón', operaciones: 'operación', 'etapas de fractura': 'etapa', 'horas de bombeo': 'hora' })[u] || String(u || 'unidad').replace(/s$/, '');
@@ -35,16 +36,17 @@
     let hechos = new Set(), n = 0, dias = 0, no = false, idea = null, suyo = '', error = '';
     if (b) {
       const tabla = b.tramos && b.tramos.length;
-      Object.assign(S, { forma: SS.bonoPorEtapa(b) ? 'etapas' : /hora/i.test(b.unidad || '') ? 'horas' : 'otro', unidad: b.unidad || '', clase: tabla ? 'tabla' : 'fijo', criterio: b.criterio || '', valor: b.valor || 0, tramos: (b.tramos || []).map(t => Object.assign({}, t)), mitad: SS.bonoMitad(b), nombre: b.nombre,
+      Object.assign(S, { forma: esMon(b) ? 'montaje' : SS.bonoPorEtapa(b) ? 'etapas' : /hora/i.test(b.unidad || '') ? 'horas' : 'otro', unidad: b.unidad || '', clase: tabla ? 'tabla' : 'fijo', criterio: b.criterio || '', valor: b.valor || 0, tramos: (b.tramos || []).map(t => Object.assign({}, t)), mitad: SS.bonoMitad(b), nombre: b.nombre,
         texto: String(b.como || '').replace(MITAD, '').replace(ENTERO, '').trim() });
       hechos = new Set(['forma', 'texto', 'unidad', 'clase', 'criterio', 'tabla', 'valor', 'mitad', 'nombre']);
     }
-    const pasos = () => ['forma', S.forma === 'otro' && 'texto', S.forma === 'otro' && 'unidad', S.forma !== 'etapas' && 'clase', S.clase === 'tabla' && S.forma === 'otro' && 'criterio', S.clase === 'tabla' ? 'tabla' : 'valor', 'mitad', 'nombre', 'prueba'].filter(Boolean);
+    const pasos = () => ['forma', S.forma === 'otro' && 'texto', S.forma === 'otro' && 'unidad', S.forma !== 'etapas' && 'clase', S.clase === 'tabla' && S.forma === 'otro' && 'criterio', S.clase === 'tabla' ? 'tabla' : 'valor', S.forma !== 'montaje' && 'mitad', 'nombre', 'prueba'].filter(Boolean);
     const forma = f => {
       if (f !== S.forma) { hechos = new Set(); S.clase = ''; S.valor = 0; S.tramos = []; S.mitad = null; S.nombre = ''; S.criterio = ''; Object.keys(inf).forEach(k => delete inf[k]); }
       S.forma = f; n = 0; dias = 0;
       S.unidad = f === 'horas' ? 'horas de bombeo' : f === 'etapas' ? 'etapas de fractura' : S.forma === 'otro' && hechos.has('unidad') ? S.unidad : '';
       if (f === 'etapas') S.clase = 'fijo';
+      if (f === 'montaje') { S.unidad = 'días'; S.criterio = 'Días que duró'; S.mitad = false; }
       if (f === 'horas') S.criterio = S.criterio || 'Promedio de horas de bombeo';
     };
     if (inicio && !b) { forma(inicio); hechos.add('forma'); }
@@ -57,29 +59,31 @@
 
     // cada paso: q = lo que pregunta la app, i = con qué se contesta, a = cómo queda la respuesta
     const P = {
-      forma: { q: () => 'Contame cómo te pagan el bono en tu empresa. ¿Cuál se parece más?', i: () => ops('forma', [['horas', '⏱ Por horas de bombeo', 'Cobrás por las horas que se bombearon'], ['etapas', '💥 Por etapas de fractura', 'Un valor por cada etapa que se hizo'], ['otro', '💬 De otra manera', 'Lo explicás con tus palabras']]),
-        a: () => ({ horas: 'Por horas de bombeo', etapas: 'Por etapas de fractura', otro: 'De otra manera' })[S.forma] },
+      forma: { q: () => 'Contame cómo te pagan el bono en tu empresa. ¿Cuál se parece más?', i: () => ops('forma', [['horas', '⏱ Por horas de bombeo', 'Cobrás por las horas que se bombearon'], ['etapas', '💥 Por etapas de fractura', 'Un valor por cada etapa que se hizo'], ['montaje', '🔧 Montaje y desmontaje', 'Por día, según cuánto duró'], ['otro', '💬 De otra manera', 'Lo explicás con tus palabras']]),
+        a: () => ({ horas: 'Por horas de bombeo', etapas: 'Por etapas de fractura', montaje: 'Montaje y desmontaje', otro: 'De otra manera' })[S.forma] },
       texto: { q: () => 'Dale, explicámelo como se lo contarías a alguien nuevo. Yo te digo qué entendí.', i: () => `<textarea class="in" name="texto" rows="3" maxlength="340" placeholder="Ej.: Pagan $ 40.000 por cada pozo terminado y se divide entre los dos turnos.">${esc(S.texto)}</textarea><button type="button" class="btn" data-sigue>Listo</button>`, a: () => S.texto || 'Sin explicación' },
       unidad: { q: () => '¿Qué es lo que se cuenta? Por cada uno de esos te pagan.', i: () => `<div class="ch-ops fila">${['etapas de fractura', 'pozos', 'tapones', 'días', 'operaciones', 'meses'].map(x => `<button type="button" class="chip${S.unidad === x ? ' on' : ''}" data-op="unidad|${x}">${x.charAt(0).toUpperCase() + x.slice(1)}</button>`).join('')}</div>${campo('unidad', S.unidad, 'Otra cosa: escribila', 'maxlength="30"')}`, a: () => 'Se cuenta por ' + S.unidad },
-      clase: { q: () => `¿Cada ${u1()} vale siempre lo mismo?`, i: () => ops('clase', [['fijo', 'Sí, valor fijo', `Todas valen igual`.replace('Todas', fem() ? 'Todas' : 'Todos')], ['tabla', 'No, cambia', S.forma === 'horas' ? 'Según el promedio de horas, con una tabla' : 'Hay una tabla o tramos']]), a: () => S.clase === 'tabla' ? 'El valor cambia según una tabla' : 'Valor fijo' },
+      clase: { q: () => `¿Cada ${u1()} vale siempre lo mismo?`, i: () => ops('clase', [['fijo', 'Sí, valor fijo', `Todas valen igual`.replace('Todas', fem() ? 'Todas' : 'Todos')], ['tabla', 'No, cambia', S.forma === 'horas' ? 'Según el promedio de horas, con una tabla' : S.forma === 'montaje' ? 'Según cuántos días duró' : 'Hay una tabla o tramos']]), a: () => S.clase === 'tabla' ? 'El valor cambia según una tabla' : 'Valor fijo' },
       criterio: { q: () => '¿De qué depende el valor? Ese número es el que elige la fila de la tabla.', i: () => campo('criterio', S.criterio, 'Ej.: cantidad de pozos del mes', 'maxlength="40"'), a: () => 'Depende de: ' + S.criterio },
-      tabla: { q: () => S.forma === 'horas' ? 'Pasame la tabla: desde cuántas horas de promedio, hasta cuántas y cuánto pagan la hora. Poné la fila de tu cuadrilla.' : `Pasame la tabla: desde, hasta y cuánto pagan cada ${u1()}.`, i: () => `<div class="mb-tfs">${(S.tramos.length ? S.tramos : [S.forma === 'horas' ? { desde: 10, hasta: 11.99, valor: 0 } : { desde: 1, hasta: '', valor: 0 }]).map(filaT).join('')}</div><div class="ch-in"><button type="button" class="btn sec" data-tmas>+ Tramo</button><button type="button" class="btn" data-sigue>Listo</button></div>`,
-        a: () => S.tramos.map(t => `${n1(t.desde)}${t.hasta === '' || t.hasta == null ? ' o más' : ' a ' + n1(t.hasta)}: ${fmtPesos(t.valor)}`).join(' · ') },
+      tabla: { q: () => S.forma === 'horas' ? 'Pasame la tabla: desde cuántas horas de promedio, hasta cuántas y cuánto pagan la hora. Poné la fila de tu cuadrilla.' : S.forma === 'montaje' ? 'Pasame la escala: si duró desde tantos días, hasta tantos, cuánto pagan cada día. En el último dejá "hasta" vacío.' : `Pasame la tabla: desde, hasta y cuánto pagan cada ${u1()}.`, i: () => `<div class="mb-tfs">${(S.tramos.length ? S.tramos : S.forma === 'montaje' ? [{ desde: 1, hasta: 3, valor: 0 }, { desde: 4, hasta: 4, valor: 0 }, { desde: 5, hasta: '', valor: 0 }] : [S.forma === 'horas' ? { desde: 10, hasta: 11.99, valor: 0 } : { desde: 1, hasta: '', valor: 0 }]).map(filaT).join('')}</div><div class="ch-in"><button type="button" class="btn sec" data-tmas>+ Tramo</button><button type="button" class="btn" data-sigue>Listo</button></div>`,
+        a: () => S.forma === 'montaje' ? S.tramos.map(t => `${SS.duracion(t)}: ${fmtPesos(t.valor)} por día`).join(' · ') : S.tramos.map(t => `${n1(t.desde)}${t.hasta === '' || t.hasta == null ? ' o más' : ' a ' + n1(t.hasta)}: ${fmtPesos(t.valor)}`).join(' · ') },
       valor: { q: () => `¿Cuánto te pagan por cada ${u1()}?`, i: () => `<div class="ch-in"><input class="in num monto" inputmode="decimal" name="valor" value="${S.valor ? SS.fmtMonto(S.valor) : ''}" placeholder="Ej.: 23.000" aria-label="Valor"><button type="button" class="btn" data-sigue>Listo</button></div>`, a: () => `${fmtPesos(S.valor)} por ${u1()}` },
       mitad: { q: () => S.forma === 'etapas' ? 'Las etapas del día, ¿se reparten entre los dos turnos? Por ejemplo: si se hicieron 10, van 5 para cada uno.' : `Las ${us()} del día, ¿se reparten entre los dos turnos?`.replace('Las', fem() ? 'Las' : 'Los').replace(/ del día/, fem() ? ' del día' : ''), i: () => ops('mitad', [['true', 'Sí, la mitad para cada turno'], ['false', 'No, mi turno cobra todo']]), a: () => S.mitad ? 'Se reparte: mitad para cada turno' : 'Mi turno cobra todo' },
-      nombre: { q: () => '¿Qué nombre le ponemos? Así lo vas a ver al cargar el día.', i: () => campo('nombre', S.nombre || (S.forma === 'horas' ? 'Bono por horas de bombeo' : S.forma === 'etapas' ? 'Bono por etapas' : 'Bono por ' + us()), 'Nombre del bono', 'maxlength="40"'), a: () => S.nombre }
+      nombre: { q: () => '¿Qué nombre le ponemos? Así lo vas a ver al cargar el día.', i: () => campo('nombre', S.nombre || (S.forma === 'horas' ? 'Bono por horas de bombeo' : S.forma === 'etapas' ? 'Bono por etapas' : S.forma === 'montaje' ? 'Montaje / desmontaje' : 'Bono por ' + us()), 'Nombre del bono', 'maxlength="40"'), a: () => S.nombre }
     };
     const defActual = () => ({ valor: S.clase === 'tabla' ? 0 : S.valor, tramos: S.clase === 'tabla' ? S.tramos : [] });
     const porProm = () => S.clase === 'tabla' && S.forma === 'horas';
+    const porDura = () => S.clase === 'tabla' && S.forma === 'montaje';
     const cuenta = () => {
-      const tot = porProm() ? n * dias : n, cant = S.mitad ? tot / 2 : tot, val = SSMotor.valorBono(defActual(), n);
+      const tot = porDura() ? dias : porProm() ? n * dias : n, cant = S.mitad ? tot / 2 : tot, val = SSMotor.valorBono(defActual(), n);
       return { tot, cant, val, da: cant * val };
     };
     const paso = (k, t, v) => `<div class="ch-st"><span>${t}</span><button type="button" class="fl" data-st="${k}|-1" aria-label="Menos">−</button><b class="num">${n1(v)}</b><button type="button" class="fl" data-st="${k}|1" aria-label="Más">+</button></div>`;
     const prueba = () => {
+      if (!n && porDura()) n = dias = 4;
       if (!n) { n = S.forma === 'etapas' ? 10 : S.forma === 'horas' ? 16 : S.clase === 'tabla' ? Math.max(1, S.tramos[0].desde) : S.unidad === 'meses' ? 1 : 4; dias = 5; }
       const c = cuenta();
-      return `<div class="ch-pr">${paso('n', porProm() ? 'Horas bombeadas por día' : S.forma === 'etapas' ? 'Etapas hechas en el día' : S.forma === 'horas' ? 'Horas bombeadas' : esc(us().charAt(0).toUpperCase() + us().slice(1)), n)}${porProm() ? paso('dias', 'Días de bombeo', dias) : ''}
+      return `<div class="ch-pr">${paso('n', porDura() ? 'Días que duró' : porProm() ? 'Horas bombeadas por día' : S.forma === 'etapas' ? 'Etapas hechas en el día' : S.forma === 'horas' ? 'Horas bombeadas' : esc(us().charAt(0).toUpperCase() + us().slice(1)), n)}${porProm() ? paso('dias', 'Días de bombeo', dias) : porDura() ? paso('dias', 'Días que te pagaron', dias) : ''}
         <p>${S.mitad ? `${n1(c.tot)} ${esc(us())} ÷ 2 turnos = <b>${n1(c.cant)}</b> para vos<br>` : ''}${n1(c.cant)} × ${fmtPesos(c.val)} = <b class="ch-da num">${fmtPesos(c.da)}</b></p>${c.val ? '' : '<p class="sub">Con ese número no hay ningún tramo en tu tabla.</p>'}</div>`;
     };
     const app = (t, k) => `<div class="ch-b app"${k ? ` data-paso="${k}"` : ''}>${t}</div>`;
@@ -124,7 +128,7 @@
       }
       if (k === 'unidad') { if (!g('unidad')) return falta('Elegí una opción o escribila.'); S.unidad = g('unidad').toLowerCase(); n = 0; return listo(k); }
       if (k === 'criterio') { if (!g(k)) return falta('Escribí de qué depende.'); S.criterio = g(k); return listo(k); }
-      if (k === 'nombre') { S.nombre = g(k) || 'Bono'; return listo(k); }
+      if (k === 'nombre') { S.nombre = g(k) || 'Bono'; if (S.forma === 'montaje' && !/montaje/i.test(S.nombre)) S.nombre = ('Montaje: ' + S.nombre).slice(0, 40); return listo(k); }
       if (k === 'valor') { const v = SS.numAR(g(k)); if (!(v > 0)) return falta('Escribí el valor en pesos.'); S.valor = v; return listo(k); }
       if (k === 'tabla') {
         const ts = leerT().filter(t => t.valor > 0).sort((x, y) => x.desde - y.desde); S.tramos = leerT();
@@ -168,7 +172,7 @@
       if (ok) SS.conBoton(ok, async () => {
         // "mitad" en la explicación es lo que después usa la cuenta: si no se reparte, no tiene que quedar escrito
         const txt = S.mitad || !/mitad/i.test(S.texto) ? S.texto : S.texto.split(/(?<=[.;])\s+/).filter(x => !/mitad/i.test(x)).join(' ');
-        const como = [txt.replace(/([^.!?])$/, '$1.'), S.mitad ? MITAD : ENTERO].filter(Boolean).join(' ');
+        const como = [txt.replace(/([^.!?])$/, '$1.'), S.forma === 'montaje' ? '' : S.mitad ? MITAD : ENTERO].filter(Boolean).join(' ');
         await guardar(Object.assign({ id: b ? b.id : Date.now(), nombre: S.nombre, unidad: S.unidad, como, criterio: S.clase === 'tabla' ? S.criterio : '' }, defActual()));
         cerrar(); SS.toast('Bono guardado');
       });
