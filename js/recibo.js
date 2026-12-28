@@ -412,7 +412,8 @@
     const remAnt = ant.totales && ant.totales.rem > 0 ? ant.totales.rem : null;
     const appNR = { nrAsigVda: Sd.asigVdaCompFija || 0, nrVacaMuerta: Sd.asigVacaMuerta || 0, nrSnr: (snr.rem || 0) + (Sd.paritariaNoRem || 0), nrSnrVianda: snr.viandas || 0, nrAsigVianda: 0 };
     const est = {};
-    ['nrAsigVda', 'nrVacaMuerta', 'nrAsigVianda'].forEach(k => { if (!appNR[k] && am[k] > 0) est[k] = am[k]; });
+    // la asignación vianda (0699) es un agregado de un mes: no se estima con el recibo anterior
+    ['nrAsigVda', 'nrVacaMuerta'].forEach(k => { if (!appNR[k] && am[k] > 0) est[k] = am[k]; });
     const asigVda = appNR.nrAsigVda || est.nrAsigVda || 0;
     if (!appNR.nrSnrVianda && am.nrSnrVianda > 0 && viaAnt + (am.nrAsigVda || 0) > 0) est.nrSnrVianda = r0(am.nrSnrVianda / (viaAnt + (am.nrAsigVda || 0)) * (viaApp + asigVda));
     if (!appNR.nrSnr && am.nrSnr > 0 && remAnt) est.nrSnr = r0(am.nrSnr / remAnt * (L.remunerativo || 0));
