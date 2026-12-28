@@ -108,8 +108,8 @@
     try { recs = await SS.api('recibos'); } catch (e) { SS.toast(e.message, true); }
     const cont = v.querySelector('#bnc'); if (!cont) return;
     SS.nombresBonos();
-    const perfil = SS.D().perfil || {}, mios = perfil.misBonos || [];
-    const agregar = nuevas.filter(n => !mios.some(b => b.id === n.id)).map(n => Object.assign({}, n, { nombre: corto(n.nombre) }));
+    let perfil = SS.D().perfil || {}; const mios = perfil.misBonos || [];
+    let agregar = nuevas.filter(n => !mios.some(b => b.id === n.id)).map(n => Object.assign({}, n, { nombre: corto(n.nombre) }));
     const defs = mios.concat(agregar);
     const defDe = b => defs.find(x => 'u:' + x.id === b.tipo), nombreDe = b => (defDe(b) || { nombre: b.tipo }).nombre;
     const valorDe = b => { const def = defDe(b); return def ? r2(b.cantidad * valorU(def, b)) : 0; };
@@ -124,7 +124,7 @@
         filas.push({ mes: r.periodo, c, tipo, ops, ya, guardado: ya ? deEse : [], est: !tipo && !ops.length });
       });
     });
-    const volver = '<a class="btn sec" href="#perfil">Mis tablas de bonos</a>';
+    const volver = '<a class="btn sec" href="#perfil?ver=bonos">Mis tablas de bonos</a>';
     if (!filas.length || !defs.length) {
       cont.innerHTML = `<section class="c"><h3>${defs.length ? 'No hay bonos en tus recibos' : 'Primero cargá la tabla de tu bono'}</h3><p class="sub">${defs.length ? 'Ningún recibo cargado trae un renglón de bono.' : 'En Mi perfil → Mis bonos cargá cuánto pagan por cada tramo. Con eso la app deduce lo que te pagaron cada mes.'}</p>${volver}</section>`;
       return;
@@ -185,16 +185,18 @@
       return `<div class="bn-sec"><div class="bn-st"><b>Montaje / desmontaje</b>${o ? '<span class="bn-est ok">Cierra justo</span>' : '<span class="bn-est mal">Sin explicar</span>'}<b class="num bn-m">${fmtPesos(f.c.monto)}</b></div>
         ${o ? `<p class="bn-cta">${SS.fmtN(o.cantidad)} × ${fmtPesos(o.def.valor)} = <b>${fmtPesos(o.cantidad * o.def.valor)}</b></p>` : '<p class="sub bn-nota">Ningún valor de tus tablas da ese importe.</p>'}</div>`;
     };
+    const pendiente = f => (!f.ya || f.editar) && f.ops.length > 0;
     const pintar = () => {
-      const pend = filas.filter(f => (!f.ya || f.editar) && f.ops.length), sin = filas.filter(f => !f.ops.length && !f.ya).length;
+      const pend = filas.filter(pendiente), sin = filas.filter(f => !f.ops.length && !f.ya).length;
       const pr = filas.filter(f => !f.tipo), mo = filas.filter(f => f.tipo), sum = (a, g) => a.reduce((t, f) => t + g(f), 0);
       const tp = sum(pr, f => f.c.monto), tm = sum(mo, f => f.c.monto), hs = sum(pr, f => (f.ops[f.sel || 0] || {}).cantidad || 0);
       const meses = [...new Set(filas.map(f => f.mes))], max = Math.max(...meses.map(m => sum(filas.filter(f => f.mes === m), f => f.c.monto)));
       const kpi = (k, val, s) => `<section class="c kpi"><span class="k">${k}</span><div class="kv num">${val}</div><div class="ks">${s}</div></section>`;
-      cont.innerHTML = `<div class="bn-kpis">${kpi('Total en bonos', fmtPesos(tp + tm), 'En ' + meses.length + (meses.length === 1 ? ' mes' : ' meses') + ' · bruto')}${kpi('Productividad', fmtPesos(tp), pr.length + (pr.length === 1 ? ' bono' : ' bonos'))}${kpi('Montaje / desmontaje', fmtPesos(tm), mo.length + (mo.length === 1 ? ' bono' : ' bonos'))}${kpi('Horas de bombeo', n1(hs) + ' h', hs ? 'A ' + fmtPesos(tp / hs) + ' por hora en promedio' : 'Sin horas')}</div>
+      const conPend = new Set(pend.map(f => f.mes)).size;
+      cont.innerHTML = `<div class="bn-top">${volver}${sin ? `<span class="sub">${sin} sin explicar: no se ${sin === 1 ? 'guarda' : 'guardan'}.</span>` : ''}${conPend > 1 || (agregar.length && !conPend) ? `<button class="btn chico" data-ok>${conPend ? 'Guardar los ' + conPend + ' meses' : 'Guardar las tablas'}</button>` : conPend ? '' : '<span class="sub bn-listo">✓ Todo guardado</span>'}</div>
+        <div class="bn-kpis">${kpi('Total en bonos', fmtPesos(tp + tm), 'En ' + meses.length + (meses.length === 1 ? ' mes' : ' meses') + ' · bruto')}${kpi('Productividad', fmtPesos(tp), pr.length + (pr.length === 1 ? ' bono' : ' bonos'))}${kpi('Montaje / desmontaje', fmtPesos(tm), mo.length + (mo.length === 1 ? ' bono' : ' bonos'))}${kpi('Horas de bombeo', n1(hs) + ' h', hs ? 'A ' + fmtPesos(tp / hs) + ' por hora en promedio' : 'Sin horas')}</div>
         <div class="bn-meses">${meses.map(m => { const fs = filas.filter(f => f.mes === m), t = sum(fs, f => f.c.monto); return `<section class="c bn-mes" data-mes="${m}"><div class="bn-cab"><div><h3>${esc(nombreMes(m))}</h3><span class="sub">Cobrado en el recibo de ${esc(nombreMes(SS.masMeses(m, SS.desfasePago())).toLowerCase())}</span></div><div class="bn-tot"><b class="num">${fmtPesos(t)}</b><a href="#recibo?m=${m}">Ver recibo</a></div></div>
-          <div class="bn-bar"><i style="width:${Math.max(1, Math.round(t / max * 100))}%"></i></div>${fs.map(f => f.tipo ? montaje(f) : productividad(f, filas.indexOf(f))).join('')}</section>`; }).join('')}</div>
-        <div class="bn-pie">${sin ? `<span class="sub">${sin} sin explicar: no se ${sin === 1 ? 'guarda' : 'guardan'}.</span>` : ''}${volver}${pend.length || agregar.length ? `<button class="btn" data-ok>${pend.length ? 'Guardar ' + pend.length + (pend.length === 1 ? ' bono' : ' bonos') : 'Guardar las tablas'}</button>` : '<span class="sub bn-listo">✓ Todo guardado</span>'}</div>`;
+          <div class="bn-bar"><i style="width:${Math.max(1, Math.round(t / max * 100))}%"></i></div>${fs.map(f => f.tipo ? montaje(f) : productividad(f, filas.indexOf(f))).join('')}${fs.some(pendiente) ? `<div class="bn-pie">${fs.some(f => f.editar) ? `<button type="button" class="btn sec chico" data-cancelar="${m}">Cancelar</button>` : ''}<button type="button" class="btn chico" data-ok="${m}">Guardar ${esc(nombreMes(m).split(' ')[0].toLowerCase())}</button></div>` : ''}</section>`; }).join('')}</div>`;
     };
     pintar();
     const repintar = () => { const y = window.scrollY; pintar(); window.scrollTo(0, y); };
@@ -206,10 +208,12 @@
     cont.addEventListener('click', e => {
       const cb = e.target.closest('[data-cambiar]');
       if (cb) {
-        const f = filas[cb.dataset.cambiar], a = f.ops[0]; f.editar = true; estimar(f);
+        const f = filas[cb.dataset.cambiar], a = f.ops[0]; f.antes = { ops: f.ops, dias: f.dias, solo: f.solo, prom: f.prom, sel: 0 }; f.editar = true; estimar(f);
         const j = f.ops.findIndex(o => a && o.def.id === a.def.id && a.tramo && o.tramo.desde === a.tramo.desde); if (j > 0) f.sel = j;
         return repintar();
       }
+      const ca = e.target.closest('[data-cancelar]');
+      if (ca) { filas.filter(f => f.mes === ca.dataset.cancelar && f.editar).forEach(f => { Object.assign(f, f.antes); f.editar = false; }); return repintar(); }
       const l = e.target.closest('[data-lug]');
       if (l) {
         const [i, j] = l.dataset.lug.split('|').map(Number), f = filas[i], x = f.lug[j].lugar;
@@ -218,7 +222,7 @@
         f.solo = s; f.prom = 0; f.dias = SS.diasBombeo(f.mes, s); estimar(f); return repintar();
       }
       const ok = e.target.closest('[data-ok]'); if (!ok) return;
-      const sel = filas.filter(f => (!f.ya || f.editar) && f.ops.length).map(f => Object.assign({ op: f.ops[f.sel || 0] }, f));
+      const van = filas.filter(f => pendiente(f) && (!ok.dataset.ok || f.mes === ok.dataset.ok)), sel = van.map(f => Object.assign({ op: f.ops[f.sel || 0] }, f));
       SS.conBoton(ok, async () => {
         // lo que había de ese tipo de bono en ese mes se reemplaza, así no se suma dos veces
         const quedan = (perfil.bonos || []).filter(b => !sel.some(f => f.mes === b.mes && f.tipo === esMontaje(nombreDe(b))));
@@ -229,8 +233,11 @@
         if (cambios.misBonos.length > 10) throw new Error('Tenés más de 10 bonos en Mi perfil. Borrá alguno que no uses y probá de nuevo.');
         const pf = await SS.api('guardarPerfil', cambios);
         SS.D().perfil = Object.assign({}, SS.D().perfil, pf && pf.misBonos ? pf : cambios); SS.guardarDatos();
+        perfil = SS.D().perfil; defs.push(...nuevos); agregar = [];
+        van.forEach((f, i) => { f.ops = [sel[i].op]; f.sel = 0; f.ya = true; f.editar = false; });
         SS.toast(sel.length ? sel.length + (sel.length === 1 ? ' bono guardado' : ' bonos guardados') : 'Tablas guardadas');
-        history.replaceState(null, '', '#bonos'); SS.ir();
+        if (!cont.isConnected) return;
+        history.replaceState(null, '', '#bonos'); repintar();
       });
     });
   };

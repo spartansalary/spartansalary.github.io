@@ -18,7 +18,7 @@
   };
 
   // ================= MIS DATOS =================
-  SS.pantallas.perfil = () => {
+  SS.pantallas.perfil = p => {
     const u = SS.sesion || {}, D = SS.D(), cfg = D.config || {}, adm = SS.esAdmin();
     const vistas = adm ? CATS : (u.categoriasVistas && u.categoriasVistas.length ? u.categoriasVistas : [u.categoria]);
     const pf0 = SS.D().perfil || {};
@@ -78,6 +78,7 @@
       <section class="c g12 mb-card"><div class="tit"><span class="k">Mis bonos</span><span class="sub">Cómo te pagan los bonos en tu empresa</span></div><div class="mb-lista"></div>
         <button class="btn sec chico" data-mb-nuevo style="margin-top:12px">+ Agregar bono</button> <a class="btn sec chico" href="#bonos" style="margin-top:12px">Completar con mis recibos</a></section>
     </div>`);
+    if (p && p.ver === 'bonos') setTimeout(() => { const c = v.querySelector('.mb-card'); if (c) c.scrollIntoView({ block: 'center' }); }, 60);
     // ----- bonos propios: cada usuario explica cómo se paga y carga sus valores -----
     const misBonos = () => (SS.D().perfil || {}).misBonos || [];
     const pintarBonos = () => {

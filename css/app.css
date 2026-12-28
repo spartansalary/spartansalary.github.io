@@ -1635,5 +1635,6 @@ html[data-tema="dia"] .dc-cab > b { color: #2F5BBF; }
 .bn-cta { margin: 10px 0 0; font-size: 14px; } .bn-nota { margin: 6px 0 0; font-size: 12px; } .bn-sec .btn.chico { margin-top: 10px; }
 .bn-ed { margin-top: 10px; padding: 10px; border-radius: 12px; border: 1px dashed var(--line2); } .bn-ed .chips { margin: 6px 0 10px; }
 .bn-ed2 { display: grid; grid-template-columns: 170px 1fr; gap: 10px; } .bn-ed2 .campo { margin: 0; min-width: 0; } .bn-ed2 .in { width: 100%; }
+.bn-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; } .bn-top .btn { width: auto; min-height: 40px; }
 .bn-pie { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 14px; } .bn-listo { color: var(--ok); font-weight: 700; }
 @media (max-width: 760px) { .bn-kpis { grid-template-columns: 1fr 1fr; } .bn-kpis .kv { font-size: 18px; } .bn-tr { grid-template-columns: repeat(3, 1fr); } .bn-ed2 { grid-template-columns: 1fr; } }
