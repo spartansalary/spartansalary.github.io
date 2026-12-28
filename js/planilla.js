@@ -70,8 +70,10 @@
       if (ant && ant.clase === 'compensatorio' && x.fondo === 'F' && !trabajadas(x.horas)) return;
       const nuevo = comoDia(x, ant, pl[i - 1] && pl[i - 1].fecha === SS.masDias(x.fecha, -1) ? pl[i - 1] : null);
       if (firma(ant) === firma(nuevo)) return;
-      const dudoso = (x.fondo === 'L' && trabajadas(x.horas) > 0) || x.no;
-      const por = x.no ? 'La planilla marca "NO" en este día' : dudoso ? 'La planilla lo pinta como licencia y tiene horas' : '';
+      // "NO" = no franco compensatorio: el franco trabajado se paga y no genera un día libre a cambio
+      if (nuevo && x.no && !/compensatorio/i.test(nuevo.nota)) nuevo.nota = (nuevo.nota ? nuevo.nota + ' · ' : '') + 'Sin franco compensatorio (se paga)';
+      const dudoso = x.fondo === 'L' && trabajadas(x.horas) > 0;
+      const por = x.no ? 'Se paga, sin franco compensatorio' : dudoso ? 'La planilla lo pinta como licencia y tiene horas' : '';
       filas.push({ x, ant, nuevo, dudoso, por });
     });
     const desde = pl[0].fecha, hasta = pl[pl.length - 1].fecha;
