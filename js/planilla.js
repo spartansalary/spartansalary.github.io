@@ -3,6 +3,7 @@
    Formato: año "AAAA" y después días separados por ";": MMDD + fondo + desarraigo + NO + turno + horas en tramos ("p10h8p6").
    fondo: - (normal), F (franco), H (feriado), L (licencia), C (compensatorio), V (vacaciones), A (ausencia)
    desarraigo: - , H (hotel), T (tráiler) · NO: 0/1 · turno: d (día), n (noche), - (sin dato)
+   después de "~", opcional: nota del día (ej. el tipo de licencia)
    horas: b (base), p (pozo), c (curso) = trabajadas; h, t = descanso; . = nada */
 (function () {
   const { esc, fechaCorta, fmtH } = SS;
@@ -17,12 +18,12 @@
     const [anio, ...dias] = txt.split(';');
     if (!/^\d{4}$/.test(anio)) throw new Error('El enlace de la planilla no es válido');
     return dias.filter(Boolean).map(x => {
-      const m = /^(\d{2})(\d{2})([-FHLCVA])([-HT])([01])([-dn])(.*)$/.exec(x);
+      const [x0, nota] = x.split('~'), m = /^(\d{2})(\d{2})([-FHLCVA])([-HT])([01])([-dn])(.*)$/.exec(x0);
       if (!m) throw new Error('El enlace de la planilla no es válido');
       let horas = '';
       (m[7].match(/[bpcht.]\d+/g) || []).forEach(s => { horas += s[0].repeat(Number(s.slice(1))); });
       horas = (horas + '.'.repeat(24)).slice(0, 24);
-      return { fecha: anio + '-' + m[1] + '-' + m[2], fondo: m[3], des: m[4], no: m[5] === '1', turno: m[6] === 'n' ? 'noche' : m[6] === 'd' ? 'dia' : '', horas };
+      return { fecha: anio + '-' + m[1] + '-' + m[2], fondo: m[3], des: m[4], no: m[5] === '1', turno: m[6] === 'n' ? 'noche' : m[6] === 'd' ? 'dia' : '', horas, nota: (nota || '').slice(0, 60) };
     }).sort((a, b) => a.fecha.localeCompare(b.fecha));
   };
 
@@ -31,7 +32,7 @@
   function comoDia(p, ant, previo) {
     const w = trabajadas(p.horas), aloj = p.des === 'H' ? 'hotel' : p.des === 'T' ? 'trailer' : 'casa';
     if (!w) {
-      if (p.fondo === 'L') return { fecha: p.fecha, turno: 'dia', clase: 'licencia', lugar: (ant && ant.lugar) || '', alojamiento: 'casa', tramos: [], nota: (ant && ant.nota) || '' };
+      if (p.fondo === 'L') return { fecha: p.fecha, turno: 'dia', clase: 'licencia', lugar: (ant && ant.lugar) || '', alojamiento: 'casa', tramos: [], nota: (ant && ant.nota) || p.nota };
       if (p.fondo === 'C') return { fecha: p.fecha, turno: 'dia', clase: 'compensatorio', lugar: '', alojamiento: 'casa', tramos: [], nota: (ant && ant.nota) || '' };
       return null;
     }
