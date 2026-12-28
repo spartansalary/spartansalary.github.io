@@ -597,6 +597,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     const cod = Buffer.from(JSON.stringify(defs)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     await u.goto(B + '#bonos?d=' + cod); await u.waitForSelector('#bnc .pl-fila'); await foto(u, '62-bonos-recibos');
     await u.click('#bnc [data-ok]'); await u.waitForFunction(() => location.hash === '#bonos' && /Ya está cargado/.test(document.querySelector('#bnc').textContent), null, { timeout: 20000 });
+    if (await u.$('#bnc [data-ok]')) throw new Error('quedó un botón sin nada para guardar');
     const s = await u.evaluate(() => { const t = m => SS.sueldoMes(m).bonos.reduce((a, b) => a + b, 0); return [t('2026-07'), t('2026-08'), t('2026-09')]; });
     if (s.join() !== '0,103400,0') throw new Error('bonos por mes: ' + s);
     // horas de cada día: promedio 12,5 (tramo de 12) y la mitad del total

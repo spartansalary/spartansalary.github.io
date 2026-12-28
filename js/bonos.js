@@ -72,7 +72,8 @@
         <div class="pl-cmp"><span class="k">Recibo</span><div>${esc(f.c.nombre)}${f.c.cantidad ? ' · ' + SS.fmtN(f.c.cantidad) : ''} · <b class="num">${fmtPesos(f.c.monto, true)}</b></div></div>
         <div class="pl-cmp"><span class="k">Sale de</span><div>${!f.ops.length ? 'Ningún valor de tus tablas da ese importe' + (f.c.cantidad ? ` (pagaron ${fmtPesos(f.c.monto / f.c.cantidad, true)} por unidad)` : '') + '. No se completa.'
           : f.ops.length === 1 ? texto(f.ops[0]) : `<select class="in" data-op="${i}">${f.ops.map((o, j) => `<option value="${j}">${esc(o.def.nombre)} · ${SS.fmtN(o.cantidad)} × ${fmtPesos(o.tramo ? o.tramo.valor : o.def.valor)}</option>`).join('')}</select>`}</div></div></div></label>`).join('')}</div>
-      <div class="acciones">${volver}<button class="btn" data-ok${f$.length || agregar.length ? '' : ' disabled'}>${f$.length ? 'Completar los marcados' : 'Guardar las tablas'}</button></div></section>`;
+      <div class="acciones">${volver}${f$.length || agregar.length ? `<button class="btn" data-ok>${f$.length ? 'Completar los marcados' : 'Guardar las tablas'}</button>` : ''}</div></section>`;
+    if (!f$.length && !agregar.length) { cont.querySelector('.sub').innerHTML = `<b>Listo, no queda nada para guardar.</b> ${sin.length ? 'Los que están en amarillo no salen de ninguna de tus tablas.' : 'Todos tus bonos están completos.'}`; return; }
     cont.querySelector('[data-ok]').addEventListener('click', ev => {
       const sel = [...cont.querySelectorAll('[data-i]:checked:not(:disabled)')].map(x => { const i = Number(x.dataset.i), s = cont.querySelector(`[data-op="${i}"]`); return Object.assign({ op: filas[i].ops[s ? Number(s.value) : 0] }, filas[i]); });
       if (!sel.length && !agregar.length) return SS.toast('No marcaste ningún bono', true);
