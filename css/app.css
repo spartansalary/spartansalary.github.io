@@ -1617,7 +1617,7 @@ html[data-tema="dia"] .dc-cab > b { color: #2F5BBF; }
 .bn-meses { columns: 2 440px; column-gap: 12px; } .bn-meses > .bn-mes { break-inside: avoid; margin-bottom: 12px; }
 .bn-cab { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
 .bn-cab h3 { margin: 0; font-size: 18px; }
-.bn-tot { text-align: right; } .bn-tot b { display: block; font-family: var(--head); font-size: 20px; } .bn-tot a { font-size: 12px; color: var(--acc); }
+.bn-tot { text-align: right; white-space: nowrap; } .bn-tot b { display: block; font-family: var(--head); font-size: 20px; } .bn-tot a { font-size: 12px; color: var(--acc); }
 .bn-bar { height: 6px; border-radius: 3px; background: var(--line); margin: 10px 0 2px; overflow: hidden; } .bn-bar i { display: block; height: 100%; border-radius: 3px; background: var(--acc); }
 .bn-sec { padding-top: 12px; margin-top: 12px; border-top: 1px solid var(--line3); } .bn-bar + .bn-sec { border-top: 0; margin-top: 0; }
 .bn-st { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; } .bn-m { margin-left: auto; }
