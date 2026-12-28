@@ -107,6 +107,8 @@
   SS.llamar = llamar;
   SS.api = async (nombre, ...args) => {
     if (!SS.sesion) { const e = new Error('Tu sesión venció. Volvé a ingresar.'); e.sesion = true; throw e; }
+    // si cambian los días, los bonos o la escala, el saldo a favor acumulado se vuelve a calcular
+    if (/^(guardar|borrar)/.test(nombre) && !/Recibo|Resumen|Ubicacion|Uso/.test(nombre)) try { Object.keys(localStorage).filter(k => k.startsWith('ss-favn-')).forEach(k => localStorage.removeItem(k)); } catch (_) { }
     try { return await llamar('api', [SS.sesion.token, nombre, args]); }
     catch (e) {
       if (e.sesion) {
@@ -502,7 +504,12 @@
 
   /** Sueldo (escala, valores y paritarias) con el que se pagan las horas de un mes: el del recibo que las trae.
       A mes vencido, las horas de julio se cobran en el recibo de agosto, con la escala y la SNR de agosto. */
-  SS.sueldoMes = mes => SSMotor.sueldoDe(masMeses(mes, SS.desfasePago()), (SS.sesion || {}).categoria, SS.D().config, SS.perfilCalc());
+  SS.sueldoMes = mes => {
+    // los bonos se cargan en el mes trabajado, no en el del recibo que los paga
+    const pago = masMeses(mes, SS.desfasePago()), pf = SS.perfilCalc();
+    pf.bonos = (pf.bonos || []).filter(b => b.mes === mes).map(b => Object.assign({}, b, { mes: pago }));
+    return SSMotor.sueldoDe(pago, (SS.sesion || {}).categoria, SS.D().config, pf);
+  };
   /** Liquidación estimada de un mes con el motor (días del mes + el día anterior por los turnos que cruzan la medianoche). */
   SS.calcularMes = (mes, dias, sinLic) => {
     const D = SS.D(), u = SS.sesion || {};

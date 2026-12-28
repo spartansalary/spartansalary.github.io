@@ -585,6 +585,22 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     const ok = await u.evaluate(() => /Todo coincide/.test(document.querySelector('#plc').textContent)); if (!ok) throw new Error('no quedó igual');
   });
 
+  await paso('bonos según los recibos: deduce, completa y los cuenta en el mes trabajado', async () => {
+    await u.goto(B + '#inicio');
+    await u.evaluate(async () => {
+      SS.D().perfil = await SS.api('guardarPerfil', { misBonos: [], bonos: [] });
+      const rec = (periodo, monto, extra) => SS.api('guardarRecibo', { periodo, bruto: 5e6, neto: 4e6, horas: {}, montos: {}, cantidades: {}, conceptos: [{ k: 'bonos', g: 'rem', nombre: 'Bono productividad (pp)', monto, cantidad: null }].concat(extra || []) }, {});
+      await rec('2026-08', 98400, [{ k: 'bonos', g: 'rem', nombre: 'Bono montaje/desmontaje (pp)', monto: 5000, cantidad: 1 }]); await rec('2026-07', 98437);
+      SS.olvidarRecibo('2026-08'); SS.olvidarRecibo('2026-07');
+    });
+    const defs = [{ id: 901, nombre: 'Productividad (cuadrilla 16)', unidad: 'horas de bombeo', como: '', criterio: 'Promedio', valor: 0, tramos: [{ desde: 10, hasta: 11.99, valor: 1517 }, { desde: 12, hasta: 13.99, valor: 2000 }] }, { id: 902, nombre: 'Montaje / desmontaje', unidad: 'medios', valor: 2500, tramos: [] }];
+    const cod = Buffer.from(JSON.stringify(defs)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    await u.goto(B + '#bonos?d=' + cod); await u.waitForSelector('#bnc .pl-fila'); await foto(u, '62-bonos-recibos');
+    await u.click('#bnc [data-ok]'); await u.waitForFunction(() => location.hash === '#bonos' && /Ya está cargado/.test(document.querySelector('#bnc').textContent), null, { timeout: 20000 });
+    const s = await u.evaluate(() => { const t = m => SS.sueldoMes(m).bonos.reduce((a, b) => a + b, 0); return [t('2026-07'), t('2026-08'), t('2026-09')]; });
+    if (s.join() !== '0,103400,0') throw new Error('bonos por mes: ' + s);
+  });
+
   await browser.close(); srv.close();
   console.log(errores.length ? '\nERRORES:\n' + errores.join('\n') : '\nSin errores');
   process.exit(errores.length ? 1 : 0);

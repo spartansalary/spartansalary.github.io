@@ -1,7 +1,7 @@
 /* Spartan Salary · service worker: la app abre sin conexión y recibe notificaciones (Firebase, si está configurado). */
 const VERSION = 'ss-v1.8.3';
 const ARCHIVOS = ['./', 'index.html', 'config.js', 'motor.js', 'css/app.css', 'manifest.webmanifest',
-  'js/tema.js', 'js/nucleo.js', 'js/efectos.js', 'js/entrada.js', 'js/inicio.js', 'js/dias.js', 'js/recibo.js', 'js/analisis.js', 'js/cuenta.js', 'js/admin.js', 'js/planilla.js', 'js/app.js',
+  'js/tema.js', 'js/nucleo.js', 'js/efectos.js', 'js/entrada.js', 'js/inicio.js', 'js/dias.js', 'js/recibo.js', 'js/analisis.js', 'js/cuenta.js', 'js/admin.js', 'js/planilla.js', 'js/bonos.js', 'js/app.js',
   'img/casco.webp', 'img/casco-rojo.webp', 'icons/icon-192.png', 'icons/favicon-64.png', 'icons/badge-96.png',
   'img/av1.jpg', 'img/av2.jpg', 'img/av3.jpg', 'img/av4.jpg', 'img/av6.jpg', 'img/av7.jpg', 'img/av8.jpg', 'img/av9.jpg', 'img/av10.jpg', 'img/av11.jpg', 'img/av12.jpg'];
 

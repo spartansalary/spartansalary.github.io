@@ -197,7 +197,8 @@
       // bonos y los no remunerativos (asig. vianda comp. fija, vaca muerta, SNR del acta, asignación vianda)
       const sumK = /DESARR|\bDFD\b/.test(nombre) ? 'desarraigo' : (/\bBONO\b/.test(nombre) && !/PAZ\s*SOCIAL/.test(nombre)) ? 'bonos' : (NO_REM.find(x => x.re.test(nombre)) || {}).k;
       if (sumK && ns.length && !(sinImp && ns.every(n => Number.isInteger(n) && n < 1000)) && !(LIC.test(nombre) && cod)) {
-        const monto = ns[ns.length - 1], q = cantDe();
+        // las horas de un bono pueden traer decimales (149,2)
+        const monto = ns[ns.length - 1], q = sumK === 'bonos' && ns.length >= 2 && ns[ns.length - 2] > 0 && ns[ns.length - 2] < 1000 ? ns[ns.length - 2] : cantDe();
         r.montos[sumK] = Math.round(((r.montos[sumK] || 0) + monto) * 100) / 100;
         if (sumK === 'desarraigo' && /\bDIAS?\b/.test(nombre) && q) r.cantidades.desarraigo = (r.cantidades.desarraigo || 0) + q;
         const nc = NO_REM.find(x => x.k === sumK);

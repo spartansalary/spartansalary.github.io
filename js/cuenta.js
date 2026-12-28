@@ -76,7 +76,7 @@
         ${acceso('vacaciones', 'vac', 'Vacaciones', 'Te corresponden ' + (ant0 ? [14, 21, 28, 35][ant0.a < 5 ? 0 : ant0.a < 10 ? 1 : ant0.a < 20 ? 2 : 3] : 14) + ' días por año')}
         ${acceso('ajustes', 'ajustes', 'Configuraciones', 'Tema, avisos, ubicación y contador de cobro')}</section>
       <section class="c g12 mb-card"><div class="tit"><span class="k">Mis bonos</span><span class="sub">Cómo te pagan los bonos en tu empresa</span></div><div class="mb-lista"></div>
-        <button class="btn sec chico" data-mb-nuevo style="margin-top:12px">+ Agregar bono</button></section>
+        <button class="btn sec chico" data-mb-nuevo style="margin-top:12px">+ Agregar bono</button> <a class="btn sec chico" href="#bonos" style="margin-top:12px">Completar con mis recibos</a></section>
     </div>`);
     // ----- bonos propios: cada usuario explica cómo se paga y carga sus valores -----
     const misBonos = () => (SS.D().perfil || {}).misBonos || [];

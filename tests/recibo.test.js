@@ -85,4 +85,18 @@ assert.equal(I(['Fecha de ingreso 15/03/2022', 'Lugar y Fecha de Pago 05/03/2026
   assert.equal(L.estimadoNR.nrSnr, 80000);       // 4% de 2.000.000
   assert.equal(L.bruto, 2010000 + 2000 + 300000 + 600 + 80000);
 }
+// bonos: horas con decimales y deducción con la tabla del usuario (valores de ejemplo)
+{
+  const b = I(['Período: 11/2026', '0202 SUELDO BASICO 1.000.000,00', '0255 BONO PRODUCTIVIDAD (PP) 49,2 98.400,00', '0256 BONO MONTAJE/DESMONTAJE (PP) 1 5.000,00', '0263 BONO PAZ SOCIAL 200.000,00']);
+  assert.equal(b.conceptos.find(c => c.cod === '0255').cantidad, 49.2); assert.equal(b.montos.bonos, 103400);
+  const S = ctx.window.SS; Object.assign(ctx, { SS: S, SSMotor: require('../motor.js') });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/bonos.js'), 'utf8'), ctx);
+  const filas = S.bonosDelRecibo(b); assert.equal(filas.length, 2);
+  const defs = [{ id: 1, nombre: 'Productividad 16', tramos: [{ desde: 10, hasta: 11.99, valor: 1517 }, { desde: 12, hasta: 13.99, valor: 2000 }] }, { id: 2, nombre: 'Montaje', valor: 2500, tramos: [] }];
+  let o = S.deducirBono(filas[0], defs); assert.equal(o.length, 1); assert.equal(o[0].cantidad, 49.2); assert.equal(o[0].tramo.desde, 12);
+  o = S.deducirBono({ nombre: 'Bono productividad (pp)', monto: 98400, cantidad: null }, defs); assert.equal(o.length, 1); assert.equal(o[0].cantidad, 49.2);
+  assert.equal(S.deducirBono({ nombre: 'Bono productividad (pp)', monto: 98437, cantidad: null }, defs).length, 0);
+  assert.equal(S.deducirBono({ nombre: 'Bono productividad (pp)', monto: 12000, cantidad: null }, defs).length, 0);   // 6 h no pueden promediar 12
+  o = S.deducirBono(filas[1], defs); assert.equal(o[0].cantidad, 2);
+}
 console.log('lectura de recibo OK');
