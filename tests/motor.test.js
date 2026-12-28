@@ -103,6 +103,15 @@ t('paritaria por tramos: % sobre la base de antes, sin contar dos veces lo que y
   assert.equal(s('2026-08').paritariaNoRemEf, Math.round(4 / 1.06 * 1e6) / 1e6); assert.equal(s('2026-10').paritariaNoRemEf, Math.round(3 / 1.10 * 1e6) / 1e6);
   assert.equal(r.liquidacion.snr.rem, Math.round(r.liquidacion.remunerativo * (Math.round(4 / 1.06 * 1e6) / 1e6) / 100 * 100) / 100);
 });
+t('un valor cargado en un mes de paritaria ya trae el aumento: no se sube dos veces', () => {
+  const G = 'Paritaria de ejemplo';
+  const cfg = { escala: [{ desde: '2026-04', cat: 'C', basico: 1000000 }], claves: { asigVacaMuerta: 1, v8: 1 }, defecto: {},
+    valores: [{ desde: '2026-04', clave: 'asigVacaMuerta', valor: 100000 }, { desde: '2026-04', clave: 'v8', valor: 1000 }, { desde: '2026-07', clave: 'v8', valor: 1060 }],
+    paritarias: [{ grupo: G, mes: '2026-07', pct: 6, remunerativo: true }, { grupo: G, mes: '2026-10', pct: 4, remunerativo: true }] };
+  const s = p => M.sueldoDe(p, 'C', cfg, {});
+  assert.equal(s('2026-07').basico, 1060000); assert.equal(s('2026-07').viandas.v8, 1060); assert.equal(s('2026-07').asigVacaMuerta, 106000);
+  assert.equal(s('2026-10').basico, 1100000); assert.equal(s('2026-10').viandas.v8, 1100); assert.equal(s('2026-10').asigVacaMuerta, 110000);
+});
 t('licencia: se descuenta el día (fijo ÷ 30) y se paga el valor por día', () => {
   const s = { basico: 1500000, antiguedad: 0, pazSocial: 0, adicionalCampo: 0, viandas: {}, presentismo: 0, valorDiaLicencia: 100000 };
   const regs = [{ fecha: '2026-02-03', clase: 'licencia', lugar: 'Enfermedad', tramos: [] }, { fecha: '2026-02-04', clase: 'licencia', lugar: 'Enfermedad', tramos: [] }];

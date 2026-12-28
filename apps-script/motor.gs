@@ -169,8 +169,8 @@
   function sueldoDe(periodo, categoria, cfg, perfil) {
     cfg = cfg || {}; perfil = perfil || {};
     const esc = vigente(cfg.escala || [], periodo, x => x.cat === categoria);
-    const val = {};
-    Object.keys(cfg.claves || {}).forEach(k => { const v = vigente(cfg.valores || [], periodo, x => x.clave === k); val[k] = v ? v.valor : ((cfg.defecto || {})[k] || 0); });
+    const val = {}, valDesde = {};
+    Object.keys(cfg.claves || {}).forEach(k => { const v = vigente(cfg.valores || [], periodo, x => x.clave === k); val[k] = v ? v.valor : ((cfg.defecto || {})[k] || 0); valDesde[k] = v ? v.desde : ''; });
     if (val.presentismo === 0 && !(cfg.valores || []).some(x => x.clave === 'presentismo')) val.presentismo = 0.06;
     const base = esc ? esc.basico : 0, desdeEsc = esc ? esc.desde : '0000-00';
     let pctRem = 0, noRem = 0, fPar = 1, nrLiq = 0, nrEf = 0;
@@ -183,10 +183,13 @@
     // Si la escala ya trae un tramo, solo se suma lo que falta desde esa escala. Los no remunerativos se pagan como "suma no rem." sobre el
     // remunerativo del mes (y sobre las viandas) desde su mes hasta el mes en que pasan al básico (ese tramo se carga aparte como remunerativo).
     const grupos = {};
+    // factor de las paritarias por tramos desde un mes: un valor cargado en un mes ya trae los tramos de hasta ese mes (no se suben dos veces)
+    let fParDe = () => 1;
     (cfg.paritarias || []).filter(p => p.grupo).forEach(p => (grupos[p.grupo] = grupos[p.grupo] || []).push(p));
     Object.values(grupos).forEach(ps => {
       const remA = m => ps.filter(p => p.remunerativo && p.mes <= m).reduce((t, p) => t + p.pct, 0);
       fPar *= (1 + remA(periodo) / 100) / (1 + remA(desdeEsc) / 100);
+      const ant = fParDe; fParDe = d => ant(d) * (1 + remA(periodo) / 100) / (1 + remA(d) / 100);
       // el acta fija la suma no rem. sobre la escala de antes de la paritaria (ej. 4 % de abril): sobre el sueldo del mes, que ya trae
       // los tramos remunerativos (6 % de julio), se paga 4 % ÷ 1,06 = 3,77 %.
       const fBase = 1 + remA(periodo) / 100;
@@ -209,13 +212,14 @@
       if (/^u:/.test(b.tipo || '')) { const def = (perfil.misBonos || []).find(x => 'u:' + x.id === b.tipo); return r2(b.cantidad * valorBono(def, b.promedio != null && b.promedio !== '' ? Number(b.promedio) : b.cantidad) || 0); }
       return r2(b.cantidad * (b.tipo === 'productividad' ? (val['bonoProd_' + categoria] || val.bonoProductividad) : val.bonoDesmontaje) || 0);
     });
-    const pazSocial = r2((val.pazSocial || 0) * fAdi * fPar), adicionalCampo = r2((val.adicionalCampo || 0) * fAdi * fPar);
-    const fV = fVia * fPar, asigVda = r2((val.asigVdaCompFija || 0) * fPar), asigVM = r2((val.asigVacaMuerta || 0) * fPar);
+    const fK = k => fParDe(valDesde[k] > desdeEsc ? valDesde[k] : desdeEsc);
+    const pazSocial = r2((val.pazSocial || 0) * fAdi * fK('pazSocial')), adicionalCampo = r2((val.adicionalCampo || 0) * fAdi * fK('adicionalCampo'));
+    const asigVda = r2((val.asigVdaCompFija || 0) * fK('asigVdaCompFija')), asigVM = r2((val.asigVacaMuerta || 0) * fK('asigVacaMuerta'));
     noRem += basico * nrPct.basico / 100 + (pazSocial + adicionalCampo) * nrPct.adicionales / 100;
     return {
       periodo, categoria, sinEscala: !esc, basico, antiguedad, pazSocial, adicionalCampo,
       presentismo: val.presentismo == null ? 0.06 : val.presentismo,
-      viandas: { v8: r2((val.v8 || 0) * fV), v10: r2((val.v10 || 0) * fV), desayuno: r2((val.desayuno || 0) * fV), merienda: r2((val.merienda || 0) * fV), v22: r2((val.v22 || 0) * fV) },
+      viandas: { v8: r2((val.v8 || 0) * fVia * fK('v8')), v10: r2((val.v10 || 0) * fVia * fK('v10')), desayuno: r2((val.desayuno || 0) * fVia * fK('desayuno')), merienda: r2((val.merienda || 0) * fVia * fK('merienda')), v22: r2((val.v22 || 0) * fVia * fK('v22')) },
       noRemFijos: r2(asigVda + asigVM + noRem), paritariaNoRem: r2(noRem), paritariaNoRemPct: nrLiq, paritariaNoRemEf: Math.round(nrEf * 1e6) / 1e6, asigVdaCompFija: asigVda, bonos,
       asigVacaMuerta: asigVM, topePrevisional: val.topePrevisional || 0,
       pctSindical: val.pctSindical == null ? 2 : val.pctSindical, pctSolidario: val.pctSolidario == null ? 2 : val.pctSolidario, pctMutual: val.pctMutual == null ? 3.8 : val.pctMutual
