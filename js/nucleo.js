@@ -367,6 +367,7 @@
   SS.ir = (vista) => {
     if (vista && ('#' + vista) !== location.hash) { location.hash = vista; return; }
     const { vista: v, p } = SS.ruta();
+    if (SS.nombresBonos) SS.nombresBonos();
     const f = SS.pantallas[v] || SS.pantallas.inicio;
     if (v.startsWith('admin') && !SS.esAdmin()) { location.hash = 'inicio'; return; }
     try { f(p); } catch (e) { console.error(e); SS.toast('No se pudo abrir la pantalla: ' + e.message, true); }
