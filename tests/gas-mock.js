@@ -10,7 +10,7 @@ function crearEntorno() {
     getValue() { return this.getValues()[0][0]; }
     setValues(v) { v.forEach((f, i) => f.forEach((x, j) => this.sh.put(this.r + i, this.c + j, x))); return this; }
     setValue(x) { for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) this.sh.put(this.r + i, this.c + j, x); return this; }
-    clearContent() { for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) this.sh.put(this.r + i, this.c + j, ''); return this; } setNumberFormat() { return this; } setFontWeight() { return this; }
+    setNumberFormat() { return this; } setFontWeight() { return this; }
   }
   class Hoja {
     constructor(nombre) { this.nombre = nombre; this.d = []; this.oculta = false; }
@@ -46,8 +46,8 @@ function crearEntorno() {
       getUuid: () => crypto.randomUUID(), sleep() {},
       newBlob: x => ({ getBytes: () => [...b(x)], getDataAsString: () => b(x).toString() }),
       computeHmacSha256Signature: (v, k) => [...crypto.createHmac('sha256', b(k)).update(b(v)).digest()],
-      computeDigest: (alg, v) => [...crypto.createHash(alg === 'sha256' ? 'sha256' : 'md5').update(b(v)).digest()],
-      DigestAlgorithm: { MD5: 'md5', SHA_256: 'sha256' },
+      computeDigest: (alg, v) => [...crypto.createHash('md5').update(b(v)).digest()],
+      DigestAlgorithm: { MD5: 'md5' },
       base64Encode: x => b(x).toString('base64'),
       base64EncodeWebSafe: x => b(x).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'),
       base64DecodeWebSafe: s => [...Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '/'), 'base64')],
@@ -56,10 +56,8 @@ function crearEntorno() {
     ContentService: { createTextOutput: t => ({ t, setMimeType() { return this; }, getContent() { return this.t; } }), MimeType: { JSON: 'json' } },
     UrlFetchApp: { fetch: () => ({ getContentText: () => '{}', getResponseCode: () => 500 }) },
     Maps: { newGeocoder: () => ({ setLanguage() { return this; }, reverseGeocode: () => ({ results: [{ address_components: [{ long_name: 'Añelo', types: ['locality'] }, { long_name: 'Neuquén', types: ['administrative_area_level_1'] }] }] }) }) },
-    MailApp: { sendEmail: o => { ctx.correos.push(o); }, getRemainingDailyQuota: () => 100 },
     ScriptApp: { getProjectTriggers: () => [], newTrigger: () => ({ timeBased() { return this; }, everyHours() { return this; }, create() {} }), deleteTrigger() {} }
   };
-  ctx.correos = [];
   ctx.globalThis = ctx;
   vm.createContext(ctx);
   const raiz = path.join(__dirname, '..');

@@ -25,53 +25,6 @@
   };
   const errLogin = (el, msg) => { el.textContent = msg; el.classList.remove('ok'); const c = $('.lg-caja'); if (c) { c.classList.remove('lg-shake'); void c.offsetWidth; c.classList.add('lg-shake'); } };
 
-  // ---------- restaurar contraseña ----------
-  const fallos = {};
-  const normU = u => String(u || '').trim().toLowerCase();
-  const restaurar = async usuario => {
-    const err = $('#eIng'); usuario = String(usuario || '').trim();
-    if (!usuario) { errLogin(err, 'Escribí tu usuario y tocá de nuevo “restaurar tu contraseña”'); const i = $('#fIng').usuario; if (i) i.focus(); return; }
-    await SS.conBoton($('#fIng button[type=submit]'), async () => {
-      try {
-        await SS.llamar('restaurarClave', [usuario]);
-        err.classList.add('ok'); err.textContent = 'Si tu cuenta tiene un Gmail cargado, te enviamos una contraseña provisoria. Revisá tu correo (también spam) e ingresá con ella.';
-        const c = $('#lgPass'); if (c) { c.value = ''; c.focus(); }
-      } catch (x) { errLogin(err, x.message); SS.snd('error'); }
-    });
-  };
-
-  // ---------- cambio obligatorio después de entrar con la contraseña provisoria ----------
-  SS.pantallaCambioForzado = () => {
-    const prov = SS.estado.provTmp || '';
-    marcoLogin('Elegí tu contraseña nueva', 'Ingresaste con una contraseña provisoria', `
-      <form id="fForz" autocomplete="off" novalidate>
-        ${prov ? '' : `<label class="lg-f"><span>Contraseña provisoria</span>${clave('fzProv', 'prov', 'La que te llegó al mail', 'off')}</label>`}
-        <label class="lg-f"><span>Contraseña nueva (mínimo 8 caracteres)</span>${clave('fzNueva', 'nueva', 'Tu contraseña nueva', 'new-password')}</label>
-        <label class="lg-f"><span>Repetir contraseña nueva</span>${clave('fzNueva2', 'nueva2', 'Repetí la contraseña nueva', 'new-password')}</label>
-        <p class="lg-msg" id="eForz"></p>
-        <button class="lg-btn" type="submit">Guardar y entrar</button>
-        <p class="lg-alt"><button type="button" id="aCancelF">Cancelar</button></p>
-      </form>`);
-    $('#aCancelF').onclick = () => { SS.estado.provTmp = ''; SS.olvidarSesion(false); SS.pantallaIngreso(); };
-    $('#fForz').onsubmit = async e => {
-      e.preventDefault();
-      const f = e.target, err = $('#eForz'); err.textContent = '';
-      const p = prov || f.prov.value, n = f.nueva.value;
-      if (!p) { errLogin(err, 'Escribí la contraseña provisoria'); SS.snd('error'); return; }
-      if (n.length < 8) { errLogin(err, 'La contraseña nueva debe tener al menos 8 caracteres'); SS.snd('error'); return; }
-      if (n !== f.nueva2.value) { errLogin(err, 'Las contraseñas nuevas no coinciden'); SS.snd('error'); return; }
-      await SS.conBoton(f.querySelector('button[type=submit]'), async () => {
-        try {
-          const rec = SS.estado.recTmp !== false;
-          const s = await SS.api('cambiarMiClave', p, n, rec);
-          SS.estado.provTmp = ''; SS.guardarSesion(s, rec);
-          SS.snd('login'); SS.estado.loginNuevo = true;
-          await SS.entrar();
-        } catch (x) { errLogin(err, x.message); SS.snd('error'); }
-      });
-    };
-  };
-
   // ---------- ingreso ----------
   SS.pantallaIngreso = (msg, usuario) => {
     const ctas = SS.cuentas();
@@ -83,13 +36,11 @@
         <label class="lg-f"><span>Usuario</span><input class="lg-in" name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Tu usuario" value="${esc(usuario || '')}"></label>
         <label class="lg-f"><span>Contraseña</span>${clave('lgPass', 'clave', 'Tu contraseña', 'current-password')}</label>
         <label class="lg-chk"><input type="checkbox" name="recordar" checked> Recordar mi cuenta en este dispositivo</label>
-        <p class="lg-olv"><button type="button" id="aOlv">¿Querés restaurar tu contraseña?</button></p>
         <p class="lg-msg" id="eIng">${esc(msg || '')}</p>
         <button class="lg-btn" type="submit">Ingresar</button>
         <p class="lg-alt">¿No tenés cuenta? <button type="button" id="aReg">Crear usuario</button></p>
       </form>`);
     $('#aReg').onclick = () => SS.pantallaRegistro();
-    $('#aOlv').onclick = () => restaurar($('#fIng').usuario.value);
     const ctasEl = $('.lg-ctas');
     if (ctasEl) ctasEl.onclick = async e => {
       const o = e.target.closest('[data-olvidar]');
@@ -109,18 +60,10 @@
       await SS.conBoton(f.querySelector('button[type=submit]'), async () => {
         try {
           const s = await SS.llamar('login', [f.usuario.value, f.clave.value, f.recordar.checked]);
-          delete fallos[normU(f.usuario.value)];
-          if (s.cambiarClave) { SS.estado.provTmp = f.clave.value; SS.estado.recTmp = f.recordar.checked; SS.guardarSesion(s, false); SS.snd('login'); return SS.entrar(); }   // entró con la provisoria: tiene que elegir una nueva
           SS.guardarSesion(s, f.recordar.checked);
           SS.snd('login'); SS.estado.loginNuevo = true;
           await SS.entrar();
-        } catch (x) {
-          errLogin(err, x.message); SS.snd('error');
-          if (/incorrectos/i.test(x.message)) {                          // a los 3 intentos fallidos se ofrece restaurar la contraseña
-            const k = normU(f.usuario.value); fallos[k] = (fallos[k] || 0) + 1;
-            if (fallos[k] >= 3) { fallos[k] = 0; SS.confirmar('¿Olvidaste tu contraseña?', 'Fallaste 3 veces. Podés restaurarla: te mandamos una contraseña provisoria al Gmail que cargaste en tu cuenta.', 'Restaurar contraseña').then(si => { if (si) restaurar(f.usuario.value); }); }
-          }
-        }
+        } catch (x) { errLogin(err, x.message); SS.snd('error'); }
       });
     };
   };

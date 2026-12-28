@@ -4,7 +4,6 @@
   const SS = window.SS;
 
   SS.entrar = async (yaPintado) => {
-    if (SS.sesion && SS.sesion.cambiarClave) return SS.pantallaCambioForzado();      // entró con una contraseña provisoria: primero elige una nueva
     const ok = await SS.pedirPermisos();
     if (!ok) return;
     if (!yaPintado) SS.pantallaCargando();

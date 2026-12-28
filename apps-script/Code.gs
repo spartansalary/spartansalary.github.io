@@ -31,7 +31,7 @@ function doPost(e) {
     let req = null;
     try { req = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (_) { req = null; }
     if (!req || typeof req !== 'object' || Array.isArray(req) || !req.fn) throw new Error('Pedido inválido');
-    const permitidas = { api: api, estadoInicial: estadoInicial, validarSesion: validarSesion, canjearDispositivo: canjearDispositivo, login: login, registrar: registrar, restaurarClave: restaurarClave };
+    const permitidas = { api: api, estadoInicial: estadoInicial, validarSesion: validarSesion, canjearDispositivo: canjearDispositivo, login: login, registrar: registrar };
     const f = Object.prototype.hasOwnProperty.call(permitidas, req.fn) ? permitidas[req.fn] : null;
     if (!f) throw new Error('Operación no permitida');
     const r = f.apply(null, Array.isArray(req.args) ? req.args : []);
@@ -45,7 +45,7 @@ function doPost(e) {
 // ================= AUTENTICACIÓN =================
 const AUTH = {
   HOJA: 'Usuarios',
-  HEADERS: ['Usuario', 'Rol', 'Hash', 'Sal', 'Activo', 'Versión', 'Creado', 'Último acceso', 'Planilla', 'Email', 'Avisos leídos', 'Nombre y apellido', 'Imagen', 'Categoría', 'Ingreso', 'Categorías vistas', 'Clave provisoria', 'Sal provisoria', 'Vence provisoria', 'Cambiar clave'],
+  HEADERS: ['Usuario', 'Rol', 'Hash', 'Sal', 'Activo', 'Versión', 'Creado', 'Último acceso', 'Planilla', 'Email', 'Avisos leídos', 'Nombre y apellido', 'Imagen', 'Categoría', 'Ingreso', 'Categorías vistas'],
   HOJA_AVISOS: 'Avisos',
   MAX_AVISOS: 500,
   DISPOSITIVO_D: 90,
@@ -142,7 +142,6 @@ const API_ = {
 /** Único punto de entrada para los datos: exige sesión válida y abre la planilla del usuario. */
 function api(token, nombre, args) {
   const u = requerirSesion_(token);
-  if (u.forzar && nombre !== 'cambiarMiClave') throw new Error('Tenés que cambiar la contraseña provisoria antes de seguir');
   const def = Object.prototype.hasOwnProperty.call(API_, nombre) ? API_[nombre] : null;
   if (!def) throw new Error('Operación no permitida');
   if (def.admin && u.rol !== 'admin') throw new Error('Solo el administrador puede hacer esto');
@@ -292,7 +291,7 @@ function hojaUsuarios_(crear) {
   } else if (sh && crear && !sh.getRange(1, 11).getValue()) {
     sh.getRange(1, 9, 1, 3).setValues([['Planilla', 'Email', 'Avisos leídos']]).setFontWeight('bold');   // hoja de una versión anterior
   }
-  if (sh && crear && !sh.getRange(1, 20).getValue()) sh.getRange(1, 1, 1, AUTH.HEADERS.length).setValues([AUTH.HEADERS]).setFontWeight('bold');
+  if (sh && crear && !sh.getRange(1, 16).getValue()) sh.getRange(1, 1, 1, AUTH.HEADERS.length).setValues([AUTH.HEADERS]).setFontWeight('bold');
   return sh;
 }
 
@@ -320,9 +319,7 @@ function leerUsuarios_() {
         imagen: String(r[12] || '').trim(),
         categoria: CATEGORIAS.indexOf(String(r[13] || '').trim().toUpperCase()) >= 0 ? String(r[13]).trim().toUpperCase() : '',
         ingreso: r[14] instanceof Date ? Utilities.formatDate(r[14], TZ_AR, 'yyyy-MM-dd') : String(r[14] || ''),
-        vistas: String(r[15] || '').split(',').map(x => x.trim().toUpperCase()).filter(x => CATEGORIAS.indexOf(x) >= 0),
-        provHash: String(r[16] || ''), provSal: String(r[17] || ''), provExp: Number(r[18]) || 0,
-        forzar: String(r[19] || '').trim() !== ''
+        vistas: String(r[15] || '').split(',').map(x => x.trim().toUpperCase()).filter(x => CATEGORIAS.indexOf(x) >= 0)
       });
       const ul = out[out.length - 1]; if (!ul.vistas.length && ul.categoria) ul.vistas = [ul.categoria];   // antes de esta columna: solo la suya
     });
@@ -362,7 +359,6 @@ function establecerUsuario_(usuario, clave, rol, email, soloNuevo, estado) {
     if (existente) {
       sh.getRange(existente.fila, 3, 1, 2).setNumberFormat('@');
       sh.getRange(existente.fila, 2, 1, 5).setValues([[rol || existente.rol, hash, sal, 'Sí', existente.ver + 1]]);
-      sh.getRange(existente.fila, 17, 1, 4).clearContent();                // una contraseña nueva anula cualquier provisoria
     } else {
       const f = sh.getLastRow() + 1;
       sh.getRange(f, 1).setNumberFormat('@'); sh.getRange(f, 3, 1, 2).setNumberFormat('@');
@@ -403,7 +399,7 @@ function requerirSesion_(token, tipoEsperado) {
 
 function infoUsuario_(u) {
   const maestra = u.ssId && u.ssId === ssMaestra_().getId();
-  return { usuario: u.usuario, rol: u.rol, planilla: urlPlanilla_(u.ssId), esMaestra: !!maestra, email: u.email || '', nombre: u.nombre || '', imagen: u.imagen || '', categoria: u.categoria || '', ingreso: u.ingreso || '', categoriasVistas: u.vistas || [], cambiarClave: !!u.forzar };
+  return { usuario: u.usuario, rol: u.rol, planilla: urlPlanilla_(u.ssId), esMaestra: !!maestra, email: u.email || '', nombre: u.nombre || '', imagen: u.imagen || '', categoria: u.categoria || '', ingreso: u.ingreso || '', categoriasVistas: u.vistas || [] };
 }
 
 /** ¿Ya hay un administrador creado? ¿Se puede registrar gente nueva? (para la pantalla de inicio) */
@@ -446,14 +442,6 @@ function login(usuario, clave, recordar) {
   let u = leerUsuarios_().find(x => x.usuario === usuario);
   const hash = hashClave_(clave, u ? u.sal : 'sin-usuario');      // se calcula siempre, para no delatar si el usuario existe
   if (!u || !iguales_(hash, u.hash)) {
-    // ¿Es la contraseña provisoria que se mandó por mail? (vale unas horas; obliga a elegir una nueva)
-    if (u && u.provHash && u.provExp > Date.now() && iguales_(hashClave_(clave, u.provSal), u.provHash) && u.activo && u.estado !== 'pendiente') {
-      cache.remove(kU);
-      conLock_(() => { hojaUsuarios_(true).getRange(u.fila, 20).setValue('Sí'); invalidarUsuarios_(); });
-      u = leerUsuarios_().find(x => x.usuario === usuario);
-      if (!u.ssId) { asegurarPlanilla_(u); u = leerUsuarios_().find(x => x.usuario === usuario); }
-      return respuestaSesion_(u, false);
-    }
     cache.put(kU, String(Number(cache.get(kU) || 0) + 1), AUTH.VENTANA_SEG);
     cache.put(kG, String(Number(cache.get(kG) || 0) + 1), AUTH.VENTANA_SEG);
     Utilities.sleep(600);
@@ -463,60 +451,9 @@ function login(usuario, clave, recordar) {
   if (!u.activo) throw new Error('Esta cuenta está desactivada. Hablá con el administrador');
 
   cache.remove(kU);
-  if (u.provHash) { try { conLock_(() => { hojaUsuarios_(true).getRange(u.fila, 17, 1, 4).clearContent(); invalidarUsuarios_(); }); u.forzar = false; } catch (e) { /* no es crítico */ } }   // entró con la contraseña de siempre: se anula la provisoria
   if (!u.ssId) { asegurarPlanilla_(u); u = leerUsuarios_().find(x => x.usuario === usuario); }   // cuentas anteriores a las planillas personales
   try { hojaUsuarios_(false).getRange(u.fila, 8).setValue(new Date()); invalidarUsuarios_(); } catch (e) { /* no es crítico */ }
   return respuestaSesion_(u, !!recordar);
-}
-
-/** Pantalla de inicio: "Restaurar contraseña". Manda una contraseña provisoria al Gmail cargado en la cuenta.
- *  Responde siempre lo mismo, exista o no el usuario, para no delatar qué cuentas existen.
- *  La contraseña de siempre sigue funcionando hasta que se use la provisoria (nadie puede dejar afuera a otro). */
-const PROV_HORAS = 2;
-function restaurarClave(usuario) {
-  usuario = normUsuario_(usuario);
-  if (!usuario) throw new Error('Escribí tu usuario');
-  const cache = CacheService.getScriptCache();
-  const kR = 'AUTH_RST_' + usuario, kG = 'AUTH_RST_GLOBAL';
-  if (cache.get(kR)) return 'ok';                                         // ya se mandó hace unos minutos
-  if (Number(cache.get(kG) || 0) >= 20) throw new Error('Hay muchos pedidos en este momento. Probá más tarde');
-  cache.put(kG, String(Number(cache.get(kG) || 0) + 1), 3600);
-  cache.put(kR, '1', 300);
-  const u = leerUsuarios_().find(x => x.usuario === usuario);
-  if (!u || !u.activo || u.estado === 'pendiente' || !u.email) { Utilities.sleep(900); return 'ok'; }
-
-  const alfabeto = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
-  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid() + Utilities.getUuid() + Date.now());
-  let prov = '';
-  for (let i = 0; i < 10; i++) prov += alfabeto.charAt((bytes[i] & 255) % alfabeto.length);
-  const sal = Utilities.getUuid();
-  const hash = hashClave_(prov, sal);
-  const exp = Date.now() + PROV_HORAS * 3600000;
-  conLock_(() => { const sh = hojaUsuarios_(true); sh.getRange(u.fila, 17, 1, 2).setNumberFormat('@'); sh.getRange(u.fila, 17, 1, 4).setValues([[hash, sal, exp, '']]); invalidarUsuarios_(); });
-  try {
-    MailApp.sendEmail({
-      to: u.email, name: APP_NOMBRE,
-      subject: 'Tu contraseña provisoria de ' + APP_NOMBRE,
-      htmlBody: '<div style="font-family:Arial,sans-serif;max-width:460px;margin:auto;color:#111">' +
-        '<h2 style="margin:0 0 8px">' + APP_NOMBRE + '</h2>' +
-        '<p>Pediste restaurar la contraseña de la cuenta <b>' + String(u.usuario).replace(/[<>&]/g, '') + '</b>.</p>' +
-        '<p style="margin:16px 0 6px">Tu contraseña provisoria es:</p>' +
-        '<p style="font-size:26px;letter-spacing:3px;font-weight:bold;background:#f1f5f9;border-radius:10px;padding:12px;text-align:center;font-family:monospace">' + prov + '</p>' +
-        '<p>Ingresá con ella (vale ' + PROV_HORAS + ' horas) y la app te va a pedir que elijas una contraseña nueva.</p>' +
-        '<p style="color:#64748b;font-size:13px">Si no fuiste vos, ignorá este mail: tu contraseña de siempre sigue funcionando.</p></div>',
-      body: 'Tu contraseña provisoria de ' + APP_NOMBRE + ' es: ' + prov + '\nVale ' + PROV_HORAS + ' horas. Al ingresar vas a elegir una nueva. Si no la pediste, ignorá este mail.'
-    });
-  } catch (e) {
-    conLock_(() => { hojaUsuarios_(true).getRange(u.fila, 17, 1, 4).clearContent(); invalidarUsuarios_(); });
-    cache.remove(kR);
-    throw new Error('No se pudo enviar el correo. Probá de nuevo en unos minutos');
-  }
-  return 'ok';
-}
-
-/** Ejecutala UNA vez desde el editor de Apps Script (botón Ejecutar) para dar permiso de enviar correos. */
-function autorizarCorreo() {
-  return 'Permiso listo. Correos restantes hoy: ' + MailApp.getRemainingDailyQuota();
 }
 
 /** Registro abierto: cualquiera puede pedir una cuenta; queda pendiente hasta que la apruebe el administrador. */
@@ -646,11 +583,8 @@ function cambiarMiUsuario_(u, nuevo, clave, recordar) {
 
 // ---------- Cuenta propia y administración ----------
 function cambiarMiClave_(u, actual, nueva, recordar) {
-  actual = String(actual || '');
-  const esProv = u.forzar && u.provHash && iguales_(hashClave_(actual, u.provSal), u.provHash);
-  if (!esProv && !iguales_(hashClave_(actual, u.sal), u.hash)) throw new Error(u.forzar ? 'La contraseña provisoria no es correcta' : 'La contraseña actual no es correcta');
+  if (!iguales_(hashClave_(String(actual || ''), u.sal), u.hash)) throw new Error('La contraseña actual no es correcta');
   validarClave_(nueva);
-  if (esProv && actual === String(nueva)) throw new Error('Elegí una contraseña distinta de la provisoria');
   establecerUsuario_(u.usuario, nueva, u.rol);                       // sube la versión: cierra las demás sesiones
   const nuevo = leerUsuarios_().find(x => x.usuario === u.usuario);
   return respuestaSesion_(nuevo, !!recordar);
