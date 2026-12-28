@@ -439,7 +439,8 @@
       const def = () => mios.find(x => 'u:' + x.id === tipo);
       const opciones = mios.map(b => ['u:' + b.id, b.nombre, b.como || (b.tramos && b.tramos.length ? 'Valor por ' + (b.unidad || 'unidad') + ' según tu tabla' : 'Valor fijo por ' + (b.unidad || 'unidad'))])
         .concat(Object.entries(BONO_N).map(([k, n]) => [k, n, k === 'productividad' ? 'Valor que carga el administrador' : 'Por cada montaje o desmontaje']));
-      const campos = () => { const d = def(); return d ? `<label class="campo" style="margin-top:12px"><span>Cantidad${d.unidad ? ' (' + esc(d.unidad) + ')' : ''}</span><input class="in num" inputmode="decimal" name="bcant" placeholder="Ej.: 81,1"></label>
+      const campos = () => { const d = def(); return d ? `${d.tramos && d.tramos.length ? `<label class="campo" style="margin-top:12px"><span>¿Tenés las ${esc(d.unidad || 'unidades')} de cada día? (opcional)</span><input class="in" inputmode="text" name="bdias" maxlength="400" autocomplete="off" placeholder="Ej.: 19,07  21,80  21,13"></label>
+          <label class="bmitad"><input type="checkbox" name="bmitad"${/mitad/i.test(d.como || '') ? ' checked' : ''}> Mi turno cobra la mitad</label>` : ''}<label class="campo" style="margin-top:12px"><span>Cantidad${d.unidad ? ' (' + esc(d.unidad) + ')' : ''}</span><input class="in num" inputmode="decimal" name="bcant" placeholder="Ej.: 81,1"></label>
           ${d.tramos && d.tramos.length ? `<label class="campo"><span>${esc(d.criterio || 'Promedio del mes')} (elige el valor de la tabla)</span><input class="in num" inputmode="decimal" name="bprom" placeholder="Si lo dejás vacío se usa la cantidad"></label>` : ''}
           <p class="sub bval" style="margin:0"></p>`
         : `<span class="k" style="display:block;margin:14px 0 8px">Cantidad</span><div class="stepper"><button type="button" class="fl" data-bc="-1" aria-label="Menos">−</button><b class="h" data-bcant>${cant}</b><button type="button" class="fl" data-bc="1" aria-label="Más">+</button></div>`; };
@@ -450,7 +451,15 @@
         <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Agregar</button></div>`);
       const calcular = () => { const d = def(), o = h.querySelector('.bval'); if (!d || !o) return; const c = SS.numAR(h.querySelector('[name=bcant]').value), pr = h.querySelector('[name=bprom]') ? SS.numAR(h.querySelector('[name=bprom]').value) : null;
         const vu = SSMotor.valorBono(d, pr != null ? pr : (c || 0)); o.textContent = c ? `${SS.fmtPesos(vu, true)} por ${d.unidad || 'unidad'} → ${SS.fmtPesos(c * vu)}` : ''; };
-      h.addEventListener('input', calcular);
+      // con las horas de cada día: el promedio elige el tramo y se paga el total (o la mitad, si se reparte entre dos turnos)
+      const deDias = () => {
+        const i = h.querySelector('[name=bdias]'); if (!i) return;
+        const ns = (i.value.match(/\d+(?:[.,]\d+)?/g) || []).map(x => Number(x.replace(',', '.'))).filter(n => n > 0); if (!ns.length) return;
+        const tot = ns.reduce((a, b) => a + b, 0), t = n => String(Math.round(n * 100) / 100).replace('.', ',');
+        h.querySelector('[name=bcant]').value = t(h.querySelector('[name=bmitad]').checked ? tot / 2 : tot);
+        h.querySelector('[name=bprom]').value = t(tot / ns.length);
+      };
+      h.addEventListener('input', e => { if (/^(bdias|bmitad)$/.test(e.target.name)) deDias(); calcular(); });
       h.addEventListener('click', e => {
         const t = e.target.closest('[data-bt]'); if (t) { tipo = t.dataset.bt; h.querySelectorAll('[data-bt]').forEach(x => x.classList.toggle('on', x === t)); h.querySelector('.bcampos').innerHTML = campos(); }
         const c = e.target.closest('[data-bc]'); if (c) { cant = Math.max(1, Math.min(99, cant + Number(c.dataset.bc))); h.querySelector('[data-bcant]').textContent = cant; }

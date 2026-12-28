@@ -599,6 +599,13 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await u.click('#bnc [data-ok]'); await u.waitForFunction(() => location.hash === '#bonos' && /Ya está cargado/.test(document.querySelector('#bnc').textContent), null, { timeout: 20000 });
     const s = await u.evaluate(() => { const t = m => SS.sueldoMes(m).bonos.reduce((a, b) => a + b, 0); return [t('2026-07'), t('2026-08'), t('2026-09')]; });
     if (s.join() !== '0,103400,0') throw new Error('bonos por mes: ' + s);
+    // horas de cada día: promedio 12,5 (tramo de 12) y la mitad del total
+    await u.waitForFunction(() => { const s = document.getElementById('splash'); return !s || s.hidden || getComputedStyle(s).opacity === '0'; }, null, { timeout: 15000 });
+    await u.goto(B + '#cargar?f=2026-12-11'); await u.waitForSelector('[data-bono]'); await u.click('[data-bono]'); await u.waitForSelector('.hoja [name=bdias]');
+    await u.fill('.hoja [name=bdias]', '12,40 12.60 12,5'); await u.check('.hoja [name=bmitad]');
+    const q = await u.evaluate(() => ['bcant', 'bprom'].map(n => document.querySelector('.hoja [name=' + n + ']').value).join(' ')); if (q !== '18,75 12,5') throw new Error('horas por día: ' + q);
+    if (!/37\.500/.test(await u.evaluate(() => document.querySelector('.hoja .bval').textContent))) throw new Error('valor por día'); await foto(u, '63-bono-dias');
+    await u.click('.hoja [data-cerrar]');
   });
 
   await browser.close(); srv.close();

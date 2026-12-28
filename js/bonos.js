@@ -55,7 +55,7 @@
       SS.bonosDelRecibo(r.datos).forEach(c => {
         const ops = SS.deducirBono(c, defs);
         const tipo = esMontaje(c.nombre), deEse = (perfil.bonos || []).filter(b => b.mes === r.periodo && esMontaje(nombreDe(b)) === tipo);
-        const ya = deEse.length > 0 && Math.abs(deEse.reduce((t, b) => t + valorDe(b), 0) - c.monto) <= 2;
+        const ya = deEse.length > 0 && Math.abs(deEse.reduce((t, b) => t + valorDe(b), 0) - c.monto) <= Math.max(2, c.monto * 0.001);
         filas.push({ mes: r.periodo, c, tipo, ops, ya });
       });
     });

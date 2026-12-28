@@ -1607,3 +1607,6 @@ html[data-tema="dia"] .dc-cab > b { color: #2F5BBF; }
 .pl-aviso { display: inline-block; font-size: 11px; color: #f5c518; }
 .pl-cmp { display: grid; grid-template-columns: 92px 1fr; gap: 6px; margin-top: 6px; }
 .pl-cmp .k { font-size: 11px; color: var(--tx3); text-transform: uppercase; letter-spacing: .04em; padding-top: 1px; }
+
+.bmitad { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.bmitad input { width: 18px; height: 18px; accent-color: #39ff14; }
