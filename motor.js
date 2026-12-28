@@ -173,7 +173,7 @@
     Object.keys(cfg.claves || {}).forEach(k => { const v = vigente(cfg.valores || [], periodo, x => x.clave === k); val[k] = v ? v.valor : ((cfg.defecto || {})[k] || 0); });
     if (val.presentismo === 0 && !(cfg.valores || []).some(x => x.clave === 'presentismo')) val.presentismo = 0.06;
     const base = esc ? esc.basico : 0, desdeEsc = esc ? esc.desde : '0000-00';
-    let pctRem = 0, noRem = 0, fPar = 1, nrLiq = 0;
+    let pctRem = 0, noRem = 0, fPar = 1, nrLiq = 0, nrEf = 0;
     (cfg.paritarias || []).forEach(p => {
       if (p.grupo) return;
       if (!(p.mes > desdeEsc && p.mes <= periodo)) return;
@@ -187,7 +187,10 @@
     Object.values(grupos).forEach(ps => {
       const remA = m => ps.filter(p => p.remunerativo && p.mes <= m).reduce((t, p) => t + p.pct, 0);
       fPar *= (1 + remA(periodo) / 100) / (1 + remA(desdeEsc) / 100);
-      ps.forEach(p => { if (!p.remunerativo && p.mes <= periodo && !(p.pasaAlBasico && p.pasaAlBasico <= periodo)) nrLiq += p.pct; });
+      // el acta fija la suma no rem. sobre la escala de antes de la paritaria (ej. 4 % de abril): sobre el sueldo del mes, que ya trae
+      // los tramos remunerativos (6 % de julio), se paga 4 % ÷ 1,06 = 3,77 %.
+      const fBase = 1 + remA(periodo) / 100;
+      ps.forEach(p => { if (!p.remunerativo && p.mes <= periodo && !(p.pasaAlBasico && p.pasaAlBasico <= periodo)) { nrLiq += p.pct; nrEf += p.pct / fBase; } });
     });
     // aumentos propios que carga cada usuario: { pct, desde, hasta, rem, pasaAlBasico, items:['basico','adicionales','viandas'] }
     let fBas = 1, fAdi = 1, fVia = 1, nrPct = { basico: 0, adicionales: 0 };
@@ -213,7 +216,7 @@
       periodo, categoria, sinEscala: !esc, basico, antiguedad, pazSocial, adicionalCampo,
       presentismo: val.presentismo == null ? 0.06 : val.presentismo,
       viandas: { v8: r2((val.v8 || 0) * fV), v10: r2((val.v10 || 0) * fV), desayuno: r2((val.desayuno || 0) * fV), merienda: r2((val.merienda || 0) * fV), v22: r2((val.v22 || 0) * fV) },
-      noRemFijos: r2(asigVda + asigVM + noRem), paritariaNoRem: r2(noRem), paritariaNoRemPct: nrLiq, asigVdaCompFija: asigVda, bonos,
+      noRemFijos: r2(asigVda + asigVM + noRem), paritariaNoRem: r2(noRem), paritariaNoRemPct: nrLiq, paritariaNoRemEf: Math.round(nrEf * 1e6) / 1e6, asigVdaCompFija: asigVda, bonos,
       asigVacaMuerta: asigVM, topePrevisional: val.topePrevisional || 0,
       pctSindical: val.pctSindical == null ? 2 : val.pctSindical, pctSolidario: val.pctSolidario == null ? 2 : val.pctSolidario, pctMutual: val.pctMutual == null ? 3.8 : val.pctMutual
     };
@@ -293,7 +296,7 @@
     liq.noRemunerativo = r2(liq.noRemunerativo + (sueldo.noRemFijos || 0));
     // suma no remunerativa de la paritaria (como "SNR Acta" del recibo): % del remunerativo sin bonos y % de las viandas
     if (sueldo.paritariaNoRemPct) {
-      const pct = sueldo.paritariaNoRemPct / 100, viandas = liq.noRemunerativo - (sueldo.noRemFijos || 0) + (sueldo.asigVdaCompFija || 0);
+      const pct = (sueldo.paritariaNoRemEf != null ? sueldo.paritariaNoRemEf : sueldo.paritariaNoRemPct) / 100, viandas = liq.noRemunerativo - (sueldo.noRemFijos || 0) + (sueldo.asigVdaCompFija || 0);
       liq.snr = { pct: sueldo.paritariaNoRemPct, rem: r2((liq.remunerativo - (liq.montos.bonos || 0)) * pct), viandas: r2(viandas * pct) };
       liq.noRemunerativo = r2(liq.noRemunerativo + liq.snr.rem + liq.snr.viandas);
     }

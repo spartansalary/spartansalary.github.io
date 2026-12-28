@@ -99,7 +99,9 @@ t('paritaria por tramos: % sobre la base de antes, sin contar dos veces lo que y
   assert.equal(s('2027-01').basico, 1130000); assert.equal(s('2027-01').pazSocial, 113000); assert.equal(s('2027-01').paritariaNoRemPct, 0);
   // la suma no remunerativa sale del remunerativo del mes
   const r = M.calcularMes('2026-08', [], Object.assign(s('2026-08'), { presentismo: 0 }), []);
-  assert.equal(r.liquidacion.snr.rem, Math.round(r.liquidacion.remunerativo * 0.04 * 100) / 100);
+  // sobre la escala de antes de la paritaria: 4 % ÷ 1,06 del remunerativo del mes
+  assert.equal(s('2026-08').paritariaNoRemEf, Math.round(4 / 1.06 * 1e6) / 1e6); assert.equal(s('2026-10').paritariaNoRemEf, Math.round(3 / 1.10 * 1e6) / 1e6);
+  assert.equal(r.liquidacion.snr.rem, Math.round(r.liquidacion.remunerativo * (Math.round(4 / 1.06 * 1e6) / 1e6) / 100 * 100) / 100);
 });
 t('licencia: se descuenta el día (fijo ÷ 30) y se paga el valor por día', () => {
   const s = { basico: 1500000, antiguedad: 0, pazSocial: 0, adicionalCampo: 0, viandas: {}, presentismo: 0, valorDiaLicencia: 100000 };
