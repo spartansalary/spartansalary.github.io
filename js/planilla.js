@@ -43,7 +43,8 @@
       tramos.push({ desde: hh(i), hasta: hh(j), tipo }); i = j;
     }
     const pozo = p.horas.includes('p');
-    let clase = p.fondo === 'F' ? 'franco_trabajado' : p.fondo === 'H' ? 'feriado' : !pozo ? 'normal'
+    // en la planilla, un franco trabajado cargado como licencia ("FRANCOS TRABAJADOS") se pinta como licencia con horas
+    let clase = p.fondo === 'F' || p.fondo === 'L' ? 'franco_trabajado' : p.fondo === 'H' ? 'feriado' : !pozo ? 'normal'
       : p.des !== '-' ? 'pozo' : (previo && previo.des !== '-' && previo.horas.includes('p')) ? 'bajada' : 'normal';
     if (p.des !== '-' && clase === 'normal') clase = 'pozo';
     const lugar = (ant && ant.lugar) || (clase === 'normal' ? 'Base' : '');
@@ -72,8 +73,8 @@
       if (firma(ant) === firma(nuevo)) return;
       // "NO" = no franco compensatorio: el franco trabajado se paga y no genera un día libre a cambio
       if (nuevo && x.no && !/compensatorio/i.test(nuevo.nota)) nuevo.nota = (nuevo.nota ? nuevo.nota + ' · ' : '') + 'Sin franco compensatorio (se paga)';
-      const dudoso = x.fondo === 'L' && trabajadas(x.horas) > 0;
-      const por = x.no ? 'Se paga, sin franco compensatorio' : dudoso ? 'La planilla lo pinta como licencia y tiene horas' : '';
+      const dudoso = false;
+      const por = x.no ? 'Se paga, sin franco compensatorio' : x.fondo === 'L' && trabajadas(x.horas) > 0 ? 'Franco trabajado (en la empresa figura como licencia)' : '';
       filas.push({ x, ant, nuevo, dudoso, por });
     });
     const desde = pl[0].fecha, hasta = pl[pl.length - 1].fecha;
