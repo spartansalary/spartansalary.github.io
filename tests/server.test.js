@@ -144,4 +144,37 @@ t('cobro mensual: el admin cobra, el usuario avisa la transferencia y el admin c
   ok(G.llamar('api', adm.token, 'adminCobrar', ['mati', 0, '']));
   assert.equal(ok(G.llamar('api', adm.token, 'adminListar', [])).usuarios.find(x => x.usuario === 'mati').cobro.monto, 0);
 });
+t('restaurar contraseña: provisoria por mail, cambio obligatorio y la de siempre sigue valiendo', () => {
+  // usuario inexistente o sin Gmail: misma respuesta y ningún mail
+  assert.equal(ok(G.llamar('restaurarClave', 'nadie')), 'ok');
+  assert.equal(G.correos.length, 0);
+  falla(G.llamar('restaurarClave', ''), /usuario/);
+  // pedir la provisoria no deja afuera al dueño
+  assert.equal(ok(G.llamar('restaurarClave', 'MATI')), 'ok');
+  assert.equal(G.correos.length, 1); assert.equal(G.correos[0].to, 'mati@gmail.com');
+  const prov = (G.correos[0].body.match(/es: (\S+)/) || [])[1];
+  assert.equal(prov.length, 10);
+  assert.equal(ok(G.llamar('restaurarClave', 'mati')), 'ok'); assert.equal(G.correos.length, 1);   // enfriamiento: no manda otro enseguida
+  const normal = ok(G.llamar('login', 'mati', 'claveNueva33', true));                              // la de siempre funciona y no pide cambio
+  assert.ok(!normal.cambiarClave);
+  assert.equal(ok(G.llamar('restaurarClave', 'mati')), 'ok');
+  G.cache['AUTH_RST_mati'] && delete G.cache['AUTH_RST_mati'];
+  ok(G.llamar('restaurarClave', 'mati'));
+  const prov2 = (G.correos[G.correos.length - 1].body.match(/es: (\S+)/) || [])[1];
+  // la provisoria: entra pero obliga a cambiar, y no deja usar nada más hasta hacerlo
+  const p = ok(G.llamar('login', 'mati', prov2, true));
+  assert.equal(p.cambiarClave, true); assert.equal(p.dispositivo, '');
+  assert.equal(ok(G.llamar('validarSesion', p.token)).cambiarClave, true);
+  falla(G.llamar('api', p.token, 'inicio', []), /cambiar la contraseña provisoria/);
+  falla(G.llamar('api', p.token, 'cambiarMiClave', [prov2, 'corta']), /8 caracteres/);
+  falla(G.llamar('api', p.token, 'cambiarMiClave', [prov2, prov2 + 'xx'.slice(0, 0)]), /distinta de la provisoria/);
+  falla(G.llamar('api', p.token, 'cambiarMiClave', ['otra-cosa', 'claveNueva99']), /provisoria no es correcta/);
+  const nueva = ok(G.llamar('api', p.token, 'cambiarMiClave', [prov2, 'claveNueva99', true]));
+  assert.ok(!nueva.cambiarClave);
+  assert.equal(ok(G.llamar('api', nueva.token, 'avisosResumen', [])).noLeidos >= 0, true);
+  falla(G.llamar('login', 'mati', prov2), /incorrectos/);                                          // la provisoria ya no sirve
+  falla(G.llamar('login', 'mati', 'claveNueva33'), /incorrectos/);
+  assert.ok(ok(G.llamar('login', 'mati', 'claveNueva99')).token);
+  mati = ok(G.llamar('login', 'mati', 'claveNueva99', true));
+});
 console.log(n + ' pruebas del servidor OK');
