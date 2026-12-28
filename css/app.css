@@ -1610,3 +1610,8 @@ html[data-tema="dia"] .dc-cab > b { color: #2F5BBF; }
 
 .bmitad { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
 .bmitad input { width: 18px; height: 18px; accent-color: #39ff14; }
+.cmp-n small { display: block; font-size: 11.5px; color: var(--tx3); margin-top: 2px; white-space: normal; }
+.bn-dias { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px; color: var(--tx2); }
+.pl-fila .bn-dias .in { width: 70px; height: 34px; margin: 0; padding: 6px 8px; }
+.pl-fila select.in { width: 100%; }
+.bn-exp { display: block; margin-top: 6px; font-size: 12px; color: var(--tx2); }

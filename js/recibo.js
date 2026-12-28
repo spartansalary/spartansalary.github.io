@@ -69,7 +69,7 @@
       usados.add(c);
       if (u === 'días' && c.cantidad === 1) u = 'día';
       const neg = desc ? c.monto > 0 : c.monto < 0, imp = c.monto == null ? '—' : desc ? (c.monto < 0 ? '+ ' : '− ') + SS.fmtPesos(Math.abs(c.monto)) : sg(c.monto);
-      return `<div class="pl-f${malK.has(c.k) ? ' mal' : ''}"><span class="pl-cod">${esc(c.cod || '')}</span><span>${esc(c.nombre)}${desc && c.monto < 0 ? '<small>Devolución</small>' : ''}</span><span class="pl-cant">${c.cantidad == null ? '' : SS.fmtN(c.cantidad) + (u ? ' ' + u : '')}</span><span class="pl-imp${neg ? ' neg' : desc ? ' pos' : ''}">${imp}</span></div>`;
+      return `<div class="pl-f${malK.has(c.k) || (c.k === 'bonos' && malK.has(/MONTAJE/.test(norm(c.nombre)) ? 'bonoMont' : 'bonoProd')) ? ' mal' : ''}"><span class="pl-cod">${esc(c.cod || '')}</span><span>${esc(c.nombre)}${desc && c.monto < 0 ? '<small>Devolución</small>' : ''}</span><span class="pl-cant">${c.cantidad == null ? '' : SS.fmtN(c.cantidad) + (u ? ' ' + u : '')}</span><span class="pl-imp${neg ? ' neg' : desc ? ' pos' : ''}">${imp}</span></div>`;
     };
     const cab = '<div class="pl-cab"><span>Cód.</span><span>Concepto</span><span>Cant.</span><span>Importe</span></div>';
     const suma = cs => cs.reduce((a, c) => a + (c.monto || 0), 0);
@@ -256,7 +256,7 @@
     let previo = null;
     try { await SS.diasDeMeses([mes, SS.masMeses(mes, -1)]); [guardado, previo] = await Promise.all([SS.reciboDe(mes), SS.reciboDe(SS.masMeses(mes, -1)).catch(() => null)]); } catch (e) { SS.toast(e.message, true); }
     const cont = document.getElementById('rc'); if (!cont) return;
-    const calc = SS.calcularMes(mes);
+    const calc = SS.calcularMes(mes); calc.mes = mes;
     estimarNoRem(calc, previo && previo.datos);
     let datos = guardado ? guardado.datos : null;
     const pintar = () => {
@@ -326,7 +326,7 @@
             <div class="con">${cab('En contra tuyo', tC)}${cn.length ? `<ul>${cn.map(it).join('')}</ul>` : '<p class="fv-nada">No hay conceptos en contra tuyo este mes.</p>'}</div>${cajaDc}
             ${dB != null ? `<p class="fv-suma sub">A favor ${fmtPesos(tF)} − en contra ${fmtPesos(tC)} = <b class="${dB < 0 ? 'neg' : 'pos'}">${dB < 0 ? '− ' : '+ '}${fmtPesos(Math.abs(dB))}</b> de diferencia en el bruto (antes de descuentos).</p>` : ''}</div>`; })() : ''}
         <section class="c ${datos ? 'g12 rc-app' : 'g7 col'}">${datos ? `<div class="tit"><span class="k">Según la app</span><span class="sub">Lo que calculó con tus días cargados</span></div>` : ''}<div class="rc-app-in"><div class="cmp-t cmp-cab"><span>Concepto</span><span>La app calculó</span><span>El recibo dice</span><span></span></div>
-          ${filas.map(f => `<div class="cmp-t${f.total ? ' tot' : ''}${f.ok === false ? ' no' : ''}"><span>${f.ok == null ? '<i class="pt"></i>' : `<i class="pt ${f.ok || f.favor > 0 ? 'v' : 'r'}"></i>`}${esc(f.n)}</span><span>${f.app}</span><span class="${f.ok === false ? (f.favor > 0 ? 'fav' : 'con') : ''}">${f.rec}</span><span class="${f.ok === false ? 'x' : f.ok ? 'ok' : ''}">${f.ok === false ? '✕' : f.ok ? '✓' : '·'}</span></div>`).join('')}
+          ${filas.map(f => `<div class="cmp-t${f.total ? ' tot' : ''}${f.ok === false ? ' no' : ''}"><span>${f.ok == null ? '<i class="pt"></i>' : `<i class="pt ${f.ok || f.favor > 0 ? 'v' : 'r'}"></i>`}<span class="cmp-n">${esc(f.n)}${(f.det || []).map(x => `<small>${esc(x)}</small>`).join('')}${f.link ? '<small><a href="#bonos">Ver de qué sale cada bono</a></small>' : ''}</span></span><span>${f.app}</span><span class="${f.ok === false ? (f.favor > 0 ? 'fav' : 'con') : ''}">${f.rec}</span><span class="${f.ok === false ? 'x' : f.ok ? 'ok' : ''}">${f.ok === false ? '✕' : f.ok ? '✓' : '·'}</span></div>`).join('')}
           ${datos && datos.neto ? `<div class="cmp-t neto"><span>Neto<small>La diferencia incluye ganancias</small></span><span>${fmtPesos(L.neto)}</span><span>${fmtPesos(datos.neto)}</span><span></span></div>` : ''}</div></section>
         <section class="c ${datos ? 'g12 rc-leido' : 'g5 col'}"><div class="tit"><span class="k">${datos ? 'Lo que leyó del recibo' : 'Recibo de ' + esc(nombreMes(mesRec).toLowerCase())}</span><span class="sub">${datos ? 'Recibo de ' + esc(nombreMes(mesRec).toLowerCase()) : 'Horas de ' + esc(nombreMes(mes).toLowerCase())}</span></div>${leido}
           <p class="sub" style="margin:12px 0 0">El recibo de <b>${esc(nombreMes(mesRec).toLowerCase())}</b> trae las horas de <b>${esc(nombreMes(mes).toLowerCase())}</b> (${SS.desfasePago() ? 'se cobra a mes vencido' : 'se cobra en el mismo mes'}).</p></section></div>`;
@@ -484,9 +484,18 @@
         nota: r != null && r < a ? 'Faltan ' + (a - r) + ' · ' + fmtPesos((a - r) * (V[k] || 0)) : '' });
     });
     // sueldo fijo y bonos: lo que la app calculó contra lo que dice el recibo
-    [['basico', 'Básico'], ['antiguedad', 'Antigüedad'], ['pazSocial', 'Paz social'], ['adicionalCampo', 'Adicional torre/campo'], ['bonos', 'Bonos']].forEach(([k, n]) => {
+    [['basico', 'Básico'], ['antiguedad', 'Antigüedad'], ['pazSocial', 'Paz social'], ['adicionalCampo', 'Adicional torre/campo']].forEach(([k, n]) => {
       const a = L.montos[k] || 0; if (!a && rm[k] == null) return; filas.push(fMonto(n, a, rm[k] == null ? (pdf ? 0 : null) : rm[k], k));
     });
+    // el montaje/desmontaje va aparte de los demás bonos (si el recibo se cargó a mano y no los separa, van juntos)
+    const bs = ((d && d.conceptos) || []).filter(c => c.g !== 'desc' && c.g !== 'tot' && c.monto > 0 && /\bBONO\b/.test(norm(c.nombre)) && !/PAZ\s*SOCIAL/.test(norm(c.nombre)));
+    const aB = L.montos.bonos || 0, aM = (calc.sueldo && calc.sueldo.bonoMontaje) || 0;
+    if (d && !pdf && !bs.length) { if (aB || rm.bonos != null) filas.push(fMonto('Bonos', aB, rm.bonos, 'bonos')); }
+    else {
+      const rM = r0(bs.filter(c => /MONTAJE/.test(norm(c.nombre))).reduce((t, c) => t + c.monto, 0)), rP = r0((rm.bonos || 0) - rM), aP = r0(aB - aM);
+      if (aP || rP) filas.push(Object.assign(fMonto('Bono productividad', aP, d ? rP : null, 'bonoProd'), { det: SS.bonosDeMes && calc.mes ? SS.bonosDeMes(calc.mes, false) : [], link: true }));
+      if (aM || rM) filas.push(Object.assign(fMonto('Bono montaje/desmontaje', aM, d ? rM : null, 'bonoMont'), { det: SS.bonosDeMes && calc.mes ? SS.bonosDeMes(calc.mes, true) : [] }));
+    }
     // no remunerativos: cada uno contra el recibo (si la app no lo calcula y el recibo lo paga, figura igual)
     const Sd = calc.sueldo || {}, snr = L.snr || { rem: 0, viandas: 0 };
     const appNR = { nrAsigVda: Sd.asigVdaCompFija || 0, nrVacaMuerta: Sd.asigVacaMuerta || 0, nrSnr: r0((snr.rem || 0) + (Sd.paritariaNoRem || 0)), nrSnrVianda: snr.viandas || 0, nrAsigVianda: 0 };

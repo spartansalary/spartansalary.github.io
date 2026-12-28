@@ -28,6 +28,41 @@
     return out.sort((a, b) => a.dif - b.dif);
   };
 
+  const tasa = b => /mitad/i.test(b.como || '') ? 2 : 1;   // si el turno cobra la mitad, se bombeó el doble de lo que se paga
+  /** Sin una cuenta exacta, el tramo más probable de cada tabla: con los días de bombeo del mes, el promedio por día que
+      resulta de importe ÷ valor tiene que caer en ese mismo tramo. pref = la tabla con la que cerraron otros recibos. */
+  SS.estimarBono = (c, defs, dias, pref) => {
+    const out = [];
+    if (!(dias > 0)) return out;
+    defs.filter(b => b.tramos && b.tramos.length && !esMontaje(b.nombre)).forEach(b => b.tramos.forEach(t => {
+      if (!(t.valor > 0)) return;
+      const cant = Math.round(c.monto / t.valor * 1e5) / 1e5, prom = cant * tasa(b) / dias, h = t.hasta === '' || t.hasta == null ? Infinity : t.hasta;
+      let lejos = prom < t.desde ? t.desde - prom : prom > h ? prom - h : 0;
+      if (c.cantidad > 0) lejos += Math.abs(cant - c.cantidad) / c.cantidad * 20;
+      if (lejos > 6) return;
+      out.push({ def: b, tramo: t, cantidad: cant, prom: r2(prom), lejos, est: true, dias, orden: lejos - (b.id === pref ? 1 : 0) });
+    }));
+    return out.sort((a, b) => a.orden - b.orden).slice(0, 6);
+  };
+  /** Días de bombeo posibles de un mes según el calendario: los días de pozo, y los de subida y bajada en proporción a sus horas. */
+  SS.diasBombeo = mes => {
+    const m = t => { const [a, b] = String(t).split(':').map(Number); return a + (b || 0) / 60; };
+    const t = (SS.D().dias || []).filter(d => d.fecha.slice(0, 7) === mes && (['pozo', 'subida', 'bajada'].includes(d.clase) || (d.alojamiento && d.alojamiento !== 'casa'))).reduce((s, d) => {
+      const h = (d.tramos || []).filter(x => x.tipo !== 'descanso').reduce((a, x) => { const i = m(x.desde); let f = m(x.hasta); if (f <= i) f += 24; return a + f - i; }, 0);
+      return s + Math.min(1, h / 16);
+    }, 0);
+    return Math.round(t * 2) / 2;
+  };
+  /** De qué sale cada bono cargado en un mes, en texto (para el control del recibo). */
+  SS.bonosDeMes = (mes, montaje) => {
+    const pf = SS.D().perfil || {};
+    return (pf.bonos || []).filter(b => b.mes === mes).map(b => {
+      const def = (pf.misBonos || []).find(x => 'u:' + x.id === b.tipo); if (!def || esMontaje(def.nombre) !== !!montaje) return '';
+      const v = SSMotor.valorBono(def, b.promedio !== '' && b.promedio != null ? Number(b.promedio) : b.cantidad);
+      return `${def.nombre}: ${SS.fmtN(r2(b.cantidad))} × ${fmtPesos(v)}${/^Deducido/.test(b.nota || '') ? ' · ' + b.nota.charAt(0).toLowerCase() + b.nota.slice(1) : ''}`;
+    }).filter(Boolean);
+  };
+
   /** Las tablas que vienen en el enlace. */
   function leerEnlace(cod) {
     if (!cod) return [];
@@ -56,32 +91,56 @@
         const ops = SS.deducirBono(c, defs);
         const tipo = esMontaje(c.nombre), deEse = (perfil.bonos || []).filter(b => b.mes === r.periodo && esMontaje(nombreDe(b)) === tipo);
         const ya = deEse.length > 0 && Math.abs(deEse.reduce((t, b) => t + valorDe(b), 0) - c.monto) <= Math.max(2, c.monto * 0.001);
+        // montaje con un valor que no está en ninguna tabla (cambió en el año): se deduce de importe ÷ cantidad
+        if (tipo && !ops.length && !ya && c.cantidad > 0) { const valor = r2(c.monto / c.cantidad); ops.push({ def: { id: 9e9 + Math.round(valor * 100), nombre: 'Montaje / desmontaje ' + fmtPesos(valor), unidad: 'montajes', como: 'Deducido de tus recibos', criterio: '', valor, tramos: [] }, tramo: null, cantidad: c.cantidad, nueva: true }); }
         filas.push({ mes: r.periodo, c, tipo, ops, ya });
       });
     });
-    const f$ = filas.filter(f => f.ops.length && !f.ya), sin = filas.filter(f => !f.ops.length && !f.ya);
     const volver = '<a class="btn sec" href="#perfil">Volver a mi perfil</a>';
     if (!filas.length || !defs.length) {
       cont.innerHTML = `<section class="c"><h3>${defs.length ? 'No hay bonos en tus recibos' : 'Primero cargá la tabla de tu bono'}</h3><p class="sub">${defs.length ? 'Ningún recibo cargado trae un renglón de bono.' : 'En Mi perfil → Mis bonos cargá cuánto pagan por cada tramo. Con eso la app deduce lo que te pagaron cada mes.'}</p>${volver}</section>`;
       return;
     }
-    cont.innerHTML = `<section class="c">
-      <p class="sub" style="margin-top:0">Con ${defs.length === 1 ? 'tu tabla' : 'tus ' + defs.length + ' tablas'} se deduce de qué salió cada bono: <b>${f$.length}</b> para completar${sin.length ? `, <b>${sin.length}</b> sin explicar` : ''}. Al guardar, el bono se suma a las horas de ese mes.</p>
-      <div class="pl-lista">${filas.map((f, i) => `<label class="pl-fila${!f.ops.length && !f.ya ? ' pl-dudoso' : ''}"><input type="checkbox" data-i="${i}"${f.ya || !f.ops.length ? ' disabled' : ''}${f.ya || f.ops.length === 1 ? ' checked' : ''} aria-label="Completar el bono de ${esc(nombreMes(f.mes))}">
-        <div style="min-width:0;flex:1"><b>Horas de ${esc(nombreMes(f.mes).toLowerCase())}</b>${f.ya ? ' <span class="pl-aviso" style="color:var(--acc)">Ya está cargado</span>' : f.ops.length > 1 ? ' <span class="pl-aviso">Hay más de una opción: elegí cuál</span>' : ''}
+    // los que no dan justo se estiman con los días de bombeo del calendario; se prefiere la tabla con la que cerraron otros meses
+    const faltan = filas.filter(f => !f.ya && !f.ops.length && !f.tipo);
+    if (faltan.length) { try { await SS.diasDeMeses([...new Set(faltan.map(f => f.mes))]); } catch (e) { SS.toast(e.message, true); } }
+    const votos = {}; filas.forEach(f => { if (!f.tipo && f.ops.length === 1) votos[f.ops[0].def.id] = (votos[f.ops[0].def.id] || 0) + 1; });
+    const pref = Number(Object.keys(votos).sort((a, b) => votos[b] - votos[a])[0]) || null;
+    faltan.forEach(f => { f.dias = SS.diasBombeo(f.mes); f.est = true; f.ops = SS.estimarBono(f.c, defs, f.dias, pref); });
+    const cuenta = o => `${SS.fmtN(r2(o.cantidad))} ${esc(o.def.unidad || 'unidades')} × ${fmtPesos(o.tramo ? o.tramo.valor : o.def.valor)}`;
+    const detalle = (f, i) => {
+      if (f.ya && !f.ops.length) return SS.bonosDeMes(f.mes, f.tipo).map(esc).join('<br>');
+      const o = f.ops[f.sel || 0];
+      const dias = f.est ? `<label class="bn-dias"><span>Días con bombeo</span><input class="in num" inputmode="decimal" data-dias="${i}" value="${String(f.dias).replace('.', ',')}"></label>` : '';
+      if (!o) return dias + (f.est ? 'Con esos días no sale ningún tramo de tus tablas. Probá con otra cantidad de días.' : 'Ningún valor de tus tablas da ese importe.');
+      const lista = f.ops.length > 1 ? `<select class="in" data-op="${i}">${f.ops.map((x, j) => `<option value="${j}"${j === (f.sel || 0) ? ' selected' : ''}>${esc(x.def.nombre)} · ${cuenta(x)}${x.tramo ? ' (' + rango(x.tramo) + ')' : ''}</option>`).join('')}</select>` : '';
+      return dias + (lista || texto(o)) + (f.est ? `<small class="bn-exp">${fmtPesos(f.c.monto)} ÷ ${fmtPesos(o.tramo.valor)} = ${SS.fmtN(r2(o.cantidad))} h tuyas${tasa(o.def) === 2 ? ` (${SS.fmtN(r2(o.cantidad * 2))} h bombeadas entre los dos turnos)` : ''}. En ${SS.fmtN(o.dias)} días son ${SS.fmtN(o.prom)} h por día${o.lejos > 0 ? `, cerca del tramo de ${rango(o.tramo)}` : `, dentro del tramo de ${rango(o.tramo)}`}.</small>` : '');
+    };
+    const fila = (f, i) => `<b>Horas de ${esc(nombreMes(f.mes).toLowerCase())}</b>${f.ya ? ' <span class="pl-aviso" style="color:var(--acc)">Ya está cargado</span>' : f.est ? ' <span class="pl-aviso">Deducción aproximada</span>' : f.ops.length > 1 ? ' <span class="pl-aviso">Hay más de una opción: elegí cuál</span>' : ''}
         <div class="pl-cmp"><span class="k">Recibo</span><div>${esc(f.c.nombre)}${f.c.cantidad ? ' · ' + SS.fmtN(f.c.cantidad) : ''} · <b class="num">${fmtPesos(f.c.monto, true)}</b></div></div>
-        <div class="pl-cmp"><span class="k">Sale de</span><div>${!f.ops.length ? 'Ningún valor de tus tablas da ese importe' + (f.c.cantidad ? ` (pagaron ${fmtPesos(f.c.monto / f.c.cantidad, true)} por unidad)` : '') + '. No se completa.'
-          : f.ops.length === 1 ? texto(f.ops[0]) : `<select class="in" data-op="${i}">${f.ops.map((o, j) => `<option value="${j}">${esc(o.def.nombre)} · ${SS.fmtN(o.cantidad)} × ${fmtPesos(o.tramo ? o.tramo.valor : o.def.valor)}</option>`).join('')}</select>`}</div></div></div></label>`).join('')}</div>
-      <div class="acciones">${volver}${f$.length || agregar.length ? `<button class="btn" data-ok>${f$.length ? 'Completar los marcados' : 'Guardar las tablas'}</button>` : ''}</div></section>`;
-    if (!f$.length && !agregar.length) { cont.querySelector('.sub').innerHTML = `<b>Listo, no queda nada para guardar.</b> ${sin.length ? 'Los que están en amarillo no salen de ninguna de tus tablas.' : 'Todos tus bonos están completos.'}`; return; }
+        <div class="pl-cmp"><span class="k">Sale de</span><div>${detalle(f, i)}</div></div>`;
+    const pend = filas.filter(f => !f.ya), exactos = pend.filter(f => !f.est).length;
+    cont.innerHTML = `<section class="c">
+      <p class="sub" style="margin-top:0">${pend.length ? `<b>${exactos}</b> ${exactos === 1 ? 'sale justo' : 'salen justo'} de tus tablas y <b>${pend.length - exactos}</b> ${pend.length - exactos === 1 ? 'es una deducción aproximada' : 'son deducciones aproximadas'} con tus días de pozo. En las aproximadas la app toma el importe del recibo, así que no sirven para controlar si te pagaron bien ese bono.` : '<b>Listo, todos los bonos de tus recibos están cargados.</b>'}</p>
+      <div class="pl-lista">${filas.map((f, i) => `<div class="pl-fila${f.est ? ' pl-dudoso' : ''}"><input type="checkbox" data-i="${i}"${f.ya || !f.ops.length ? ' disabled' : ''}${f.ya || (f.ops.length && (f.est || f.ops.length === 1)) ? ' checked' : ''} aria-label="Completar el bono de ${esc(nombreMes(f.mes))}"><div style="min-width:0;flex:1" data-det="${i}">${fila(f, i)}</div></div>`).join('')}</div>
+      <div class="acciones">${volver}${pend.length || agregar.length ? `<button class="btn" data-ok>${pend.length ? 'Completar los marcados' : 'Guardar las tablas'}</button>` : ''}</div></section>`;
+    const repintar = i => { const f = filas[i], c = cont.querySelector(`[data-i="${i}"]`); cont.querySelector(`[data-det="${i}"]`).innerHTML = fila(f, i); c.disabled = !f.ops.length; c.checked = !!f.ops.length; };
+    cont.addEventListener('change', e => {
+      const ds = e.target.dataset;
+      if (ds.op != null) { filas[ds.op].sel = Number(e.target.value); repintar(Number(ds.op)); }
+      if (ds.dias != null) { const f = filas[ds.dias], n = SS.numAR(e.target.value); if (!(n > 0 && n <= 31)) { SS.toast('Escribí los días, de 1 a 31', true); return; } f.dias = n; f.sel = 0; f.ops = SS.estimarBono(f.c, defs, n, pref); repintar(Number(ds.dias)); }
+    });
+    if (!pend.length && !agregar.length) return;
     cont.querySelector('[data-ok]').addEventListener('click', ev => {
-      const sel = [...cont.querySelectorAll('[data-i]:checked:not(:disabled)')].map(x => { const i = Number(x.dataset.i), s = cont.querySelector(`[data-op="${i}"]`); return Object.assign({ op: filas[i].ops[s ? Number(s.value) : 0] }, filas[i]); });
+      const sel = [...cont.querySelectorAll('[data-i]:checked:not(:disabled)')].map(x => { const f = filas[Number(x.dataset.i)]; return Object.assign({ op: f.ops[f.sel || 0] }, f); });
       if (!sel.length && !agregar.length) return SS.toast('No marcaste ningún bono', true);
       SS.conBoton(ev.currentTarget, async () => {
         // lo que había de ese tipo de bono en ese mes se reemplaza, así no se suma dos veces
         const quedan = (perfil.bonos || []).filter(b => !sel.some(f => f.mes === b.mes && f.tipo === esMontaje(nombreDe(b))));
-        const bonos = quedan.concat(sel.map(f => ({ mes: f.mes, tipo: 'u:' + f.op.def.id, cantidad: f.op.cantidad, promedio: f.op.tramo ? f.op.tramo.desde : '', nota: 'Según el recibo' })));
-        const cambios = { misBonos: defs, bonos };
+        const bonos = quedan.concat(sel.map(f => ({ mes: f.mes, tipo: 'u:' + f.op.def.id, cantidad: f.op.cantidad, promedio: f.op.tramo ? f.op.tramo.desde : '', nota: f.est ? 'Deducido con ' + SS.fmtN(f.dias) + ' días de bombeo' : 'Según el recibo' })));
+        const nuevos = sel.filter(f => f.op.nueva).map(f => f.op.def).filter((b, i, a) => a.findIndex(x => x.id === b.id) === i);
+        const cambios = { misBonos: defs.concat(nuevos), bonos };
+        if (cambios.misBonos.length > 10) throw new Error('Tenés más de 10 bonos en Mi perfil. Borrá alguno que no uses y probá de nuevo.');
         const pf = await SS.api('guardarPerfil', cambios);
         SS.D().perfil = Object.assign({}, SS.D().perfil, pf && pf.misBonos ? pf : cambios); SS.guardarDatos();
         SS.toast(sel.length ? sel.length + (sel.length === 1 ? ' bono completado' : ' bonos completados') : 'Tablas guardadas');

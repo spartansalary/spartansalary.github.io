@@ -508,7 +508,11 @@
     // los bonos se cargan en el mes trabajado, no en el del recibo que los paga
     const pago = masMeses(mes, SS.desfasePago()), pf = SS.perfilCalc();
     pf.bonos = (pf.bonos || []).filter(b => b.mes === mes).map(b => Object.assign({}, b, { mes: pago }));
-    return SSMotor.sueldoDe(pago, (SS.sesion || {}).categoria, SS.D().config, pf);
+    const s = SSMotor.sueldoDe(pago, (SS.sesion || {}).categoria, SS.D().config, pf);
+    // cuánto de los bonos es montaje/desmontaje: se muestra y se compara aparte de la productividad
+    const esMontaje = b => b.tipo === 'desmontaje' || /montaje/i.test(((pf.misBonos || []).find(x => 'u:' + x.id === b.tipo) || {}).nombre || '');
+    s.bonoMontaje = Math.round(pf.bonos.reduce((t, b, i) => t + (esMontaje(b) ? s.bonos[i] || 0 : 0), 0) * 100) / 100;
+    return s;
   };
   /** Liquidación estimada de un mes con el motor (días del mes + el día anterior por los turnos que cruzan la medianoche). */
   SS.calcularMes = (mes, dias, sinLic) => {
