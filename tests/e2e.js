@@ -590,7 +590,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await u.evaluate(async () => {
       SS.D().perfil = await SS.api('guardarPerfil', { misBonos: [], bonos: [] });
       const rec = (periodo, monto, extra) => SS.api('guardarRecibo', { periodo, bruto: 5e6, neto: 4e6, horas: {}, montos: {}, cantidades: {}, conceptos: [{ k: 'bonos', g: 'rem', nombre: 'Bono productividad (pp)', monto, cantidad: null }].concat(extra || []) }, {});
-      await rec('2026-08', 98400, [{ k: 'bonos', g: 'rem', nombre: 'Bono montaje/desmontaje (pp)', monto: 5000, cantidad: 1 }]); await rec('2026-07', 98437);
+      await rec('2026-08', 98400, [{ k: 'bonos', g: 'rem', nombre: 'Bono montaje/desmontaje (pp)', monto: 5000, cantidad: 1 }, { k: 'nrAsigVianda', g: 'norem', nombre: 'Asignacion vianda', monto: 90000, cantidad: null }]); await rec('2026-07', 98437);
       SS.olvidarRecibo('2026-08'); SS.olvidarRecibo('2026-07');
     });
     const defs = [{ id: 901, nombre: 'Productividad (cuadrilla 16)', unidad: 'horas de bombeo', como: 'Mi turno cobra la mitad', criterio: 'Promedio', valor: 0, tramos: [{ desde: 10, hasta: 11.99, valor: 1517 }, { desde: 12, hasta: 13.99, valor: 2000 }, { desde: 14, hasta: 21.99, valor: 2100 }] }, { id: 902, nombre: 'Montaje / desmontaje', unidad: 'medios', valor: 2500, tramos: [] }];
@@ -638,7 +638,12 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await u.goto(B + '#recibo?m=2026-08'); await u.waitForSelector('.cmp-t.tot');
     const bf = await u.evaluate(() => [...document.querySelectorAll('.cmp-t')].filter(x => /^Bono/.test(x.textContent)).map(x => [...x.children].map(c => c.textContent.replace(/\s/g, ' ')).join('|')));
     if (bf.length !== 2 || !/^Bono productividad.*Ver de qué sale cada bono\|\$ 98\.400\|\$ 98\.400\|✓/.test(bf[0]) || !/^Bono montaje\/desmontaje2 × \$ 2\.500\|\$ 5\.000\|\$ 5\.000\|✓/.test(bf[1])) throw new Error('bonos separados: ' + bf.join(' ; '));
+    // la asignación vianda no se calcula: se toma del recibo y no cuenta como diferencia
+    const av = await u.evaluate(() => { const x = [...document.querySelectorAll('.cmp-t')].find(e => /^Asignación vianda/.test(e.textContent)); return [...x.children].map(c => c.textContent.replace(/\s/g, ' ')).join('|') + (x.classList.contains('no') ? ' no' : ''); });
+    if (!/Tomada del recibo.*\|\$ 90\.000\|\$ 90\.000\|·$/.test(av)) throw new Error('asignación vianda: ' + av);
     await foto(u, '64-recibo-bonos');
+    await u.click('[data-ver-av]'); await u.waitForSelector('.hoja .av-f .num'); if (!/septiembre 2026\s*\$\s90\.000/i.test(await u.evaluate(() => document.querySelector('.hoja .av-l').textContent))) throw new Error('historial de asignación vianda');
+    await foto(u, '66-asig-vianda'); await u.keyboard.press('Escape'); await u.waitForFunction(() => !document.querySelector('.hoja'));
     // horas de cada día: promedio 12,5 (tramo de 12) y la mitad del total
     await u.waitForFunction(() => { const s = document.getElementById('splash'); return !s || s.hidden || getComputedStyle(s).opacity === '0'; }, null, { timeout: 15000 });
     await u.goto(B + '#cargar?f=2026-12-11'); await u.waitForSelector('[data-bono]'); await u.click('[data-bono]'); await u.waitForSelector('.hoja [name=bdias]');

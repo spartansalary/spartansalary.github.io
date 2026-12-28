@@ -1652,4 +1652,7 @@ html[data-tema="dia"] .dc-cab > b { color: #2F5BBF; }
 .bn-ed { margin-top: 10px; } .bn-ed .chips { margin: 6px 0 10px; }
 .bn-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; } .bn-top .btn { width: auto; min-height: 40px; }
 .bn-pie { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 14px; } .bn-listo { color: var(--ok); font-weight: 700; }
-@media (max-width: 760px) { .bn-kpis { grid-template-columns: 1fr 1fr; } .bn-kpis .kv { font-size: 18px; } .bn-tr { grid-template-columns: repeat(3, 1fr); } 
+@media (max-width: 760px) { .bn-kpis { grid-template-columns: 1fr 1fr; } .bn-kpis .kv { font-size: 18px; } .bn-tr { grid-template-columns: repeat(3, 1fr); } }
+.lk { text-align: left; background: none; border: 0; padding: 0; font: inherit; color: var(--acc); text-decoration: underline; cursor: pointer; }
+.av-l { margin-top: 12px; } .av-f { display: grid; grid-template-columns: 1.3fr 1fr 1fr .8fr; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line3); font-size: 13px; } .av-f > :nth-child(n+3) { text-align: right; } .av-c { font-size: 11px; color: var(--tx3); }
+.av-b { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; } .av-b i { display: block; height: 100%; background: var(--acc); }

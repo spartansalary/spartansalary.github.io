@@ -85,6 +85,13 @@ assert.equal(I(['Fecha de ingreso 15/03/2022', 'Lugar y Fecha de Pago 05/03/2026
   assert.equal(L.estimadoNR.nrSnr, 80000);       // 4% de 2.000.000
   assert.equal(L.bruto, 2010000 + 2000 + 300000 + 600 + 80000);
 }
+// asignación vianda: se toma del mismo recibo y se puede volver a aplicar sin sumarla dos veces
+{
+  const A = ctx.window.SS.reciboAsigVianda, c = { liquidacion: { noRemunerativo: 1000, bruto: 5000, neto: 4000 } };
+  A(c, { montos: { nrAsigVianda: 300 }, conceptos: [] }); A(c, { montos: { nrAsigVianda: 300 }, conceptos: [] });
+  assert.equal(c.liquidacion.bruto, 5300); assert.equal(c.liquidacion.neto, 4300);
+  A(c, null); assert.equal(c.liquidacion.bruto, 5000); assert.equal(c.liquidacion.noRemunerativo, 1000);
+}
 // bonos: horas con decimales y deducción con la tabla del usuario (valores de ejemplo)
 {
   const b = I(['Período: 11/2026', '0202 SUELDO BASICO 1.000.000,00', '0255 BONO PRODUCTIVIDAD (PP) 49,2 98.400,00', '0256 BONO MONTAJE/DESMONTAJE (PP) 1 5.000,00', '0263 BONO PAZ SOCIAL 200.000,00']);
