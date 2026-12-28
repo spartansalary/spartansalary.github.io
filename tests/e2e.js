@@ -540,6 +540,26 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   });
 
 
+  await paso('recibo: siempre los 3 carteles y la suma da la diferencia en haberes', async () => {
+    const pag = await u.evaluate(() => (SS.D().recibos || []).filter(r => !/S$/.test(r.periodo)).map(r => r.periodo));
+    if (!pag.length) throw new Error('no hay recibos');
+    for (const m of pag) {
+      await u.goto(B + '#recibo?m=' + m); await u.waitForSelector('.rc-fav', { timeout: 8000 });
+      const x = await u.evaluate(() => {
+        const f = document.querySelector('.rc-fav');
+        const num = t => Number(String(t).replace(/[^\d,-]/g, '').replace(',', '.')) || 0;
+        const tot = sel => { const e = f.querySelector(sel + ' .fv-cab span b'); return e ? num(e.textContent) : 0; };
+        const kpi = [...document.querySelectorAll('.kpi')].find(k => /Diferencia en haberes/i.test(k.textContent));
+        const kv = kpi ? kpi.querySelector('.kv').textContent : '';
+        return { n: f.querySelectorAll(':scope > .fav, :scope > .con, :scope > .dc-box').length, fav: tot('.fav'), con: tot('.con'), kpi: (/−|-/.test(kv) ? -1 : 1) * num(kv.replace(/[−-]/g, '')) };
+      });
+      if (x.n !== 3) throw new Error(m + ': carteles ' + x.n);
+      if (Math.abs(x.fav - x.con - x.kpi) > 2) throw new Error(m + ': ' + JSON.stringify(x));
+    }
+    await foto(u, '62-recibo-carteles');
+  });
+
+
   await browser.close(); srv.close();
   console.log(errores.length ? '\nERRORES:\n' + errores.join('\n') : '\nSin errores');
   process.exit(errores.length ? 1 : 0);

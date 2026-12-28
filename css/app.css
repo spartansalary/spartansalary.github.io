@@ -1587,3 +1587,12 @@ html[data-tema="dia"] .dc-cab > b { color: #2F5BBF; }
 
 /* horas de descansos cortos sumadas a las extras: "+28 h" al lado del total */
 .dc-mas { color: #3B6FD6; font-weight: 700; font-size: .85em; margin-right: 6px; }
+
+/* carteles a favor / en contra: título con total, aviso cuando no hay nada y la suma debajo */
+.rc-fav .fv-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.rc-fav .fv-cab span { font-size: 12.5px; color: var(--sub, #6b7280); }
+.rc-fav .fv-cab span b { color: inherit; font-size: 14px; }
+.rc-fav .fv-nada { margin: 6px 0 0; font-size: 13.5px; opacity: .8; }
+.rc-fav .fv-suma { grid-column: 1 / -1; margin: 2px 0 0; }
+.rc-fav .fav .fv-cab > b { color: var(--ok); font-size: 14px; } .rc-fav .con .fv-cab > b { color: var(--bad); font-size: 14px; }
+.rc-fav .fv-suma .pos { color: var(--ok); } .rc-fav .fv-suma .neg { color: var(--bad); }
