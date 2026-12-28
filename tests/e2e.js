@@ -569,6 +569,22 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await a.click('.hoja [data-cerrar]'); await a.waitForFunction(() => !document.querySelector('.hoja'));
   });
 
+  await paso('planilla de la empresa por enlace: compara y corrige días', async () => {
+    const txt = '2027;0201-H0db4p4c0h0;0202FH0n.16p8;0203L-0-;0204--0d.8b4.1b4';
+    const cod = Buffer.from(txt).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    await u.goto(B + '#inicio'); await u.goto(B + '#planilla?d=' + cod); await u.waitForSelector('.pl-fila'); await foto(u, '61-planilla');
+    const n = await u.evaluate(() => document.querySelectorAll('.pl-fila').length); if (n !== 4) throw new Error('filas: ' + n);
+    const marcadas = await u.evaluate(() => document.querySelectorAll('.pl-fila [data-i]:checked').length); if (marcadas !== 4) throw new Error('marcadas: ' + marcadas);
+    await u.click('#plc [data-ok]'); await u.waitForFunction(() => location.hash === '#calendario', null, { timeout: 30000 });
+    const r = await u.evaluate(() => { const D = SS.D().dias; const g = f => D.find(d => d.fecha === f); return [g('2027-02-01'), g('2027-02-02'), g('2027-02-03'), g('2027-02-04')]; });
+    if (!r[0] || r[0].clase !== 'pozo' || r[0].alojamiento !== 'hotel') throw new Error('día 1: ' + JSON.stringify(r[0]));
+    if (!r[1] || r[1].clase !== 'franco_trabajado' || r[1].turno !== 'noche' || r[1].tramos[0].desde !== '16:00' || r[1].tramos[0].hasta !== '00:00') throw new Error('día 2: ' + JSON.stringify(r[1]));
+    if (!r[2] || r[2].clase !== 'licencia') throw new Error('día 3: ' + JSON.stringify(r[2]));
+    if (!r[3] || r[3].clase !== 'normal' || r[3].tramos.length !== 2) throw new Error('día 4: ' + JSON.stringify(r[3]));
+    await u.goto(B + '#inicio'); await u.goto(B + '#planilla?d=' + cod); await u.waitForSelector('#plc section'); 
+    const ok = await u.evaluate(() => /Todo coincide/.test(document.querySelector('#plc').textContent)); if (!ok) throw new Error('no quedó igual');
+  });
+
   await browser.close(); srv.close();
   console.log(errores.length ? '\nERRORES:\n' + errores.join('\n') : '\nSin errores');
   process.exit(errores.length ? 1 : 0);
