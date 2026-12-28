@@ -85,11 +85,14 @@ assert.equal(I(['Fecha de ingreso 15/03/2022', 'Lugar y Fecha de Pago 05/03/2026
   assert.equal(L.estimadoNR.nrSnr, 80000);       // 4% de 2.000.000
   assert.equal(L.bruto, 2010000 + 2000 + 300000 + 600 + 80000);
 }
-// asignación vianda: se toma del mismo recibo y se puede volver a aplicar sin sumarla dos veces
+// asignación vianda: la mitad del impuesto a las ganancias del recibo (valores de ejemplo), sin sumarla dos veces
 {
   const A = ctx.window.SS.reciboAsigVianda, c = { liquidacion: { noRemunerativo: 1000, bruto: 5000, neto: 4000 } };
-  A(c, { montos: { nrAsigVianda: 300 }, conceptos: [] }); A(c, { montos: { nrAsigVianda: 300 }, conceptos: [] });
-  assert.equal(c.liquidacion.bruto, 5300); assert.equal(c.liquidacion.neto, 4300);
+  const rec = (gan, av) => ({ montos: av ? { nrAsigVianda: av } : {}, conceptos: gan == null ? [] : [{ k: 'd_gan', g: 'desc', nombre: 'Imp ingreso personal ley 27743', monto: gan }, { k: 'd_otro', g: 'desc', nombre: 'Rect/dev gcias period anterior', monto: -900 }] });
+  A(c, rec(600, 300)); A(c, rec(600, 300));
+  assert.equal(c.liquidacion.asigVianda.monto, 300); assert.equal(c.liquidacion.bruto, 5300); assert.equal(c.liquidacion.neto, 4300);
+  A(c, rec(-500)); assert.equal(c.liquidacion.bruto, 5000);           // devolución: no se paga
+  A(c, rec(null, 250)); assert.equal(c.liquidacion.bruto, 5250); assert.equal(c.liquidacion.asigVianda.calculada, false);
   A(c, null); assert.equal(c.liquidacion.bruto, 5000); assert.equal(c.liquidacion.noRemunerativo, 1000);
 }
 // bonos: horas con decimales y deducción con la tabla del usuario (valores de ejemplo)
@@ -97,7 +100,7 @@ assert.equal(I(['Fecha de ingreso 15/03/2022', 'Lugar y Fecha de Pago 05/03/2026
   const b = I(['Período: 11/2026', '0202 SUELDO BASICO 1.000.000,00', '0255 BONO PRODUCTIVIDAD (PP) 49,2 98.400,00', '0256 BONO MONTAJE/DESMONTAJE (PP) 1 5.000,00', '0263 BONO PAZ SOCIAL 200.000,00']);
   assert.equal(b.conceptos.find(c => c.cod === '0255').cantidad, 49.2); assert.equal(b.montos.bonos, 103400);
   const S = ctx.window.SS; Object.assign(ctx, { SS: S, SSMotor: require('../motor.js') });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/bonos.js'), 'utf8'), ctx);
+  ['mibono', 'bonos'].forEach(f => vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/' + f + '.js'), 'utf8'), ctx));
   const filas = S.bonosDelRecibo(b); assert.equal(filas.length, 2);
   const defs = [{ id: 1, nombre: 'Productividad 16', tramos: [{ desde: 10, hasta: 11.99, valor: 1517 }, { desde: 12, hasta: 13.99, valor: 2000 }] }, { id: 2, nombre: 'Montaje', valor: 2500, tramos: [] }];
   let o = S.deducirBono(filas[0], defs); assert.equal(o.length, 1); assert.equal(o[0].cantidad, 49.2); assert.equal(o[0].tramo.desde, 12);

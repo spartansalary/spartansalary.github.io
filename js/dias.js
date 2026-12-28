@@ -439,25 +439,26 @@
       const def = () => mios.find(x => 'u:' + x.id === tipo);
       const opciones = mios.map(b => ['u:' + b.id, b.nombre, b.como || (b.tramos && b.tramos.length ? 'Valor por ' + (b.unidad || 'unidad') + ' según tu tabla' : 'Valor fijo por ' + (b.unidad || 'unidad'))])
         .concat(Object.entries(BONO_N).map(([k, n]) => [k, n, k === 'productividad' ? 'Valor que carga el administrador' : 'Por cada montaje o desmontaje']));
-      const campos = () => { const d = def(); return d ? `${d.tramos && d.tramos.length ? `<label class="campo" style="margin-top:12px"><span>¿Tenés las ${esc(d.unidad || 'unidades')} de cada día? (opcional)</span><input class="in" inputmode="text" name="bdias" maxlength="400" autocomplete="off" placeholder="Ej.: 19,07  21,80  21,13"></label>
-          <label class="bmitad"><input type="checkbox" name="bmitad"${/mitad/i.test(d.como || '') ? ' checked' : ''}> Mi turno cobra la mitad</label>` : ''}<label class="campo" style="margin-top:12px"><span>Cantidad${d.unidad ? ' (' + esc(d.unidad) + ')' : ''}</span><input class="in num" inputmode="decimal" name="bcant" placeholder="Ej.: 81,1"></label>
+      const campos = () => { const d = def(), et = SS.bonoPorEtapa(d); return d ? `${et || (d.tramos && d.tramos.length) ? `<label class="campo" style="margin-top:12px"><span>${et ? '¿Cuántas etapas se hicieron cada día? (entre los dos turnos)' : `¿Tenés las ${esc(d.unidad || 'unidades')} de cada día? (opcional)`}</span><input class="in" inputmode="text" name="bdias" maxlength="400" autocomplete="off" placeholder="${et ? 'Ej.: 10  8  9' : 'Ej.: 19,07  21,80  21,13'}"></label>
+          <label class="bmitad"><input type="checkbox" name="bmitad"${/mitad/i.test(d.como || '') ? ' checked' : ''}> Mi turno cobra la mitad</label>` : ''}<label class="campo" style="margin-top:12px"><span>${et ? 'Etapas que cobrás vos' : `Cantidad${d.unidad ? ' (' + esc(d.unidad) + ')' : ''}`}</span><input class="in num" inputmode="decimal" name="bcant" placeholder="${et ? 'Ej.: 5' : 'Ej.: 81,1'}"></label>
           ${d.tramos && d.tramos.length ? `<label class="campo"><span>${esc(d.criterio || 'Promedio del mes')} (elige el valor de la tabla)</span><input class="in num" inputmode="decimal" name="bprom" placeholder="Si lo dejás vacío se usa la cantidad"></label>` : ''}
           <p class="sub bval" style="margin:0"></p>`
         : `<span class="k" style="display:block;margin:14px 0 8px">Cantidad</span><div class="stepper"><button type="button" class="fl" data-bc="-1" aria-label="Menos">−</button><b class="h" data-bcant>${cant}</b><button type="button" class="fl" data-bc="1" aria-label="Más">+</button></div>`; };
-      const { h, cerrar } = SS.hoja(`<h2>Agregar bono</h2><p class="sub" style="margin-top:-6px">Se suma al sueldo de ${esc(nombreMes(st.fecha.slice(0, 7)).toLowerCase())}.${mios.length ? '' : ' Podés explicar cómo te pagan tus bonos en <a href="#perfil">Mi perfil</a>.'}</p>
+      const { h, cerrar } = SS.hoja(`<h2>Agregar bono</h2><p class="sub" style="margin-top:-6px">Se suma al sueldo de ${esc(nombreMes(st.fecha.slice(0, 7)).toLowerCase())}.</p>
         <span class="k" style="display:block;margin:12px 0 8px">Tipo de bono</span>
         <div class="arreglos">${opciones.map(([k, n, d]) => `<button type="button" class="arr${k === tipo ? ' on' : ''}" data-bt="${k}"><i></i><span><b>${esc(n)}</b><small>${esc(d)}</small></span></button>`).join('')}</div>
+        <a class="lk" href="#perfil?nuevo=1" data-cerrar style="display:inline-block;margin-top:10px">${mios.length ? '¿Te pagan otro bono? Explicámelo' : 'Contame cómo te pagan los bonos'}</a>
         <div class="bcampos">${campos()}</div>
         <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Agregar</button></div>`);
       const calcular = () => { const d = def(), o = h.querySelector('.bval'); if (!d || !o) return; const c = SS.numAR(h.querySelector('[name=bcant]').value), pr = h.querySelector('[name=bprom]') ? SS.numAR(h.querySelector('[name=bprom]').value) : null;
-        const vu = SSMotor.valorBono(d, pr != null ? pr : (c || 0)); o.textContent = c ? `${SS.fmtPesos(vu, true)} por ${d.unidad || 'unidad'} → ${SS.fmtPesos(c * vu)}` : ''; };
+        const vu = SSMotor.valorBono(d, pr != null ? pr : (c || 0)); o.textContent = c ? `${SS.fmtPesos(vu, true)} por ${SS.bonoPorEtapa(d) ? 'etapa' : d.unidad || 'unidad'} → ${SS.fmtPesos(c * vu)}` : ''; };
       // con las horas de cada día: el promedio elige el tramo y se paga el total (o la mitad, si se reparte entre dos turnos)
       const deDias = () => {
         const i = h.querySelector('[name=bdias]'); if (!i) return;
         const ns = (i.value.match(/\d+(?:[.,]\d+)?/g) || []).map(x => Number(x.replace(',', '.'))).filter(n => n > 0); if (!ns.length) return;
         const tot = ns.reduce((a, b) => a + b, 0), t = n => String(Math.round(n * 100) / 100).replace('.', ',');
         h.querySelector('[name=bcant]').value = t(h.querySelector('[name=bmitad]').checked ? tot / 2 : tot);
-        h.querySelector('[name=bprom]').value = t(tot / ns.length);
+        const p = h.querySelector('[name=bprom]'); if (p) p.value = t(tot / ns.length);
       };
       h.addEventListener('input', e => { if (/^(bdias|bmitad)$/.test(e.target.name)) deDias(); calcular(); });
       h.addEventListener('click', e => {
@@ -471,7 +472,10 @@
           const pr = h.querySelector('[name=bprom]') ? SS.numAR(h.querySelector('[name=bprom]').value) : null;
           nuevo = { mes: nuevo.mes, tipo, cantidad: c, promedio: pr == null ? '' : pr };
         }
-        await guardarBonos(((SS.D().perfil || {}).bonos || []).concat([nuevo]));
+        // las etapas se pueden ir cargando día por día: se suman en un solo renglón del mes
+        const hay = ((SS.D().perfil || {}).bonos || []).slice(), j = SS.bonoPorEtapa(def()) ? hay.findIndex(b => b.mes === nuevo.mes && b.tipo === tipo && !b.nota) : -1;
+        if (j >= 0) hay[j] = Object.assign({}, hay[j], { cantidad: Math.round((hay[j].cantidad + nuevo.cantidad) * 100) / 100 }); else hay.push(nuevo);
+        await guardarBonos(hay);
         cerrar(); SS.toast('Bono agregado'); repintar();
       });
     }

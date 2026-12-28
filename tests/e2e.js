@@ -365,16 +365,45 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await u.waitForSelector('.cal .k-lic'); await foto(u, '50b-calendario-licencia');
   });
   await paso('bono propio con tabla por tramos', async () => {
-    await u.goto(B + '#perfil'); await u.waitForSelector('[data-mb-nuevo]'); await u.click('[data-mb-nuevo]'); await u.waitForSelector('.hoja [name=nombre]');
-    await u.fill('.hoja [name=nombre]', 'Bono bombeo'); await u.fill('.hoja .mb-tf [name=tv]', '3000');
+    await u.goto(B + '#perfil'); await u.waitForSelector('[data-mb-nuevo]'); await u.click('[data-mb-nuevo]'); await u.click('.hoja [data-op="forma|horas"]'); await u.click('.hoja [data-op="clase|tabla"]'); await u.fill('.hoja .mb-tf [name=tv]', '3000');
     await u.click('.hoja [data-tmas]'); const fs = await u.$$('.hoja .mb-tf'); await (await fs[1].$('[name=th]')).fill('13,99'); await (await fs[1].$('[name=tv]')).fill('3500');
-    await foto(u, '51-bono-propio'); await u.click('.hoja [data-ok]'); await u.waitForSelector('.mb-f'); await foto(u, '51b-mis-bonos');
+    await u.click('.hoja [data-sigue]'); await u.click('.hoja [data-op="mitad|false"]'); await u.fill('.hoja [name=nombre]', 'Bono bombeo'); await u.click('.hoja [data-sigue]'); await u.waitForSelector('.hoja [data-guarda]');
+    await foto(u, '51-bono-propio'); await u.click('.hoja [data-guarda]'); await u.waitForSelector('.mb-f'); await foto(u, '51b-mis-bonos');
     await u.goto(B + '#cargar?f=2026-12-11'); await u.waitForSelector('[data-bono]'); await u.click('[data-bono]'); await u.waitForSelector('.hoja [name=bcant]');
     await u.fill('.hoja [name=bcant]', '20'); await u.fill('.hoja [name=bprom]', '12,5'); await u.waitForTimeout(200);
     const t = await u.evaluate(() => document.querySelector('.hoja .bval').textContent); if (!/70\.000/.test(t)) throw new Error('valor: ' + t);
     await u.click('.hoja [data-ok]'); await u.waitForFunction(() => !document.querySelector('.hoja')); await u.waitForTimeout(300);
     const s = await u.evaluate(() => SSMotor.sueldoDe('2026-12', SS.sesion.categoria, SS.D().config, SS.perfilCalc()).bonos.reduce((a, b) => a + b, 0));
     if (s < 70000) throw new Error('bonos del mes: ' + s);
+  });
+  await paso('bono contado en una charla: etapas, corrección y otro explicado con palabras', async () => {
+    const txt = s => u.evaluate(x => (document.querySelector(x) || {}).textContent || '', s), antes = await u.evaluate(() => { const p = SS.D().perfil; return { misBonos: p.misBonos || [], bonos: p.bonos || [] }; });
+    await u.goto(B + '#perfil?ver=bonos&nuevo=etapas'); await u.waitForSelector('.hoja [name=valor]'); await u.fill('.hoja [name=valor]', '20000'); await u.press('.hoja [name=valor]', 'Enter');
+    await u.click('.hoja [data-op="mitad|false"]'); await u.click('.hoja [data-sigue]'); await u.waitForSelector('.hoja .ch-da');
+    if (!/200\.000/.test(await txt('.hoja .ch-da'))) throw new Error('ejemplo: ' + await txt('.hoja .ch-pr'));
+    await u.click('.hoja [data-no]'); await u.fill('.hoja [name=suyo]', '100000'); await u.click('.hoja [data-suyo]'); if (!/justo la mitad/.test(await txt('.charla'))) throw new Error('no se dio cuenta de la mitad');
+    await foto(u, '51c-charla-correccion'); await u.click('.hoja [data-idea]'); if (!/100\.000/.test(await txt('.hoja .ch-da'))) throw new Error('no corrigió');
+    await u.click('.hoja [data-volver=valor]'); await u.fill('.hoja [name=valor]', '23000'); await u.click('.hoja [data-sigue]'); if (!/115\.000/.test(await txt('.hoja .ch-da'))) throw new Error('volver atrás: ' + await txt('.hoja .ch-pr'));
+    await foto(u, '51d-charla-etapas'); await u.click('.hoja [data-guarda]'); await u.waitForFunction(() => !document.querySelector('.hoja') && /23\.000/.test(document.querySelector('.mb-lista').textContent));
+    // otro bono, contado con palabras
+    await u.click('[data-mb-nuevo]'); await u.click('.hoja [data-op="forma|otro"]'); await u.fill('.hoja [name=texto]', 'Pagan 40 mil por cada pozo terminado y se divide entre los dos turnos'); await u.click('.hoja [data-sigue]');
+    const e = await txt('.charla'); if (!/Se cuenta por pozos/.test(e) || !/40\.000 por pozo/.test(e) || !/mitad para cada turno/.test(e)) throw new Error('entendió: ' + e);
+    await foto(u, '51e-charla-otro'); await u.click('.hoja [data-sigue]'); await u.click('.hoja [data-guarda]'); await u.waitForFunction(() => !document.querySelector('.hoja'));
+    const mb = await u.evaluate(() => SS.D().perfil.misBonos.slice(-2).map(b => [b.unidad, b.valor, SS.bonoMitad(b)].join())); if (mb.join(' / ') !== 'etapas de fractura,23000,true / pozos,40000,true') throw new Error('guardado: ' + mb);
+    // las etapas se cargan día por día y se suman en el mes
+    const id = await u.evaluate(() => SS.D().perfil.misBonos.slice(-2)[0].id);
+    for (const [f, c] of [['10', '10'], ['11', '8']]) { await u.goto(B + '#cargar?f=2026-12-' + f); await u.waitForSelector('[data-bono]'); await u.click('[data-bono]'); await u.click(`.hoja [data-bt="u:${id}"]`); await u.fill('.hoja [name=bdias]', c); await u.click('.hoja [data-ok]'); await u.waitForFunction(() => !document.querySelector('.hoja')); await u.waitForTimeout(300); }
+    const et = await u.evaluate(i => SS.D().perfil.bonos.filter(b => b.tipo === 'u:' + i).map(b => b.cantidad).join(), id); if (et !== '9') throw new Error('etapas del mes: ' + et);
+    // el recibo se explica en etapas, y si ese mes valían otra cosa se pregunta
+    await u.goto(B + '#perfil'); await u.evaluate(async i => {
+      SS.D().perfil = await SS.api('guardarPerfil', { misBonos: SS.D().perfil.misBonos.filter(b => b.id === i), bonos: [] });
+      const rec = (periodo, monto) => SS.api('guardarRecibo', { periodo, bruto: 5e6, neto: 4e6, horas: {}, montos: {}, cantidades: {}, conceptos: [{ k: 'bonos', g: 'rem', nombre: 'Bono productividad (pp)', monto, cantidad: null }] }, {});
+      await rec('2026-06', 1035000); await rec('2026-05', 850000);
+    }, id);
+    await u.goto(B + '#bonos'); await u.waitForSelector('[data-mes="2026-06"]'); const j = await txt('[data-mes="2026-06"]'); if (!/45 etapas/.test(j) || !/Total de etapas/.test(j)) throw new Error('junio: ' + j);
+    await u.fill('[data-mes="2026-05"] [data-etv]', '20000'); await u.click('[data-mes="2026-05"] [data-etok]'); await foto(u, '51f-bonos-etapas'); if (!/42,5 etapas/.test(await txt('[data-mes="2026-05"]'))) throw new Error('mayo: ' + await txt('[data-mes="2026-05"]'));
+    await u.click('#bnc .bn-top [data-ok]'); await u.waitForFunction(() => /Todo guardado/.test(document.querySelector('#bnc').textContent));
+    await u.evaluate(async a => { for (const m of ['2026-05', '2026-06']) await SS.api('borrarRecibo', m).catch(() => {}); SS.D().perfil = await SS.api('guardarPerfil', a); }, antes);
   });
   await paso('período de horas del 16 al 15', async () => {
     await u.goto(B + '#perfil'); await u.waitForSelector('[data-corte]');
@@ -590,7 +619,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await u.evaluate(async () => {
       SS.D().perfil = await SS.api('guardarPerfil', { misBonos: [], bonos: [] });
       const rec = (periodo, monto, extra) => SS.api('guardarRecibo', { periodo, bruto: 5e6, neto: 4e6, horas: {}, montos: {}, cantidades: {}, conceptos: [{ k: 'bonos', g: 'rem', nombre: 'Bono productividad (pp)', monto, cantidad: null }].concat(extra || []) }, {});
-      await rec('2026-08', 98400, [{ k: 'bonos', g: 'rem', nombre: 'Bono montaje/desmontaje (pp)', monto: 5000, cantidad: 1 }, { k: 'nrAsigVianda', g: 'norem', nombre: 'Asignacion vianda', monto: 90000, cantidad: null }]); await rec('2026-07', 98437);
+      await rec('2026-08', 98400, [{ k: 'bonos', g: 'rem', nombre: 'Bono montaje/desmontaje (pp)', monto: 5000, cantidad: 1 }, { k: 'nrAsigVianda', g: 'norem', nombre: 'Asignacion vianda', monto: 90000, cantidad: null }, { k: 'd_gan', g: 'desc', nombre: 'Imp ingreso personal ley 27743', monto: 180000, cantidad: null }]); await rec('2026-07', 98437);
       SS.olvidarRecibo('2026-08'); SS.olvidarRecibo('2026-07');
     });
     const defs = [{ id: 901, nombre: 'Productividad (cuadrilla 16)', unidad: 'horas de bombeo', como: 'Mi turno cobra la mitad', criterio: 'Promedio', valor: 0, tramos: [{ desde: 10, hasta: 11.99, valor: 1517 }, { desde: 12, hasta: 13.99, valor: 2000 }, { desde: 14, hasta: 21.99, valor: 2100 }] }, { id: 902, nombre: 'Montaje / desmontaje', unidad: 'medios', valor: 2500, tramos: [] }];
@@ -638,11 +667,11 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await u.goto(B + '#recibo?m=2026-08'); await u.waitForSelector('.cmp-t.tot');
     const bf = await u.evaluate(() => [...document.querySelectorAll('.cmp-t')].filter(x => /^Bono/.test(x.textContent)).map(x => [...x.children].map(c => c.textContent.replace(/\s/g, ' ')).join('|')));
     if (bf.length !== 2 || !/^Bono productividad.*Ver de qué sale cada bono\|\$ 98\.400\|\$ 98\.400\|✓/.test(bf[0]) || !/^Bono montaje\/desmontaje2 × \$ 2\.500\|\$ 5\.000\|\$ 5\.000\|✓/.test(bf[1])) throw new Error('bonos separados: ' + bf.join(' ; '));
-    // la asignación vianda no se calcula: se toma del recibo y no cuenta como diferencia
+    // la asignación vianda es la mitad del impuesto a las ganancias del recibo
     const av = await u.evaluate(() => { const x = [...document.querySelectorAll('.cmp-t')].find(e => /^Asignación vianda/.test(e.textContent)); return [...x.children].map(c => c.textContent.replace(/\s/g, ' ')).join('|') + (x.classList.contains('no') ? ' no' : ''); });
-    if (!/Tomada del recibo.*\|\$ 90\.000\|\$ 90\.000\|·$/.test(av)) throw new Error('asignación vianda: ' + av);
+    if (!/La mitad del impuesto.*180\.000.*\|\$ 90\.000\|\$ 90\.000\|✓$/.test(av)) throw new Error('asignación vianda: ' + av);
     await foto(u, '64-recibo-bonos');
-    await u.click('[data-ver-av]'); await u.waitForSelector('.hoja .av-f .num'); if (!/septiembre 2026\s*\$\s90\.000/i.test(await u.evaluate(() => document.querySelector('.hoja .av-l').textContent))) throw new Error('historial de asignación vianda');
+    await u.click('[data-ver-av]'); await u.waitForSelector('.hoja .av-f .num'); if (!/septiembre 2026\s*\$\s180\.000\s*\$\s90\.000\s*\$\s90\.000 ✓/i.test(await u.evaluate(() => document.querySelector('.hoja .av-l').textContent))) throw new Error('historial de asignación vianda');
     await foto(u, '66-asig-vianda'); await u.keyboard.press('Escape'); await u.waitForFunction(() => !document.querySelector('.hoja'));
     // horas de cada día: promedio 12,5 (tramo de 12) y la mitad del total
     await u.waitForFunction(() => { const s = document.getElementById('splash'); return !s || s.hidden || getComputedStyle(s).opacity === '0'; }, null, { timeout: 15000 });

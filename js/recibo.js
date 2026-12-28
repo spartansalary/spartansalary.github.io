@@ -328,7 +328,7 @@
             <div class="con">${cab('En contra tuyo', tC)}${cn.length ? `<ul>${cn.map(it).join('')}</ul>` : '<p class="fv-nada">No hay conceptos en contra tuyo este mes.</p>'}</div>${cajaDc}
             ${dB != null ? `<p class="fv-suma sub">A favor ${fmtPesos(tF)} − en contra ${fmtPesos(tC)} = <b class="${dB < 0 ? 'neg' : 'pos'}">${dB < 0 ? '− ' : '+ '}${fmtPesos(Math.abs(dB))}</b> de diferencia en el bruto (antes de descuentos).</p>` : ''}</div>`; })() : ''}
         <section class="c ${datos ? 'g12 rc-app' : 'g7 col'}">${datos ? `<div class="tit"><span class="k">Según la app</span><span class="sub">Lo que calculó con tus días cargados</span></div>` : ''}<div class="rc-app-in"><div class="cmp-t cmp-cab"><span>Concepto</span><span>La app calculó</span><span>El recibo dice</span><span></span></div>
-          ${filas.map(f => `<div class="cmp-t${f.total ? ' tot' : ''}${f.ok === false ? ' no' : ''}"><span>${f.ok == null ? '<i class="pt"></i>' : `<i class="pt ${f.ok || f.favor > 0 ? 'v' : 'r'}"></i>`}<span class="cmp-n">${esc(f.n)}${(f.det || []).map(x => `<small>${esc(x)}</small>`).join('')}${f.link ? '<small><a href="#bonos">Ver de qué sale cada bono</a></small>' : ''}${f.verAV ? '<small><button type="button" class="lk" data-ver-av>Ver cómo fue cambiando</button></small>' : ''}</span></span><span>${f.app}</span><span class="${f.ok === false ? (f.favor > 0 ? 'fav' : 'con') : ''}">${f.rec}</span><span class="${f.ok === false ? 'x' : f.ok ? 'ok' : ''}">${f.ok === false ? '✕' : f.ok ? '✓' : '·'}</span></div>`).join('')}
+          ${filas.map(f => `<div class="cmp-t${f.total ? ' tot' : ''}${f.ok === false ? ' no' : ''}"><span>${f.ok == null ? '<i class="pt"></i>' : `<i class="pt ${f.ok || f.favor > 0 ? 'v' : 'r'}"></i>`}<span class="cmp-n">${esc(f.n)}${(f.det || []).map(x => `<small>${esc(x)}</small>`).join('')}${f.link ? '<small><a href="#bonos">Ver de qué sale cada bono</a></small>' : ''}${f.verAV ? '<small><button type="button" class="lk" data-ver-av>Ver mes por mes</button></small>' : ''}</span></span><span>${f.app}</span><span class="${f.ok === false ? (f.favor > 0 ? 'fav' : 'con') : ''}">${f.rec}</span><span class="${f.ok === false ? 'x' : f.ok ? 'ok' : ''}">${f.ok === false ? '✕' : f.ok ? '✓' : '·'}</span></div>`).join('')}
           ${datos && datos.neto ? `<div class="cmp-t neto"><span>Neto<small>La diferencia incluye ganancias</small></span><span>${fmtPesos(L.neto)}</span><span>${fmtPesos(datos.neto)}</span><span></span></div>` : ''}</div></section>
         <section class="c ${datos ? 'g12 rc-leido' : 'g5 col'}"><div class="tit"><span class="k">${datos ? 'Lo que leyó del recibo' : 'Recibo de ' + esc(nombreMes(mesRec).toLowerCase())}</span><span class="sub">${datos ? 'Recibo de ' + esc(nombreMes(mesRec).toLowerCase()) : 'Horas de ' + esc(nombreMes(mes).toLowerCase())}</span></div>${leido}
           <p class="sub" style="margin:12px 0 0">El recibo de <b>${esc(nombreMes(mesRec).toLowerCase())}</b> trae las horas de <b>${esc(nombreMes(mes).toLowerCase())}</b> (${SS.desfasePago() ? 'se cobra a mes vencido' : 'se cobra en el mismo mes'}).</p></section></div>`;
@@ -425,26 +425,30 @@
     L.estimadoNR = est;
     L.noRemunerativo = r0(L.noRemunerativo + extra); L.bruto = r0(L.bruto + extra); L.neto = r0(L.neto + extra);
   }
-  /** Asignación vianda (0699): no tiene un valor fijo ni un cálculo conocido, así que se toma la del mismo recibo y no cuenta como diferencia.
-   *  Se puede llamar de nuevo si el recibo cambia: primero saca lo que había sumado. */
+  /** Asignación vianda (0699): es la mitad del impuesto a las ganancias que descuenta el mismo recibo. Si ese mes no descuentan
+   *  (o devuelven), no se paga. Si el recibo no trae el impuesto, se toma lo que pagó y queda marcado (calculada: false). */
+  function asigViandaDe(d) {
+    const c = completarLectura(d), pago = r0((c && c.montos && c.montos.nrAsigVianda) || 0);
+    const gs = ((c && c.conceptos) || []).filter(x => x.monto != null && /INGRESO\s*PERSONAL|27\.?743|IMP.*GANANCIA|IMP.*4.?\s*CAT/.test(norm(x.nombre || '')) && !/RECT|DEV/.test(norm(x.nombre || '')));
+    const gan = r0(gs.reduce((t, x) => t + x.monto, 0));
+    return { pago, gan, calculada: gs.length > 0, monto: gs.length ? r0(Math.max(0, gan) / 2) : pago };
+  }
+  /** Suma la asignación vianda a lo que calcula la app. Se puede llamar de nuevo si el recibo cambia: primero saca lo que había sumado. */
   function tomarAsigVianda(calc, d) {
-    const L = calc.liquidacion, c = completarLectura(d), v = r0((c && c.montos && c.montos.nrAsigVianda) || 0), extra = v - (L.asigViandaRecibo || 0);
-    L.asigViandaRecibo = v;
+    const L = calc.liquidacion, a = asigViandaDe(d), extra = a.monto - (L.asigVianda ? L.asigVianda.monto : 0);
+    L.asigVianda = a;
     if (extra) ['noRemunerativo', 'bruto', 'neto'].forEach(k => { L[k] = r0(L[k] + extra); });
     return L;
   }
-  /** Cómo fue cambiando la asignación vianda, recibo por recibo, al lado de las horas extra de ese recibo. */
+  /** La asignación vianda recibo por recibo, al lado del impuesto del que sale. */
   async function verAsigVianda() {
     const { h } = SS.hoja('<h2>Asignación vianda</h2><div data-av-lista><div class="esqueleto" style="height:160px"></div></div>');
     let recs = [];
     try { recs = await SS.api('recibos'); } catch (e) { SS.toast(e.message, true); }
-    const ls = recs.filter(r => !SS.esSAC(r.periodo) && r.datos && Array.isArray(r.datos.conceptos) && r.datos.conceptos.length).sort((a, b) => a.periodo.localeCompare(b.periodo)).map(r => {
-      const d = completarLectura(r.datos), H = d.horas || {};
-      return { mes: SS.masMeses(r.periodo, SS.desfasePago()), v: (d.montos || {}).nrAsigVianda || 0, hs: ['e50', 'e50n', 'e100', 'e100n'].reduce((t, k) => t + (Number(H[k]) || 0), 0) };
-    });
-    const max = Math.max(1, ...ls.map(x => x.v)), caja = h.querySelector('[data-av-lista]'); if (!caja) return;
-    caja.innerHTML = `<p class="sub">No es un monto fijo: cambia en cada recibo y hay meses en que no la pagan. Todavía no se sabe con qué cuenta sale, por eso la app toma la que dice el recibo.</p>
-      <div class="av-l"><div class="av-f av-c"><span>Recibo</span><span></span><span>Pagado</span><span>Horas extra</span></div>${ls.map(x => `<div class="av-f"><span>${esc(nombreMes(x.mes))}</span><span class="av-b"><i style="width:${Math.round(x.v / max * 100)}%"></i></span><b class="num">${fmtPesos(x.v)}</b><span class="num">${SS.fmtN(x.hs)} h</span></div>`).join('') || '<p class="sub">Todavía no hay recibos leídos.</p>'}</div>`;
+    const ls = recs.filter(r => !SS.esSAC(r.periodo) && r.datos && Array.isArray(r.datos.conceptos) && r.datos.conceptos.length).sort((a, b) => b.periodo.localeCompare(a.periodo)).map(r => Object.assign({ mes: SS.masMeses(r.periodo, SS.desfasePago()) }, asigViandaDe(r.datos)));
+    const caja = h.querySelector('[data-av-lista]'); if (!caja) return;
+    caja.innerHTML = `<p class="sub">Es la mitad del impuesto a las ganancias que te descuentan en el mismo recibo. Si ese mes no te descuentan, o te devuelven, no la pagan.</p>
+      <div class="av-l"><div class="av-f av-c"><span>Recibo</span><span>Ganancias</span><span>La mitad</span><span>Te pagaron</span></div>${ls.map(x => { const ok = Math.abs(x.pago - x.monto) <= 2; return `<div class="av-f"><span>${esc(nombreMes(x.mes))}</span><span class="num">${!x.calculada ? '—' : x.gan < 0 ? 'Devolución' : fmtPesos(x.gan)}</span><span class="num">${x.calculada ? fmtPesos(x.monto) : '—'}</span><b class="num">${fmtPesos(x.pago)} ${x.calculada ? `<i class="${ok ? 'pos' : 'neg'}">${ok ? '✓' : '✕'}</i>` : ''}</b></div>`; }).join('') || '<p class="sub">Todavía no hay recibos leídos.</p>'}</div>`;
   }
   /** Recibos leídos con una versión anterior: se completan los conceptos que ahora se suman (desarraigo, bonos y no remunerativos)
    *  a partir de los renglones guardados, sin tener que volver a subir el PDF. */
@@ -524,9 +528,14 @@
     const appNR = { nrAsigVda: Sd.asigVdaCompFija || 0, nrVacaMuerta: Sd.asigVacaMuerta || 0, nrSnr: r0((snr.rem || 0) + (Sd.paritariaNoRem || 0)), nrSnrVianda: snr.viandas || 0, nrAsigVianda: 0 };
     const estNR = L.estimadoNR || {};
     NO_REM.forEach(x => {
-      const est = estNR[x.k] || 0, a = (appNR[x.k] || 0) + est; if (!a && rm[x.k] == null) return;
+      const est = estNR[x.k] || 0, a = (appNR[x.k] || 0) + est; if (!a && rm[x.k] == null && !(x.k === 'nrAsigVianda' && L.asigVianda && L.asigVianda.monto)) return;
       const f = fMonto(x.n, a, rm[x.k] == null ? (pdf ? 0 : null) : rm[x.k], x.k);
-      if (x.k === 'nrAsigVianda') { Object.assign(f, fMonto(x.n, L.asigViandaRecibo || 0, rm[x.k] == null ? (pdf ? 0 : null) : rm[x.k], x.k)); if (L.asigViandaRecibo && f.ok) { f.ok = null; f.det = ['Tomada del recibo: la app todavía no la puede calcular']; f.verAV = true; } }
+      if (x.k === 'nrAsigVianda') {
+        const av = L.asigVianda || { monto: 0 };
+        Object.assign(f, fMonto(x.n, av.monto, rm[x.k] == null ? (pdf ? 0 : null) : rm[x.k], x.k), { verAV: true });
+        if (av.calculada) f.det = av.gan > 0 ? ['La mitad del impuesto a las ganancias de este recibo (' + fmtPesos(av.gan) + ')'] : ['Este mes no te descontaron ganancias'];
+        else if (av.monto) { f.ok = null; f.det = ['Tomada del recibo: falta el impuesto a las ganancias para calcularla']; }
+      }
       else if (est) { f.app = '≈ ' + f.app; f.notaH = 'estimado con el recibo del mes anterior'; }
       else if (!a && rm[x.k] != null) f.notaH = 'la app no lo calcula';
       filas.push(f);
