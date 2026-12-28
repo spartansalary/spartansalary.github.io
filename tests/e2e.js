@@ -601,6 +601,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await foto(u, '62-bonos-recibos');
     await u.click('#bnc [data-ok]'); await u.waitForFunction(() => location.hash === '#bonos' && /Todo guardado/.test(document.querySelector('#bnc').textContent), null, { timeout: 20000 });
     if (await u.$('#bnc [data-ok]')) throw new Error('quedó un botón sin nada para guardar');
+    const mn = await u.evaluate(() => [...document.querySelectorAll('.lado a')].map(a => a.getAttribute('href') + (a.classList.contains('on') ? '*' : ''))); if (mn[mn.findIndex(x => /^#diagrama/.test(x)) + 1] !== '#bonos*') throw new Error('menú: ' + mn);
     const s = await u.evaluate(() => { const t = m => SS.sueldoMes(m).bonos.reduce((a, b) => a + b, 0); return [t('2026-07'), t('2026-08'), t('2026-09')]; });
     if (s.join() !== '98437,103400,0') throw new Error('bonos por mes: ' + s);
     // el nombre de la operadora se saca de las tablas, y el lugar sale de los días cargados

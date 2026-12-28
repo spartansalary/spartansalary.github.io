@@ -174,6 +174,7 @@
     reloj: I('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', 16),
     izq: I('<path d="M15 18l-6-6 6-6"/>'), der: I('<path d="M9 6l6 6-6 6"/>'),
     deuda: I('<path d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/>'),
+    bono: I('<circle cx="12" cy="9" r="6"/><path d="M8.5 14L7 22l5-3 5 3-1.5-8"/>'),
     diagrama: I('<path d="M3 12a9 9 0 0115.5-6.3L21 8"/><path d="M21 3v5h-5M21 12a9 9 0 01-15.5 6.3L3 16"/><path d="M3 21v-5h5"/>'),
     franco: I('<path d="M12 3v3M12 18v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M3 12h3M18 12h3"/><circle cx="12" cy="12" r="4"/>'),
     aumento: I('<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>'),
@@ -299,7 +300,7 @@
   // ---------- diseño general ----------
   const MENU = [
     ['Principal', [['inicio', 'Inicio', 'inicio'], ['calendario', 'Calendario', 'cal'], ['cargar', 'Cargar día', 'mas'], ['recibo', 'Recibo', 'recibo'], ['deuda', 'Horas adeudadas', 'deuda']]],
-    ['Trabajo', [['diagrama', 'Mi diagrama', 'diagrama'], ['francos', 'Francos trabajados', 'franco'], ['vacaciones', 'Vacaciones y aguinaldo', 'vac']]],
+    ['Trabajo', [['diagrama', 'Mi diagrama', 'diagrama'], ['bonos', 'Mis bonos cobrados', 'bono'], ['francos', 'Francos trabajados', 'franco'], ['vacaciones', 'Vacaciones y aguinaldo', 'vac']]],
     ['Análisis', [['estadisticas', 'Estadísticas', 'est'], ['comparativas', 'Comparativas', 'comp'], ['aumentos', 'Aumentos y paritarias', 'aumento']]],
     ['Cuenta', [['perfil', 'Mi perfil', 'perfil'], ['avisos', 'Notificaciones', 'campana']]]
   ];
