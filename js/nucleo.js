@@ -517,13 +517,24 @@
     return s;
   };
   /** Liquidación estimada de un mes con el motor (días del mes + el día anterior por los turnos que cruzan la medianoche). */
-  SS.calcularMes = (mes, dias, sinLic) => {
+  /** Complemento de presentismo trimestral: 8,38658% del básico, en el recibo que paga marzo, junio, septiembre o diciembre.
+      Sale de los recibos: el trimestre con una licencia por enfermedad o accidente no lo trajo. */
+  const PCT_COMPL_TRIM = 8.38658;
+  SS.complPresTrim = (mes, basico, dias) => {
+    if (Number(mes.slice(5)) % 3) return 0;
+    const desde = masMeses(mes, -2) + '-01', hasta = mes + '-31';
+    const pierde = (dias || SS.D().dias || []).some(r => r.clase === 'licencia' && r.fecha >= desde && r.fecha <= hasta && /enfermedad|accidente/i.test(r.lugar || 'Enfermedad'));
+    return pierde ? 0 : Math.round((basico || 0) * PCT_COMPL_TRIM) / 100;
+  };
+  /** valorLic: valor del día de licencia que trae el recibo de ese mes (si no, el del perfil o el promedio). */
+  SS.calcularMes = (mes, dias, sinLic, valorLic) => {
     const D = SS.D(), u = SS.sesion || {};
     const rg = SS.rangoPeriodo(mes);
     const desde = masDias(rg.desde, -1), hasta = rg.hasta;
     const regs = (dias || D.dias || []).filter(d => d.fecha >= desde && d.fecha <= hasta);
     const sueldo = SS.sueldoMes(mes);
-    if (!sinLic && regs.some(r => r.clase === 'licencia')) sueldo.valorDiaLicencia = SS.valorDiaLicencia(mes, dias).valor;
+    if (!sinLic && regs.some(r => r.clase === 'licencia')) sueldo.valorDiaLicencia = valorLic > 0 ? valorLic : SS.valorDiaLicencia(mes, dias).valor;
+    sueldo.complPresTrim = sinLic ? 0 : SS.complPresTrim(mes, sueldo.basico, dias);
     const r = SSMotor.calcularMes(mes, regs, sueldo, (D.config || {}).feriados, D.diagrama || [], SS.cortePago());
     r.sueldo = sueldo;
     return r;

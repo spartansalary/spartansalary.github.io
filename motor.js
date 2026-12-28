@@ -238,11 +238,14 @@
   // registros = días como los guarda el servidor: { fecha, turno, clase, alojamiento, tramos:[{desde,hasta,tipo}] }.
   // Un turno que pasa la medianoche reparte sus horas en el día siguiente. Devuelve los días del mes clasificados y la liquidación.
   // Descuentos del recibo. Jubilación 11%, Ley 19032 3% y obra social 3% (incluye ANSSAL 0,45%) van sobre el remunerativo con tope;
-  // cuota sindical y aporte solidario sobre remunerativo + asignación Vaca Muerta; mutual sobre el remunerativo. Ganancias no se estima.
+  // cuota sindical y aporte solidario sobre remunerativo + asignación Vaca Muerta. La mutual es el 3% de remunerativo + Vaca Muerta + viandas +
+  // sumas no remunerativas del acta (no entran la asig. vianda comp. fija ni la asignación vianda): da justo en todos los recibos. Ganancias no se estima.
   function descuentos(liq, s) {
     const rem = liq.remunerativo, tope = s.topePrevisional > 0 ? Math.min(rem, s.topePrevisional) : rem, sind = rem + (s.asigVacaMuerta || 0);
     // la obra social también va sobre la asignación Vaca Muerta, hasta llegar al mismo tope
     const os = s.topePrevisional > 0 ? Math.min(sind, s.topePrevisional) : sind;
+    // 3,8 era el valor aproximado de antes (solo sobre el remunerativo): si quedó guardado, se usa el 3% con la base completa
+    const pMut = s.pctMutual == null || s.pctMutual === 3.8 ? 3 : s.pctMutual;
     const it = [
       { k: 'jubilacion', nombre: 'Jubilación', base: tope, pct: 11 },
       { k: 'ley19032', nombre: 'Ley 19032 (PAMI)', base: tope, pct: 3 },
@@ -250,7 +253,7 @@
       { k: 'anssal', nombre: 'ANSSAL', base: os, pct: 0.45 },
       { k: 'sindical', nombre: 'Cuota sindical', base: sind, pct: s.pctSindical == null ? 2 : s.pctSindical },
       { k: 'solidario', nombre: 'Aporte solidario', base: sind, pct: s.pctSolidario == null ? 2 : s.pctSolidario },
-      { k: 'mutual', nombre: 'Cuota mutual', base: rem, pct: s.pctMutual == null ? 3.8 : s.pctMutual }
+      { k: 'mutual', nombre: 'Cuota mutual', base: sind + (liq.baseMutualNR || 0), pct: pMut }
     ].map(x => Object.assign(x, { base: r2(x.base), monto: r2(x.base * x.pct / 100) })).filter(x => x.pct > 0);
     return { items: it, total: r2(it.reduce((a, x) => a + x.monto, 0)), conTope: s.topePrevisional > 0 && rem > s.topePrevisional };
   }
@@ -317,14 +320,25 @@
       liq.montos.licencia = liq.licencia.pago; liq.montos.diasNoTrabLic = liq.licencia.descuento;
       liq.remunerativo = r2(liq.remunerativo + liq.licencia.pago + liq.licencia.descuento);
     }
+    // la licencia (lo que se paga menos los días no trabajados) también suma presentismo, si no se perdió
+    if (liq.licencia && !licPierde) {
+      const p = r2((liq.licencia.pago + liq.licencia.descuento) * (sueldo.presentismo == null ? 0.06 : sueldo.presentismo));
+      liq.montos.presentismo = r2(liq.montos.presentismo + p); liq.remunerativo = r2(liq.remunerativo + p);
+    }
+    // complemento de presentismo trimestral: lo decide quien llama (necesita ver los tres meses). No suma presentismo sobre sí mismo
+    if (sueldo.complPresTrim > 0) { liq.montos.complPres = r2(sueldo.complPresTrim); liq.remunerativo = r2(liq.remunerativo + liq.montos.complPres); }
+    const viandasMes = liq.noRemunerativo;
     liq.noRemunerativo = r2(liq.noRemunerativo + (sueldo.noRemFijos || 0));
     // suma no remunerativa de la paritaria (como "SNR Acta" del recibo): % del remunerativo sin bonos más la asignación Vaca Muerta, y % de las viandas
     if (sueldo.paritariaNoRemPct) {
       const pct = (sueldo.paritariaNoRemEf != null ? sueldo.paritariaNoRemEf : sueldo.paritariaNoRemPct) / 100, viandas = liq.noRemunerativo - (sueldo.noRemFijos || 0) + (sueldo.asigVdaCompFija || 0);
-      liq.snr = { pct: sueldo.paritariaNoRemPct, rem: r2((liq.remunerativo - (liq.montos.bonos || 0) + (sueldo.asigVacaMuerta || 0)) * pct), viandas: r2(viandas * pct) };
+      // hasta el recibo de marzo de 2026 (acta anterior) la asignación Vaca Muerta no entraba en la cuenta
+      const vm = sueldo.periodo && sueldo.periodo < '2026-04' ? 0 : (sueldo.asigVacaMuerta || 0);
+      liq.snr = { pct: sueldo.paritariaNoRemPct, rem: r2((liq.remunerativo - (liq.montos.bonos || 0) + vm) * pct), viandas: r2(viandas * pct) };
       liq.noRemunerativo = r2(liq.noRemunerativo + liq.snr.rem + liq.snr.viandas);
     }
     liq.bruto = r2(liq.remunerativo + liq.noRemunerativo);
+    liq.baseMutualNR = r2(viandasMes + (liq.snr ? liq.snr.rem + liq.snr.viandas : 0));
     liq.descuentos = descuentos(liq, sueldo);
     liq.neto = r2(liq.bruto - liq.descuentos.total);
     liq.nocturnas = r2(liq.horas.e50n + liq.horas.e100n);

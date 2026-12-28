@@ -62,6 +62,18 @@ t('antigüedad por fecha de ingreso y bono productividad por categoría', () => 
   assert.equal(ix.antiguedad, 20000); assert.equal(ix.bonos[0], 2000);
   const v = M.sueldoDe('2026-10', 'V', cfg, { antiguedadAnios: 2, bonos }); assert.equal(v.antiguedad, 8000); assert.equal(v.bonos[0], 1000);
 });
+t('mutual: 3 % de remunerativo + Vaca Muerta + viandas + sumas del acta', () => {
+  const m = M.descuentos({ remunerativo: 1000000, baseMutualNR: 200000 }, { asigVacaMuerta: 100000 }).items.find(x => x.k === 'mutual');
+  assert.equal(m.base, 1300000); assert.equal(m.monto, 39000);
+});
+t('licencia que no pierde el presentismo, complemento trimestral y acta sin Vaca Muerta antes de abril de 2026', () => {
+  const s = { basico: 300000, presentismo: 0.06, valorDiaLicencia: 20000, viandas: {}, asigVacaMuerta: 100000, noRemFijos: 100000, paritariaNoRemPct: 2, complPresTrim: 25000 };
+  const lic = l => [{ fecha: '2026-02-03', clase: 'licencia', lugar: l, tramos: [] }];
+  const a = M.calcularMes('2026-02', lic('Mudanza'), Object.assign({ periodo: '2026-03' }, s), []).liquidacion;
+  assert.equal(a.montos.presentismo, 18600); assert.equal(a.remunerativo, 300000 + 10000 + 18600 + 25000); assert.equal(a.snr.rem, 7072);
+  const b = M.calcularMes('2026-02', lic('Mudanza'), Object.assign({ periodo: '2026-04' }, s), []).liquidacion; assert.equal(b.snr.rem, 9072);
+  assert.equal(M.calcularMes('2026-02', lic('Enfermedad'), Object.assign({ periodo: '2026-03' }, s), []).liquidacion.montos.presentismo, 0);
+});
 t('viandas: la de 10 h desde 10 h justas y la merienda solo si se pasa de las 18', () => {
   const v = tr => M.clasificarDia({ tramos: tr.map(([a, b]) => ({ a, b, tipo: 'trabajo' })), turno: 'dia', clase: 'normal', alojamiento: 'casa' }).viandas;
   assert.deepEqual(v([[7, 17]]), { v8: 1, v10: 1, desayuno: 1, merienda: 0, v22: 0 });
@@ -71,7 +83,7 @@ t('descuentos y neto (tope, sindical con Vaca Muerta)', () => {
   const d = M.descuentos({ remunerativo: 6000000, bruto: 8000000 }, { topePrevisional: 4000000, asigVacaMuerta: 400000, pctSindical: 2, pctSolidario: 2, pctMutual: 3.8 });
   const m = k => d.items.find(x => x.k === k).monto;
   assert.equal(m('jubilacion'), 440000); assert.equal(m('ley19032'), 120000); assert.equal(m('obraSocial'), 102000); assert.equal(m('anssal'), 18000);
-  assert.equal(m('sindical'), 128000); assert.equal(m('solidario'), 128000); assert.equal(m('mutual'), 228000); assert.ok(d.conTope);
+  assert.equal(m('sindical'), 128000); assert.equal(m('solidario'), 128000); assert.equal(m('mutual'), 192000); assert.ok(d.conTope);
   const sinTope = M.descuentos({ remunerativo: 3000000 }, { topePrevisional: 4000000 }); assert.equal(sinTope.items[0].monto, 330000); assert.ok(!sinTope.conTope);
   // la obra social suma Vaca Muerta hasta el tope, y el tope oficial sale solo por mes aunque nadie lo cargue
   const os = v => M.descuentos({ remunerativo: v }, { topePrevisional: 4000000, asigVacaMuerta: 400000 }).items.find(x => x.k === 'obraSocial').base;

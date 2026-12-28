@@ -228,7 +228,7 @@
     }
     return r;
   }
-  SS.reciboInterpretar = interpretar; SS.reciboLineas = lineasPDF; SS.reciboCompletar = d => completarLectura(d); SS.reciboEstimarNR = (c, a) => estimarNoRem(c, a); SS.reciboAsigVianda = (c, d) => tomarAsigVianda(c, d); SS.reciboFilas = (d, c) => filasComparacion(d, c); // para las pruebas
+  SS.reciboInterpretar = interpretar; SS.reciboLineas = lineasPDF; SS.reciboCompletar = d => completarLectura(d); SS.reciboEstimarNR = (c, a) => estimarNoRem(c, a); SS.reciboCalcular = (m, d, a) => calcularConRecibo(m, d, a); SS.reciboAsigVianda = (c, d) => tomarAsigVianda(c, d); SS.reciboFilas = (d, c) => filasComparacion(d, c); // para las pruebas
 
   /** Si el recibo es de una categoría cuyos valores todavía no ve, el servidor la habilita cuando el básico coincide con la escala. */
   async function habilitarCategoria(r) {
@@ -254,16 +254,13 @@
     SS.conectarMesbar(v, () => SS.estado.mesRecibo, m => { location.hash = 'recibo?m=' + m; }, false, true);
     let guardado = null;
     let previo = null;
-    try { await SS.diasDeMeses([mes, SS.masMeses(mes, -1)]); [guardado, previo] = await Promise.all([SS.reciboDe(mes), SS.reciboDe(SS.masMeses(mes, -1)).catch(() => null)]); } catch (e) { SS.toast(e.message, true); }
+    try { await SS.diasDeMeses(mesesDeCalculo(mes)); [guardado, previo] = await Promise.all([SS.reciboDe(mes), SS.reciboDe(SS.masMeses(mes, -1)).catch(() => null)]); } catch (e) { SS.toast(e.message, true); }
     const cont = document.getElementById('rc'); if (!cont) return;
-    const calc = SS.calcularMes(mes); calc.mes = mes;
-    estimarNoRem(calc, previo && previo.datos);
     let datos = guardado ? guardado.datos : null;
+    let calc = calcularConRecibo(mes, datos, previo && previo.datos);
     cont.addEventListener('click', e => { if (e.target.closest('[data-ver-av]')) verAsigVianda(); });
     const pintar = () => {
-      tomarAsigVianda(calc, datos);
-      const D = SS.D(), pend = (D.deuda || []).filter(x => x.estado === 'pendiente');
-      const deudaTot = pend.reduce((s, x) => s + x.monto, 0), deudaPer = new Set(pend.map(x => x.periodo)).size;
+      calc = calcularConRecibo(mes, datos, previo && previo.datos);
       const L = calc.liquidacion, H = L.horas;
       const filas = filasComparacion(datos, calc);
       const malos = filas.filter(f => f.ok === false);
@@ -273,17 +270,17 @@
       let kpis;
       if (datos) {
         // diferencia en el neto (lo que cobraste − lo que calculó la app), igual que abajo en "Diferencia en el neto"
-        const dB = datos.neto ? datos.neto - L.neto : (datos.bruto || 0) - L.bruto, menos = dB < -1;
+        const dB = datos.neto ? datos.neto - L.neto : (datos.bruto || 0) - L.bruto, menos = dB <= -TOL;
         const nocR = ['e50n', 'e100n'].reduce((s, k) => s + (datos.horas[k] || 0), 0), nocA = H.e50n + H.e100n;
-        kpis = kpi('Diferencia en haberes netos', (dB > 0 ? '+ ' : dB < 0 ? '− ' : '') + fmtPesos(Math.abs(dB)), (menos ? 'En contra: cobraste de menos' : Math.abs(dB) <= 1 ? 'Coincide con la app' : 'A favor: cobraste de más') + (datos.neto ? ' · neto, después de descuentos' : ' · bruto (el recibo no trae el neto)'), menos ? 'mal' : 'fav')
+        kpis = kpi('Diferencia en haberes netos', (dB > 0 ? '+ ' : dB < 0 ? '− ' : '') + fmtPesos(Math.abs(dB)), (menos ? 'En contra: cobraste de menos' : Math.abs(dB) < TOL ? (Math.abs(dB) <= 1 ? 'Coincide con la app' : 'Coincide con la app, salvo redondeos') : 'A favor: cobraste de más') + (datos.neto ? ' · neto, después de descuentos' : ' · bruto (el recibo no trae el neto)'), menos ? 'mal' : 'fav')
           + kpi('Neto del recibo', datos.neto ? fmtPesos(datos.neto) : '—', 'La app estimó ' + fmtPesos(L.neto) + (L.soloRecibo.total ? ', con las ganancias del recibo' : ' (sin ganancias)'))
           + kpi('Saldo a favor acumulado', '<span data-favacu>Calculando…</span>', '<span data-favacu-s>Sumando todos tus recibos</span>', 'fav')
-          + kpi('Deuda acumulada', fmtPesos(deudaTot), deudaPer ? deudaPer + (deudaPer === 1 ? ' mes pendiente' : ' meses pendientes') + ' · <a href="#deuda">ver</a>' : 'Nada pendiente · <a href="#deuda">ver</a>', deudaTot > 0 ? 'deuda' : '');
+          + kpiDeuda();
       } else {
         kpis = kpi('Bruto estimado', fmtPesos(L.bruto), 'Lo que la app calcula para estas horas')
           + kpi('Neto estimado', fmtPesos(L.neto), 'Sin impuesto a las ganancias')
           + kpi('Saldo a favor acumulado', '<span data-favacu>Calculando…</span>', '<span data-favacu-s>Sumando todos tus recibos</span>', 'fav')
-          + kpi('Deuda acumulada', fmtPesos(deudaTot), deudaPer ? deudaPer + (deudaPer === 1 ? ' mes pendiente' : ' meses pendientes') + ' · <a href="#deuda">ver</a>' : 'Nada pendiente · <a href="#deuda">ver</a>', deudaTot > 0 ? 'deuda' : '');
+          + kpiDeuda();
       }
       const malK = new Set(malos.flatMap(f => f.keys || []));
       const leido = datos && nConc
@@ -335,7 +332,7 @@
           <p class="sub" style="margin:12px 0 0">El recibo de <b>${esc(nombreMes(mesRec).toLowerCase())}</b> trae las horas de <b>${esc(nombreMes(mes).toLowerCase())}</b> (${SS.desfasePago() ? 'se cobra a mes vencido' : 'se cobra en el mismo mes'}).</p></section></div>`;
     };
     pintar();
-    { const pf = x => { cont.querySelectorAll('[data-favacu]').forEach(e => e.textContent = fmtPesos(x.total)); cont.querySelectorAll('[data-favacu-s]').forEach(e => e.textContent = x.meses ? 'A favor en ' + x.meses + (x.meses === 1 ? ' recibo' : ' recibos') + ' · neto cobrado de más' : 'Ningún recibo a favor todavía'); }; favorAcumulado(pf).then(pf).catch(() => { }); }
+    pintarAcumulado(cont);
     cont.addEventListener('change', async e => {
       const inp = e.target.closest('[data-pdf]'); if (!inp || !inp.files[0]) return;
       const f = inp.files[0]; inp.value = '';
@@ -407,6 +404,8 @@
   /** No remunerativos que la app no tiene cargados (da $ 0): se estiman con el recibo del mes anterior.
    *  SNR del acta: el mismo % sobre el remunerativo; SNR sobre viandas: el mismo % sobre viandas + asig. vda. comp. fija;
    *  los fijos (asig. vda. comp. fija, Vaca Muerta, asignación vianda): el mismo monto. Se suman al bruto y al neto de la app. */
+  // de lo no remunerativo estimado, las sumas del acta también pagan mutual
+  function mutualDe(calc, est) { const m = ((calc.liquidacion.descuentos || {}).items || []).find(x => x.k === 'mutual'); return m ? ((est.nrSnr || 0) + (est.nrSnrVianda || 0)) * m.pct / 100 : 0; }
   function estimarNoRem(calc, ant) {
     ant = completarLectura(ant);
     const L = calc.liquidacion, Sd = calc.sueldo || {}, snr = L.snr || {}, am = (ant && ant.montos) || {};
@@ -424,7 +423,7 @@
     const extra = r0(Object.values(est).reduce((t, v) => t + v, 0));
     if (!extra) return;
     L.estimadoNR = est;
-    L.noRemunerativo = r0(L.noRemunerativo + extra); L.bruto = r0(L.bruto + extra); L.neto = r0(L.neto + extra);
+    L.noRemunerativo = r0(L.noRemunerativo + extra); L.bruto = r0(L.bruto + extra); L.neto = r0(L.neto + extra - mutualDe(calc, est));
   }
   /** Asignación vianda (0699): es la mitad del impuesto a las ganancias que descuenta el mismo recibo. Si ese mes no descuentan
    *  (o devuelven), no se paga. Si el recibo no trae el impuesto, se toma lo que pagó y queda marcado (calculada: false). */
@@ -440,13 +439,27 @@
     const esGan = c => /INGRESO\s*PERSONAL|27\.?743|GANANCIA|GCIAS|4.?\s*CAT/.test(norm(c.nombre || '')), sm = ls => r0(ls.reduce((t, c) => t + c.monto, 0));
     return { gan: sm(cs.filter(esGan)), otros: sm(cs.filter(c => !esGan(c))), total: sm(cs) };
   }
+  /** "Aj. per. anterior": es de meses anteriores y la app no puede calcularlo. Se toma del recibo (los de sumas no remunerativas se comparan con el SNR del acta). */
+  function ajustesDe(d) {
+    const cs = ((d && d.conceptos) || []).filter(c => c.monto != null && c.g !== 'desc' && c.g !== 'tot' && c.g !== 'lic' && c.g !== 'nr' && /^\s*(AJ|AJUSTE)\b/.test(norm(c.nombre || '')) && !/REDONDEO/.test(norm(c.nombre)));
+    return { rem: r0(cs.reduce((t, c) => t + c.monto, 0)) };
+  }
+  function tomarAjustes(calc, d) {
+    const L = calc.liquidacion; if (L.ajustes || !L.descuentos) return;
+    const a = L.ajustes = ajustesDe(d); if (!a.rem) return;
+    const antes = L.descuentos.total;
+    L.remunerativo = r0(L.remunerativo + a.rem); L.bruto = r0(L.bruto + a.rem);
+    L.descuentos = SSMotor.descuentos(L, calc.sueldo);
+    L.neto = r0(L.neto + a.rem - (L.descuentos.total - antes));
+  }
   /** Suma la asignación vianda a lo que calcula la app. Se puede llamar de nuevo si el recibo cambia: primero saca lo que había sumado. */
   function tomarAsigVianda(calc, d) {
     const L = calc.liquidacion, a = asigViandaDe(d), extra = a.monto - (L.asigVianda ? L.asigVianda.monto : 0);
     L.asigVianda = a;
     // lo no remunerativo que se había estimado con el recibo anterior y este recibo (leído del PDF) no trae, ese mes no se paga
     const c = d && Array.isArray(d.conceptos) && d.conceptos.some(x => x.k !== 'bruto' && x.k !== 'neto') ? completarLectura(d) : null, est = L.estimadoNR || {};
-    if (c) Object.keys(est).forEach(k => { if (c.montos[k] != null) return; ['noRemunerativo', 'bruto', 'neto'].forEach(q => { L[q] = r0(L[q] - est[k]); }); delete est[k]; });
+    if (c) Object.keys(est).forEach(k => { if (c.montos[k] != null) return; ['noRemunerativo', 'bruto', 'neto'].forEach(q => { L[q] = r0(L[q] - est[k]); }); L.neto = r0(L.neto + mutualDe(calc, { [k]: est[k] })); delete est[k]; });
+    tomarAjustes(calc, d);
     const s = soloDelRecibo(d); L.neto = r0(L.neto + (L.soloRecibo ? L.soloRecibo.total : 0) - s.total); L.soloRecibo = s;
     if (extra) ['noRemunerativo', 'bruto', 'neto'].forEach(k => { L[k] = r0(L[k] + extra); });
     return L;
@@ -511,6 +524,7 @@
       const f = fMonto('Licencia (' + (lic ? lic.dias + ' días en el recibo' : dL + ' días') + ')', aL, lic ? lic.neto : null, 'licencia');
       f.nota = (L.licencia ? 'App: ' + dL + (dL === 1 ? ' día' : ' días') + ' a ' + fmtPesos(L.licencia.valorDia) + ' menos ' + fmtPesos(L.licencia.fijoDia) + ' de día no trabajado' : 'No cargaste días de licencia') + (lic ? ' · Recibo: ' + fmtPesos(lic.valorDia) + ' por día' : '');
       if (lic && dL && lic.dias !== dL) f.nota += ' · El recibo paga ' + lic.dias + ' días y cargaste ' + dL;
+      if (L.licencia && L.licencia.delRecibo) f.det = ['Valor del día tomado de este recibo: ' + fmtPesos(L.licencia.valorDia)];
       f.sinNota = true;   // el detalle va en el resumen de arriba
       filas.push(f);
     }
@@ -519,7 +533,7 @@
       if (!a && r == null) return;
       const ok = r == null ? null : r === a;
       const dm = rm[k] != null ? r0(rm[k] - a * (V[k] || 0)) : r == null ? null : r0((r - a) * (V[k] || 0));
-      filas.push({ n, app: String(a), rec: r == null ? '—' : SS.fmtN(r), ok, keys: [k], favor: r == null ? 0 : Math.sign(r - a), dif: dm, notaH: r == null || r === a ? (dm && Math.abs(dm) >= 1 ? 'misma cantidad, otro valor' : '') : r < a ? 'faltan ' + (a - r) : (r - a) + ' de más',
+      filas.push({ n, app: String(a), rec: r == null ? '—' : SS.fmtN(r), ok, keys: [k], favor: r == null ? 0 : Math.sign(r - a), dif: dm, notaH: r == null || r === a ? (dm && Math.abs(dm) >= 1 ? 'misma cantidad, otro valor: ' + fmtPesos(Math.abs(dm)) + (dm > 0 ? ' de más' : ' de menos') : '') : r < a ? 'faltan ' + (a - r) : (r - a) + ' de más',
         nota: r != null && r < a ? 'Faltan ' + (a - r) + ' · ' + fmtPesos((a - r) * (V[k] || 0)) : '' });
     });
     // sueldo fijo y bonos: lo que la app calculó contra lo que dice el recibo
@@ -553,9 +567,12 @@
       filas.push(f);
     });
     filas.push(fMonto('Presentismo', L.montos.presentismo || 0, rm.presentismo == null && pdf ? 0 : rm.presentismo, 'presentismo'));
-    // se paga cada tres meses y la app no lo calcula: va con su nombre y no perdido en "Otros conceptos"
+    // se paga en el recibo que cierra cada trimestre, si no se perdió el presentismo
     const cp = r0(((d && d.conceptos) || []).filter(c => c.g !== 'desc' && c.g !== 'tot' && c.monto && /COMPL.*PRES.*TRIM/.test(norm(c.nombre))).reduce((t, c) => t + c.monto, 0));
-    if (cp) filas.push(Object.assign(fMonto('Complemento presentismo trimestral', 0, cp, 'compPres'), { notaH: 'la app no lo calcula' }));
+    const aCp = L.montos.complPres || 0;
+    if (cp || aCp) filas.push(Object.assign(fMonto('Complemento presentismo trimestral', aCp, d ? cp : null, 'compPres'), { det: aCp ? ['Se paga cada 3 meses: 8,39% del básico'] : ['No corresponde: hubo licencia por enfermedad o accidente en el trimestre'] }));
+    const aj = L.ajustes || { rem: 0 };
+    if (aj.rem) filas.push(Object.assign(fMonto('Ajuste de meses anteriores', aj.rem, aj.rem, 'ajAnt'), { det: ['Tomado del recibo: la app no puede saber de qué mes es'] }));
     // lo que no se pudo comparar concepto por concepto: así la suma de los renglones da la diferencia en haberes
     if (d && d.bruto != null) {
       const resto = r0((d.bruto - L.bruto) - filas.reduce((t, f) => t + (f.dif || 0), 0));
@@ -608,7 +625,7 @@
         ${datos ? `<section class="c g12 rc-leido"><div class="tit"><span class="k">Lo que leyó del recibo</span><span class="sub">${esc(SS.nombrePeriodo(mes))}</span></div><div class="pdf-lee pl2">${leidoAgrupado(datos.conceptos || [], new Set(), datos.totales, netoApp, descApp.total)}</div></section>`
           : `<section class="c g12"><div class="rc-vacio">${SS.ic.subir}<b>Subí el PDF del recibo de ${esc(SS.nombrePeriodo(mes).toLowerCase())}</b><p class="sub">Se lee en tu dispositivo y <b>no se sube a ningún lado</b>: solo se guardan los números para comparar.</p><label class="btn" style="cursor:pointer">${SS.ic.subir}<span>Elegir PDF</span><input type="file" accept="application/pdf" class="sr" data-pdf></label></div></section>`}
       </div>`;
-      { const pf = x => { cont.querySelectorAll('[data-favacu]').forEach(e => e.textContent = fmtPesos(x.total)); cont.querySelectorAll('[data-favacu-s]').forEach(e => e.textContent = x.meses ? 'A favor en ' + x.meses + (x.meses === 1 ? ' recibo' : ' recibos') : 'Ningún recibo a favor todavía'); }; favorAcumulado(pf).then(pf).catch(() => { }); }
+      pintarAcumulado(cont);
     };
     pintar();
     cont.addEventListener('change', async e => {
@@ -638,24 +655,62 @@
     SS.estado.guardarSACPrueba = guardarSAC;   // para las pruebas
   }
 
-  /** Lo que te pagaron de más, sumando todos los recibos guardados (bruto del recibo − bruto de la app, solo los meses a favor). */
-  async function favorAcumulado(alActualizar) {
-    // saldo a favor: la suma de lo que cobraste de más en el neto (neto del recibo − neto de la app), solo los meses a favor
+  /** Diferencias más chicas que esto (en pesos) son redondeos: el mes cuenta como que coincide. */
+  const TOL = 500;
+  /** Meses que hacen falta para calcular uno: el anterior (turnos y recibo) y, al cierre de un trimestre, los tres. */
+  const mesesDeCalculo = m => [m, SS.masMeses(m, -1)].concat(Number(m.slice(5)) % 3 ? [] : [SS.masMeses(m, -2)]);
+  /** Lo que calcula la app para un mes, con lo que solo se sabe por el recibo (ganancias, ajustes de meses anteriores y valor del día de licencia). */
+  function calcularConRecibo(mes, d, dAnt) {
+    const lic = licenciaDelRecibo(d), calc = SS.calcularMes(mes, null, false, lic ? lic.valorDia : 0); calc.mes = mes;
+    if (lic && lic.valorDia > 0 && calc.liquidacion.licencia) calc.liquidacion.licencia.delRecibo = true;
+    estimarNoRem(calc, dAnt); tomarAsigVianda(calc, d);
+    return calc;
+  }
+  const claveDif = () => 'ss-difneto-' + ((SS.sesion || {}).usuario || (SS.sesion || {}).id || '');
+  /** Diferencia en el neto de cada recibo guardado (recibo − app), la última que se calculó: [{ periodo, dif, conceptos }]. */
+  function difsGuardadas() {
+    let x = []; try { x = JSON.parse(localStorage.getItem(claveDif()) || '[]'); } catch (_) { }
+    const hay = new Set((SS.D().recibos || []).map(r => r.periodo));
+    return Array.isArray(x) ? x.filter(y => y && hay.has(y.periodo)) : [];
+  }
+  async function difsNetas() {
     const recs = (SS.D().recibos || []).filter(r => r.resumen && r.resumen.neto > 0 && !SS.esSAC(r.periodo));
-    if (!recs.length) return { total: 0, meses: 0 };
-    const ver = (window.SS_CFG || {}).VERSION || '';
-    const clave = r => 'ss-favn-' + ver + '-' + r.periodo + '-' + (r.cargado || 0);
-    const leer = k => { try { const v = localStorage.getItem(k); return v == null ? null : Number(v); } catch (_) { return null; } };
-    const sumar = () => { let total = 0, meses = 0; recs.forEach(r => { const n = leer(clave(r)); if (n == null) return; const d = r.resumen.neto - n; if (d > 1) { total += d; meses++; } }); return { total: Math.round(total * 100) / 100, meses }; };
-    const faltan = recs.filter(r => leer(clave(r)) == null);
-    if (!faltan.length) return sumar();
-    const calcular = async () => {
-      await SS.diasDeMeses([...new Set(faltan.flatMap(r => [r.periodo, SS.masMeses(r.periodo, -1)]))]);
-      const det = {}; (await SS.api('recibos')).forEach(r => { det[r.periodo] = r.datos; });
-      faltan.forEach(r => { const n = tomarAsigVianda(SS.calcularMes(r.periodo), det[r.periodo]).neto; try { localStorage.setItem(clave(r), String(n)); } catch (_) { } });
-      return sumar();
+    let ls = [];
+    if (recs.length) {
+      const [det0] = await Promise.all([SS.api('recibos'), SS.diasDeMeses([...new Set(recs.flatMap(r => mesesDeCalculo(r.periodo)))])]);
+      const det = {}; det0.forEach(r => { det[r.periodo] = r.datos; });
+      ls = recs.map(r => {
+        const d = det[r.periodo], c = calcularConRecibo(r.periodo, d, det[SS.masMeses(r.periodo, -1)]);
+        const con = d ? filasComparacion(d, c).filter(f => !f.total && f.dif <= -TOL).sort((a, b) => a.dif - b.dif).slice(0, 3).map(f => f.n) : [];
+        return { periodo: r.periodo, dif: r0(r.resumen.neto - c.liquidacion.neto), conceptos: con };
+      });
+    }
+    try { localStorage.setItem(claveDif(), JSON.stringify(ls)); } catch (_) { }
+    return ls;
+  }
+  SS.difsNetas = difsNetas;
+  /** Lo que te deben: los recibos en los que cobraste de menos en el neto, más lo cargado a mano en otros meses.
+   *  Si un mes ya tiene algo anotado a mano como cobrado o perdido, ese mes no se suma solo. */
+  SS.deudaAcumulada = ls => {
+    const man = SS.D().deuda || [], cerrado = new Set(man.filter(x => x.estado !== 'pendiente').map(x => x.periodo));
+    const auto = (ls || difsGuardadas()).filter(x => x.dif <= -TOL && !cerrado.has(x.periodo)), enAuto = new Set(auto.map(x => x.periodo));
+    const pend = man.filter(x => x.estado === 'pendiente' && !enAuto.has(x.periodo));
+    const total = r0(auto.reduce((t, x) => t - x.dif, 0) + pend.reduce((t, x) => t + x.monto, 0));
+    return { total, auto, pend, meses: new Set(auto.concat(pend).map(x => x.periodo)).size };
+  };
+  const txtDeuda = x => (x.meses ? 'En contra en ' + x.meses + (x.meses === 1 ? ' recibo' : ' recibos') + ' · neto cobrado de menos' : 'Nada pendiente') + ' · <a href="#deuda">ver</a>';
+  const kpiDeuda = () => { const x = SS.deudaAcumulada(); return kpi('Deuda acumulada', '<span data-deuacu>' + fmtPesos(x.total) + '</span>', '<span data-deuacu-s>' + txtDeuda(x) + '</span>', x.total > 0 ? 'deuda' : ''); };
+  /** Saldo a favor y deuda acumulada: primero lo último calculado y después lo de ahora. */
+  function pintarAcumulado(cont) {
+    const pf = ls => {
+      const fav = ls.filter(x => x.dif >= TOL), tot = r0(fav.reduce((t, x) => t + x.dif, 0)), de = SS.deudaAcumulada(ls);
+      const pon = (s, h) => cont.querySelectorAll(s).forEach(e => { e.innerHTML = h; });
+      pon('[data-favacu]', fmtPesos(tot)); pon('[data-favacu-s]', fav.length ? 'A favor en ' + fav.length + (fav.length === 1 ? ' recibo' : ' recibos') + ' · neto cobrado de más' : 'Ningún recibo a favor');
+      pon('[data-deuacu]', fmtPesos(de.total)); pon('[data-deuacu-s]', txtDeuda(de));
+      cont.querySelectorAll('[data-deuacu]').forEach(e => { const k = e.closest('.kpi'); if (k) k.classList.toggle('deuda', de.total > 0); });
     };
-    return calcular();
+    const g = difsGuardadas(); if (g.length) pf(g);
+    difsNetas().then(pf).catch(() => { });
   }
   /** Licencia según el recibo: días pagados, lo pagado, lo descontado y el valor por día. */
   function licenciaDelRecibo(d) {
@@ -685,11 +740,13 @@
   SS.pantallas.deuda = () => {
     const D = SS.D(), lista = (D.deuda || []).slice().sort((a, b) => b.periodo.localeCompare(a.periodo));
     const pend = lista.filter(x => x.estado === 'pendiente');
-    const tot = pend.reduce((s, x) => s + x.monto, 0), horas = pend.reduce((s, x) => s + x.horas, 0);
+    const ac = SS.deudaAcumulada(), tot = ac.total, horas = pend.reduce((s, x) => s + x.horas, 0);
     const cobrado = lista.filter(x => x.estado === 'cobrado').reduce((s, x) => s + x.monto, 0);
-    const meses = new Set(pend.map(x => x.periodo)).size;
+    const meses = ac.meses;
     const filtro = SS.estado.filtroDeuda || 'todos';
     const vis = lista.filter(x => filtro === 'todos' || x.estado === filtro);
+    // meses en los que el recibo pagó menos que lo calculado: salen solos de comparar cada recibo
+    const autoVis = filtro === 'todos' || filtro === 'pendiente' ? ac.auto.slice().sort((a, b) => b.periodo.localeCompare(a.periodo)) : [];
     const mesC = per => SS.MES_C[Number(per.slice(5)) - 1] + ' ' + per.slice(0, 4);
     // horas sin cobrar agrupadas por concepto
     const porC = {}; pend.forEach(x => { porC[x.concepto] = (porC[x.concepto] || 0) + x.horas; });
@@ -697,20 +754,24 @@
     const COL = ['var(--ok)', '#B9C7FF', 'var(--c100)', 'var(--franco)', 'var(--vac)'];
     const estadoTag = x => x.estado === 'pendiente' ? '<span class="pill p-pend">Pendiente</span>'
       : x.estado === 'cobrado' ? `<span class="pill p-cob">${x.cobradoEn ? 'Cobrado en ' + esc(SS.MES_C[Number(x.cobradoEn.slice(5)) - 1].toLowerCase()) : 'Cobrado'}</span>` : '<span class="pill p-per">Perdido</span>';
-    const v = SS.pintar('deuda', 'Horas faltantes y deuda', 'Lo que el recibo no te pagó', `<div class="grilla">
+    const v = SS.pintar('deuda', 'Horas faltantes y deuda', 'Lo que el recibo no te pagó', `<div class="grilla" id="deuda-pag">
       <div class="g12 rc-barra"><div class="segs filtro-d" role="tablist">${[['todos', 'Todos'], ['pendiente', 'Pendientes'], ['cobrado', 'Cobrados'], ['perdido', 'Perdidos']].map(([k, n]) => `<button class="seg${filtro === k ? ' on' : ''}" data-filtro="${k}" role="tab" aria-selected="${filtro === k}">${n}</button>`).join('')}</div>
-        <span class="esp"></span><button class="btn sec chico" data-nueva>Agregar a mano</button>${pend.length ? '<button class="btn chico" data-reclamo>Copiar reclamo</button>' : ''}</div>
+        <span class="esp"></span><button class="btn sec chico" data-nueva>Agregar a mano</button>${pend.length || ac.auto.length ? '<button class="btn chico" data-reclamo>Copiar reclamo</button>' : ''}</div>
       <div class="g6 pila"><section class="c col kpi deuda-hero"><span class="k">Te deben en total</span><div class="kv num">${fmtPesos(tot)}</div>
-        <div class="ks">${fmtH(horas)} sin cobrar${meses ? ' · ' + meses + (meses === 1 ? ' mes pendiente' : ' meses pendientes') : ''} · <span style="white-space:nowrap">ya recuperaste ${fmtPesos(cobrado)}</span></div></section>
+        <div class="ks">${horas ? fmtH(horas) + ' sin cobrar' : 'Neto, según tus recibos'}${meses ? ' · ' + meses + (meses === 1 ? ' mes pendiente' : ' meses pendientes') : ''} · <span style="white-space:nowrap">ya recuperaste ${fmtPesos(cobrado)}</span></div></section>
       <section class="c col hsc"><div class="tit"><span class="k">Horas sin cobrar</span><span class="sub">Por concepto</span></div>
         ${Object.keys(porC).length ? `<div class="hc-lista">${Object.keys(porC).map((c, i) => `<div class="hc"><span>${esc(c)}</span><span class="barra-h"><i style="width:${Math.round(porC[c] / maxC * 100)}%;background:${COL[i % COL.length]}"></i></span><b class="num">${fmtH(porC[c])}</b></div>`).join('')}</div>` : '<p class="vacio">No tenés horas pendientes de cobro.</p>'}
         <p class="sub al-pie" style="margin:10px 0 0">Sale de comparar tus días cargados con cada recibo, incluidas las horas nocturnas que figuran en él.</p></section>
       </div>
-      <section class="c g6"><div class="tit"><span class="k">Por recibo</span><span class="sub">${vis.length} ${vis.length === 1 ? 'registro' : 'registros'}</span></div>
-      ${vis.length ? `<div class="deu-lista">${vis.map(x => `<div class="deu-f"><div><b>${esc(mesC(x.periodo))}</b><small>${esc(x.concepto)} · ${SS.fmtN(x.horas)} h${x.nota ? ' · ' + esc(x.nota) : ''}</small></div>
+      <section class="c g6"><div class="tit"><span class="k">Por recibo</span><span class="sub">${vis.length + autoVis.length} ${vis.length + autoVis.length === 1 ? 'registro' : 'registros'}</span></div>
+      ${vis.length || autoVis.length ? `<div class="deu-lista">${autoVis.map(x => `<div class="deu-f" data-auto="${x.periodo}"><div><b>${esc(mesC(x.periodo))}</b><small>Diferencia en el neto del recibo${(x.conceptos || []).length ? ' · ' + esc(x.conceptos.join(', ')) : ''}</small></div>
+          <div class="d"><b class="h num">${fmtPesos(-x.dif)}</b><span class="pill p-pend">Pendiente</span></div>
+          <a class="btn-ic" href="#recibo?m=${x.periodo}" aria-label="Ver el recibo">${SS.ic.recibo}</a></div>`).join('')}${vis.map(x => `<div class="deu-f"><div><b>${esc(mesC(x.periodo))}</b><small>${esc(x.concepto)} · ${SS.fmtN(x.horas)} h${x.nota ? ' · ' + esc(x.nota) : ''}</small></div>
           <div class="d"><b class="h num">${fmtPesos(x.monto)}</b>${estadoTag(x)}</div>
           <button class="btn-ic" data-editar="${x.id}" aria-label="Editar">${SS.ic.lapiz}</button></div>`).join('')}</div>`
         : '<p class="vacio">No hay registros. Cuando compares un recibo y falten horas, aparecen acá.</p>'}</section></div>`);
+    // con los recibos de ahora: si cambió algo desde la última vez, se vuelve a dibujar
+    difsNetas().then(ls => { if (document.getElementById('deuda-pag') && Math.abs(SS.deudaAcumulada(ls).total - tot) >= 1) SS.ir(); }).catch(() => { });
     const editar = x => {
       x = x || { periodo: SS.masMeses(SS.mesISO(), -1), concepto: 'Extras 50%', horas: 0, monto: 0, estado: 'pendiente', cobradoEn: '', nota: '' };
       const { h, cerrar } = SS.hoja(`<h2>${x.id ? 'Editar' : 'Nueva'} deuda</h2>
@@ -730,7 +791,7 @@
     v.addEventListener('click', e => {
       const fb = e.target.closest('[data-filtro]'); if (fb) { SS.estado.filtroDeuda = fb.dataset.filtro; SS.ir(); return; }
       if (e.target.closest('[data-reclamo]')) {
-        const txt = 'Reclamo de horas y conceptos no liquidados\n\n' + pend.map(x => `- ${mesC(x.periodo)} (horas trabajadas): ${x.concepto}, ${SS.fmtN(x.horas)} h, ${fmtPesos(x.monto)}`).join('\n') + `\n\nTotal: ${fmtPesos(tot)}`;
+        const txt = 'Reclamo de horas y conceptos no liquidados\n\n' + ac.auto.map(x => `- ${mesC(x.periodo)} (horas trabajadas): ${fmtPesos(-x.dif)} de menos en el neto${(x.conceptos || []).length ? ' (' + x.conceptos.join(', ') + ')' : ''}\n`).join('') + ac.pend.map(x => `- ${mesC(x.periodo)} (horas trabajadas): ${x.concepto}, ${SS.fmtN(x.horas)} h, ${fmtPesos(x.monto)}`).join('\n') + `\n\nTotal: ${fmtPesos(tot)}`;
         (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => SS.toast('Reclamo copiado. Pegalo en un mail o mensaje.'), () => SS.toast('No se pudo copiar', true));
         return;
       }

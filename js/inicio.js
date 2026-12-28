@@ -29,8 +29,7 @@
     const { liquidacion: L, sueldo: S, dias } = SS.calcularMes(mes);
     const H = L.horas, hoy = hoyISO();
     const ext50 = H.e50 + H.e50n, ext100 = H.e100 + H.e100n;
-    const deuda = (D.deuda || []).filter(d => d.estado === 'pendiente');
-    const totDeuda = deuda.reduce((s, d) => s + d.monto, 0), horasDeuda = deuda.reduce((s, d) => s + d.horas, 0);
+    const deuda = SS.deudaAcumulada(), totDeuda = deuda.total;
     const rec = (D.recibos || []).find(r => r.periodo === mes);
     const pend = (D.francos || []).filter(f => f.estado === 'pendiente').length;
 
@@ -132,7 +131,7 @@
     <section class="c g4 col estado ${t && t.tipo === 'franco' ? 'es-franco' : ''}" aria-labelledby="tHoy">
       <div class="estado-cab">${anillo}<div><span class="k">${t ? (t.tipo === 'franco' ? 'De franco' : 'Trabajando') : 'Hoy'}</span><b class="h" id="tHoy">${esc(hoyTxt)}</b><div class="sub">${hoySub}</div></div></div>
       <div class="tira" aria-label="Próximos 14 días" style="margin-top:14px">${tira}</div>
-      ${deuda.length ? `<div class="aviso-deuda"><b>Te deben ${fmtPesos(totDeuda)}</b><br><span>${fmtH(horasDeuda)} en ${deuda.length} ${deuda.length === 1 ? 'concepto' : 'conceptos'}.</span> <a href="#deuda">Ver deuda</a></div>` : ''}
+      ${totDeuda > 0 ? `<div class="aviso-deuda"><b>Te deben ${fmtPesos(totDeuda)}</b><br><span>En ${deuda.meses} ${deuda.meses === 1 ? 'mes' : 'meses'}, según tus recibos.</span> <a href="#deuda">Ver deuda</a></div>` : ''}
       ${t && t.tipo === 'trabajo' && !vac ? `<a class="btn ancho" style="margin-top:14px" href="#cargar?f=${hoy}">${cargadoHoy ? 'Editar el día de hoy' : 'Cargar el día de hoy'}</a>` : `<a class="btn sec ancho" style="margin-top:14px" href="#cargar?f=${hoy}">Cargar un día</a>`}
     </section>
     <section class="c g5" aria-labelledby="tCal">
@@ -151,7 +150,7 @@
         ${fila('Básico', L.montos.basico)}${L.montos.antiguedad ? fila('Antigüedad', L.montos.antiguedad) : ''}${fila('Paz social', L.montos.pazSocial)}${fila('Adicional torre/campo', L.montos.adicionalCampo)}
         ${fila('Extras 50% (' + fmtH(H.e50) + ')', L.montos.e50)}${fila('Extras 50% nocturnas (' + fmtH(H.e50n) + ')', L.montos.e50n)}
         ${fila('Extras 100% (' + fmtH(H.e100) + ')', L.montos.e100)}${fila('Extras 100% nocturnas (' + fmtH(H.e100n) + ')', L.montos.e100n)}
-        ${fila('Desarraigo (' + (L.desarraigo.dias10 + L.desarraigo.dias20) + ' días)', L.montos.desarraigo)}${L.montos.bonos ? fila('Bonos', L.montos.bonos) : ''}${L.licencia ? fila('Licencia (' + L.licencia.dias + (L.licencia.dias === 1 ? ' día' : ' días') + ')', L.licencia.pago) + fila('Días no trabajados por licencia', L.licencia.descuento) : ''}${fila('Presentismo', L.montos.presentismo)}
+        ${fila('Desarraigo (' + (L.desarraigo.dias10 + L.desarraigo.dias20) + ' días)', L.montos.desarraigo)}${L.montos.bonos ? fila('Bonos', L.montos.bonos) : ''}${L.licencia ? fila('Licencia (' + L.licencia.dias + (L.licencia.dias === 1 ? ' día' : ' días') + ')', L.licencia.pago) + fila('Días no trabajados por licencia', L.licencia.descuento) : ''}${fila('Presentismo', L.montos.presentismo)}${L.montos.complPres ? fila('Complemento presentismo trimestral', L.montos.complPres) : ''}
         ${fila('<b>Remunerativo</b>', L.remunerativo)}
         ${fila('Viandas (' + Object.values(L.viandas).reduce((a, b) => a + b, 0) + ')', L.noRemunerativo - (S.noRemFijos || 0))}${S.noRemFijos ? fila('No remunerativos fijos', S.noRemFijos) : ''}
         ${fila('<b>Bruto</b>', L.bruto)}</div>
