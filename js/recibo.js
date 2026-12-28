@@ -227,7 +227,7 @@
     }
     return r;
   }
-  SS.reciboInterpretar = interpretar; SS.reciboLineas = lineasPDF; // para las pruebas
+  SS.reciboInterpretar = interpretar; SS.reciboLineas = lineasPDF; SS.reciboCompletar = d => completarLectura(d); // para las pruebas
 
   /** Si el recibo es de una categoría cuyos valores todavía no ve, el servidor la habilita cuando el básico coincide con la escala. */
   async function habilitarCategoria(r) {
@@ -397,7 +397,28 @@
   const kpi = (k, val, sub, tono) => `<section class="c g3 kpi${tono ? ' ' + tono : ''}"><span class="k">${k}</span><div class="kv num">${val}</div><div class="ks">${sub}</div></section>`;
   const r0 = n => Math.round(n * 100) / 100;
   /** Filas de la tabla "la app calculó / el recibo dice". ok: true coincide, false no coincide, null sin dato del recibo. */
+  /** Recibos leídos con una versión anterior: se completan los conceptos que ahora se suman (desarraigo, bonos y no remunerativos)
+   *  a partir de los renglones guardados, sin tener que volver a subir el PDF. */
+  function completarLectura(d) {
+    if (!d || !Array.isArray(d.conceptos) || !d.conceptos.length) return d;
+    const m = Object.assign({}, d.montos || {}), q = Object.assign({}, d.cantidades || {});
+    const claveDe = c => { const n = norm(c.nombre || ''); if (c.k === 'desarraigo' || /DESARR|\bDFD\b/.test(n)) return 'desarraigo'; if (c.k === 'bonos' || (/\bBONO\b/.test(n) && !/PAZ\s*SOCIAL/.test(n))) return 'bonos'; const x = NO_REM.find(y => y.k === c.k || y.re.test(n)); return x ? x.k : null; };
+    const sum = {}, dias = { v: 0, hay: false };
+    d.conceptos.forEach(c => {
+      if (c.g === 'desc' || c.g === 'tot' || c.monto == null) return;
+      const k = claveDe(c); if (!k) return;
+      sum[k] = Math.round(((sum[k] || 0) + c.monto) * 100) / 100;
+      if (k === 'desarraigo' && c.cantidad && (/\bDIAS?\b/.test(norm(c.nombre || '')) || c.k === 'desarraigo')) { dias.v += c.cantidad; dias.hay = true; }
+    });
+    // si el número se editó a mano y es mayor, queda el editado
+    Object.keys(sum).forEach(k => { if (m[k] == null || m[k] < sum[k]) m[k] = sum[k]; });
+    if (dias.hay && !(q.desarraigo > dias.v)) q.desarraigo = dias.v;
+    return Object.assign({}, d, { montos: m, cantidades: q });
+  }
   function filasComparacion(d, calc) {
+    d = completarLectura(d);
+    // si el recibo se leyó del PDF, lo que no aparece es que no lo pagaron (0); si se cargó a mano, no se sabe (sin dato)
+    const pdf = !!(d && Array.isArray(d.conceptos) && d.conceptos.some(c => c.k !== 'bruto' && c.k !== 'neto'));
     const L = calc.liquidacion, H = L.horas, vh = L.valorHora, C = SSMotor.COEF, V = (calc.sueldo && calc.sueldo.viandas) || {};
     const rh = (d && d.horas) || {}, rm = (d && d.montos) || {}, rq = (d && d.cantidades) || {};
     const filas = [];
@@ -418,7 +439,7 @@
     // descansos de 7 h o menos: la app ya los suma al 50% (o al 50% nocturno si caen de 21 a 6)
     const dA = L.desarraigo.dias10 + L.desarraigo.dias20, dR = rq.desarraigo;
     filas.push({ n: 'Desarraigo (días)', app: String(dA), rec: dR == null ? '—' : SS.fmtN(dR), ok: dR == null ? null : dR === dA, favor: dR == null ? 0 : Math.sign(dR - dA), keys: ['desarraigo'], nota: dR != null && dR < dA ? 'Faltan ' + (dA - dR) + (dA - dR === 1 ? ' día' : ' días') : '' });
-    filas.push(fMonto('Desarraigo ($)', L.montos.desarraigo || 0, rm.desarraigo == null && d && d.bruto != null ? 0 : rm.desarraigo, 'desarraigo'));
+    filas.push(fMonto('Desarraigo ($)', L.montos.desarraigo || 0, rm.desarraigo == null && pdf ? 0 : rm.desarraigo, 'desarraigo'));
     const lic = licenciaDelRecibo(d);
     if (L.licencia || lic) {
       const aL = L.licencia ? L.licencia.pago + L.licencia.descuento : 0, dL = L.licencia ? L.licencia.dias : 0;
@@ -438,18 +459,18 @@
     });
     // sueldo fijo y bonos: lo que la app calculó contra lo que dice el recibo
     [['basico', 'Básico'], ['antiguedad', 'Antigüedad'], ['pazSocial', 'Paz social'], ['adicionalCampo', 'Adicional torre/campo'], ['bonos', 'Bonos']].forEach(([k, n]) => {
-      const a = L.montos[k] || 0; if (!a && rm[k] == null) return; filas.push(fMonto(n, a, rm[k] == null ? (d ? 0 : null) : rm[k], k));
+      const a = L.montos[k] || 0; if (!a && rm[k] == null) return; filas.push(fMonto(n, a, rm[k] == null ? (pdf ? 0 : null) : rm[k], k));
     });
     // no remunerativos: cada uno contra el recibo (si la app no lo calcula y el recibo lo paga, figura igual)
     const Sd = calc.sueldo || {}, snr = L.snr || { rem: 0, viandas: 0 };
     const appNR = { nrAsigVda: Sd.asigVdaCompFija || 0, nrVacaMuerta: Sd.asigVacaMuerta || 0, nrSnr: r0((snr.rem || 0) + (Sd.paritariaNoRem || 0)), nrSnrVianda: snr.viandas || 0, nrAsigVianda: 0 };
     NO_REM.forEach(x => {
       const a = appNR[x.k] || 0; if (!a && rm[x.k] == null) return;
-      const f = fMonto(x.n, a, rm[x.k] == null ? (d ? 0 : null) : rm[x.k], x.k);
+      const f = fMonto(x.n, a, rm[x.k] == null ? (pdf ? 0 : null) : rm[x.k], x.k);
       if (!a && rm[x.k] != null) f.notaH = 'la app no lo calcula';
       filas.push(f);
     });
-    filas.push(fMonto('Presentismo', L.montos.presentismo || 0, rm.presentismo == null && d && d.bruto != null ? 0 : rm.presentismo, 'presentismo'));
+    filas.push(fMonto('Presentismo', L.montos.presentismo || 0, rm.presentismo == null && pdf ? 0 : rm.presentismo, 'presentismo'));
     // lo que no se pudo comparar concepto por concepto: así la suma de los renglones da la diferencia en haberes
     if (d && d.bruto != null) {
       const resto = r0((d.bruto - L.bruto) - filas.reduce((t, f) => t + (f.dif || 0), 0));

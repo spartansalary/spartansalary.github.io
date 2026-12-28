@@ -1596,3 +1596,6 @@ html[data-tema="dia"] .dc-cab > b { color: #2F5BBF; }
 .rc-fav .fv-suma { grid-column: 1 / -1; margin: 2px 0 0; }
 .rc-fav .fav .fv-cab > b { color: var(--ok); font-size: 14px; } .rc-fav .con .fv-cab > b { color: var(--bad); font-size: 14px; }
 .rc-fav .fv-suma .pos { color: var(--ok); } .rc-fav .fv-suma .neg { color: var(--bad); }
+/* los 3 carteles ocupan todo el ancho (con auto-fit la suma de abajo dejaba columnas vacías) */
+.rc-fav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 900px) { .rc-fav { grid-template-columns: 1fr; } }

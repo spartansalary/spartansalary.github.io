@@ -54,4 +54,22 @@ assert.equal(I(['Fecha de ingreso 15/03/2022', 'Lugar y Fecha de Pago 05/03/2026
   const e2 = I(['Período: 11/2026', '0202 SUELDO BASICO 1.000.000,00', '050 CONTRIBUCION O. SOCIAL 50.000,00', '0401 JUBILACION 110.000,00']);
   assert.equal(e2.conceptos.length, 2);
 }
+
+// recibos guardados con el lector anterior: se completan desde los renglones guardados
+{
+  const C = ctx.window.SS.reciboCompletar;
+  const viejo = { montos: { basico: 1000000, desarraigo: 20000 }, cantidades: { desarraigo: 2 }, conceptos: [
+    { k: 'desarraigo', g: 'rem', nombre: 'Desarraigo', monto: 20000, cantidad: 2 },
+    { k: 'x', g: 'rem', nombre: 'He 50% desarr/dfd 10%', monto: 5000, cantidad: 10 },
+    { k: 'x', g: 'rem', nombre: 'Dias desarr/dfd 20%', monto: 30000, cantidad: 3 },
+    { k: 'x', g: 'rem', nombre: 'Bono productividad (pp)', monto: 40000 },
+    { k: 'x', g: 'nr', nombre: 'Asig vda comp fija', monto: 300000 },
+    { k: 'x', g: 'nr', nombre: 'Asignacion vaca muerta', monto: 200000 },
+    { k: 'x', g: 'nr', nombre: 'Snr acta mteyss vianda', monto: 10000 },
+    { k: 'x', g: 'nr', nombre: 'Snr acta mteyss', monto: 50000 },
+    { k: 'd_jub', g: 'desc', nombre: 'Jubilación', monto: 110000 }] };
+  const n = C(viejo);
+  assert.equal(n.montos.desarraigo, 55000); assert.equal(n.cantidades.desarraigo, 5); assert.equal(n.montos.bonos, 40000);
+  assert.equal(n.montos.nrAsigVda, 300000); assert.equal(n.montos.nrVacaMuerta, 200000); assert.equal(n.montos.nrSnrVianda, 10000); assert.equal(n.montos.nrSnr, 50000);
+}
 console.log('lectura de recibo OK');
