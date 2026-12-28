@@ -593,11 +593,11 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
       await rec('2026-08', 98400, [{ k: 'bonos', g: 'rem', nombre: 'Bono montaje/desmontaje (pp)', monto: 5000, cantidad: 1 }]); await rec('2026-07', 98437);
       SS.olvidarRecibo('2026-08'); SS.olvidarRecibo('2026-07');
     });
-    const defs = [{ id: 901, nombre: 'Productividad (cuadrilla 16)', unidad: 'horas de bombeo', como: 'Mi turno cobra la mitad', criterio: 'Promedio', valor: 0, tramos: [{ desde: 10, hasta: 11.99, valor: 1517 }, { desde: 12, hasta: 13.99, valor: 2000 }] }, { id: 902, nombre: 'Montaje / desmontaje', unidad: 'medios', valor: 2500, tramos: [] }];
+    const defs = [{ id: 901, nombre: 'Productividad (cuadrilla 16)', unidad: 'horas de bombeo', como: 'Mi turno cobra la mitad', criterio: 'Promedio', valor: 0, tramos: [{ desde: 10, hasta: 11.99, valor: 1517 }, { desde: 12, hasta: 13.99, valor: 2000 }, { desde: 14, hasta: 21.99, valor: 2100 }] }, { id: 902, nombre: 'Montaje / desmontaje', unidad: 'medios', valor: 2500, tramos: [] }];
     const cod = Buffer.from(JSON.stringify(defs)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     await u.goto(B + '#bonos?d=' + cod); await u.waitForSelector('#bnc .bn-mes'); // julio no sale justo: con 12,3 h bombeadas por día se deduce el tramo de 12 (98.437 ÷ 2.000 = 49,22 h; por dos turnos, 12,3 h por día)
     await u.fill('#bnc [data-prom]', '12,3'); await u.press('#bnc [data-prom]', 'Tab');
-    const dd = await u.evaluate(() => document.querySelector('#bnc [data-mes="2026-07"]').textContent); if (!/49,2 h/.test(dd) || !/98,4 h/.test(dd) || !/12,3 h/.test(dd) || !/tramo 12 a/.test(dd)) throw new Error('deducción: ' + dd);
+    const dd = await u.evaluate(() => document.querySelector('#bnc [data-mes="2026-07"]').textContent); if (!/49,2 h/.test(dd) || !/98,4 h/.test(dd) || !/12,3 h/.test(dd) || !/tramo 12 a/.test(dd) || !/Recibo/.test(dd) || !/Deducido/.test(dd)) throw new Error('deducción: ' + dd);
     await foto(u, '62-bonos-recibos');
     await u.click('#bnc [data-ok]'); await u.waitForFunction(() => location.hash === '#bonos' && /Todo guardado/.test(document.querySelector('#bnc').textContent), null, { timeout: 20000 });
     if (await u.$('#bnc [data-ok]')) throw new Error('quedó un botón sin nada para guardar');
@@ -616,12 +616,24 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     // un mes ya guardado se puede corregir: se saca un lugar y cambian los días
     await u.evaluate(() => { location.hash = 'perfil'; }); await u.waitForTimeout(600);
     await u.evaluate(() => { SS.diasDeMeses = async () => SS.D().dias; const D = SS.D(), t = [{ desde: '06:00', hasta: '22:00', tipo: 'trabajo' }]; D.dias = D.dias.filter(d => d.fecha.slice(0, 7) !== '2026-07').concat(['01', '02', '03', '04', '05', '06', '07', '08', '20', '21'].map(x => ({ fecha: '2026-07-' + x, clase: 'pozo', lugar: x > '10' ? 'Pozo B' : 'Pozo A', alojamiento: 'hotel', turno: 'dia', tramos: t }))); });
-    await u.goto(B + '#bonos'); await u.waitForSelector('[data-cambiar]'); await u.click('[data-cambiar]'); await u.waitForSelector('[data-lug]'); await u.click('[data-lug$="|1"]');
-    if (await u.inputValue('[data-prom]') !== '12,3') throw new Error('horas por día según el lugar: ' + await u.inputValue('[data-prom]'));
+    await u.goto(B + '#bonos'); await u.waitForSelector('[data-cambiar]'); await u.click('[data-cambiar]'); await u.waitForSelector('[data-lug]');
+    // dos lugares en el mismo mes: se carga el promedio de uno y el del otro se deduce con lo que falta (98.437 − 4 × 10,5 × 1.517 = 34.723; ÷ 2.100 = 16,5 h)
+    if (await u.$eval('[data-lug$="|1"]', x => x.getAttribute('aria-pressed')) !== 'true') await u.click('[data-lug$="|1"]');
+    await u.fill('[data-prom$="|0"]', '10,5'); await u.press('[data-prom$="|0"]', 'Tab');
+    if (await u.inputValue('[data-prom$="|1"]') !== '16,5') throw new Error('el otro lugar: ' + await u.inputValue('[data-prom$="|1"]'));
+    await u.$eval('[data-rg$="|0"]', x => { x.value = 11; x.dispatchEvent(new Event('input', { bubbles: true })); });
+    if (await u.inputValue('[data-prom$="|1"]') !== '15,1') throw new Error('en vivo: ' + await u.inputValue('[data-prom$="|1"]'));
+    await u.click('.bn-parte .bn-d.o-d'); if (!await u.$eval('.bn-info:not([hidden])', x => x.textContent.length > 10)) throw new Error('el cuadro no explica');
+    await u.click('[data-foco="r"]'); if (!await u.$('.foco-r')) throw new Error('no resalta'); await u.click('[data-foco="r"]');
+    await foto(u, '65-bonos-dos-lugares'); await u.click('[data-mes="2026-07"] [data-ok="2026-07"]'); await u.waitForFunction(() => /Todo guardado/.test((document.querySelector('#bnc') || {}).textContent), null, { timeout: 20000 });
+    const dl = await u.evaluate(() => SS.D().perfil.bonos.filter(b => b.mes === '2026-07').map(b => b.nota).join(' / ')); if (dl !== 'Deducido en Pozo A (1 al 8): 11 h por día, 8 días / Deducido en Pozo B (20 al 21): 15,1 h por día, 2 días') throw new Error('notas: ' + dl);
+    if (Math.abs(await u.evaluate(() => SS.sueldoMes('2026-07').bonos.reduce((a, b) => a + b, 0)) - 98437) > 1) throw new Error('los dos lugares no suman el recibo');
+    await u.click('[data-cambiar]'); await u.click('[data-lug$="|1"]');
+    if (await u.inputValue('[data-prom$="|0"]') !== '12,3') throw new Error('horas por día con un solo lugar: ' + await u.inputValue('[data-prom$="|0"]'));
     await u.click('[data-cancelar]'); if (await u.$('#bnc [data-ok]') || await u.$('[data-lug]')) throw new Error('cancelar no volvió atrás');
     await u.click('[data-cambiar]'); await u.click('[data-lug$="|1"]');
     await foto(u, '65-bonos-editar'); await u.click('[data-mes="2026-07"] [data-ok="2026-07"]'); await u.waitForFunction(() => /Todo guardado/.test((document.querySelector('#bnc') || {}).textContent), null, { timeout: 20000 });
-    const nt = await u.evaluate(() => SS.D().perfil.bonos.find(b => b.mes === '2026-07').nota); if (nt !== 'Deducido con 12,3 h por día, 8 días de bombeo en Pozo A') throw new Error('nota: ' + nt);
+    const nt = await u.evaluate(() => SS.D().perfil.bonos.find(b => b.mes === '2026-07').nota); if (nt !== 'Deducido en Pozo A (1 al 8): 12,3 h por día, 8 días') throw new Error('nota: ' + nt);
     // en el control del recibo, productividad y montaje van en renglones separados
     await u.goto(B + '#recibo?m=2026-08'); await u.waitForSelector('.cmp-t.tot');
     const bf = await u.evaluate(() => [...document.querySelectorAll('.cmp-t')].filter(x => /^Bono/.test(x.textContent)).map(x => [...x.children].map(c => c.textContent.replace(/\s/g, ' ')).join('|')));

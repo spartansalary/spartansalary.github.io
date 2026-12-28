@@ -493,7 +493,7 @@
     if (d && !pdf && !bs.length) { if (aB || rm.bonos != null) filas.push(fMonto('Bonos', aB, rm.bonos, 'bonos')); }
     else {
       const rM = r0(bs.filter(c => /MONTAJE/.test(norm(c.nombre))).reduce((t, c) => t + c.monto, 0)), rP = r0((rm.bonos || 0) - rM), aP = r0(aB - aM);
-      if (aP || rP) filas.push(Object.assign(fMonto('Bono productividad', aP, d ? rP : null, 'bonoProd'), { det: SS.bonosDeMes && calc.mes ? SS.bonosDeMes(calc.mes, false).concat(SS.lugaresDelMes(calc.mes) ? ['Lugar: ' + SS.lugaresDelMes(calc.mes)] : []) : [], link: true }));
+      if (aP || rP) filas.push(Object.assign(fMonto('Bono productividad', aP, d ? rP : null, 'bonoProd'), { det: SS.bonosDeMes && calc.mes ? SS.bonosDeMes(calc.mes, false) : [], link: true }));
       if (aM || rM) filas.push(Object.assign(fMonto('Bono montaje/desmontaje', aM, d ? rM : null, 'bonoMont'), { det: SS.bonosDeMes && calc.mes ? SS.bonosDeMes(calc.mes, true) : [] }));
     }
     // no remunerativos: cada uno contra el recibo (si la app no lo calcula y el recibo lo paga, figura igual)
