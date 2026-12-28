@@ -603,6 +603,14 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     if (await u.$('#bnc [data-ok]')) throw new Error('quedó un botón sin nada para guardar');
     const s = await u.evaluate(() => { const t = m => SS.sueldoMes(m).bonos.reduce((a, b) => a + b, 0); return [t('2026-07'), t('2026-08'), t('2026-09')]; });
     if (s.join() !== '98437,103400,0') throw new Error('bonos por mes: ' + s);
+    // el nombre de la operadora se saca de las tablas, y el lugar sale de los días cargados
+    const lg = await u.evaluate(async () => {
+      const mb = SS.D().perfil.misBonos.map(b => b.id === 901 ? Object.assign({}, b, { nombre: 'Productividad cuadrilla 16 OPERADORA' }) : b);
+      await SS.api('guardarPerfil', { misBonos: mb }); await SS.cargarDatos(); await new Promise(r => setTimeout(r, 600)); await SS.cargarDatos();
+      const D = SS.D(); D.dias = D.dias.filter(d => d.fecha.slice(0, 7) !== '2026-08').concat(['03', '04', '05', '09'].map(x => ({ fecha: '2026-08-' + x, clase: 'pozo', lugar: x === '09' ? 'Pozo B' : 'Pozo A', alojamiento: 'hotel', turno: 'dia', tramos: [] })));
+      return D.perfil.misBonos.find(b => b.id === 901).nombre + ' / ' + SS.lugaresDelMes('2026-08');
+    });
+    if (lg !== 'Cuadrilla de 16 / Pozo A (3 al 5) · Pozo B (9)') throw new Error('lugar: ' + lg);
     // en el control del recibo, productividad y montaje van en renglones separados
     await u.goto(B + '#recibo?m=2026-08'); await u.waitForSelector('.cmp-t.tot');
     const bf = await u.evaluate(() => [...document.querySelectorAll('.cmp-t')].filter(x => /^Bono/.test(x.textContent)).map(x => [...x.children].map(c => c.textContent.replace(/\s/g, ' ')).join('|')));

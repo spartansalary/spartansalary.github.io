@@ -388,7 +388,7 @@
     SS.estado.datos = d; SS.guardarDatos();
     if (d.usuario) { Object.assign(SS.sesion, d.usuario); SS.guardarSesion(SS.sesion, !!localStorage.getItem('ss_ses')); }
     SS.estado.mesesCargados = {};
-    SS.sincronizarCobro();
+    SS.sincronizarCobro(); SS.limpiarBonos().catch(() => { });
     SS.pintarPago(d.pago);
     return d;
   };

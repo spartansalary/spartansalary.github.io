@@ -44,10 +44,27 @@
     }));
     return out.sort((a, b) => a.orden - b.orden).slice(0, 6);
   };
+  const diasPozo = mes => (SS.D().dias || []).filter(d => d.fecha.slice(0, 7) === mes && (['pozo', 'subida', 'bajada'].includes(d.clase) || (d.alojamiento && d.alojamiento !== 'casa')));
+  /** Dónde estuviste ese mes: los lugares que cargaste en los días de pozo, con sus fechas. */
+  SS.lugaresDelMes = mes => {
+    const g = {};
+    diasPozo(mes).slice().sort((a, b) => a.fecha.localeCompare(b.fecha)).forEach(d => { const l = String(d.lugar || '').trim(); if (l) (g[l] = g[l] || []).push(Number(d.fecha.slice(8))); });
+    return Object.keys(g).map(l => {
+      const r = []; g[l].forEach(n => { const u = r[r.length - 1]; if (u && n === u[1] + 1) u[1] = n; else r.push([n, n]); });
+      return l + ' (' + r.map(([a, b]) => a === b ? a : a + ' al ' + b).join(', ') + ')';
+    }).join(' · ');
+  };
+  /** Las tablas se llaman solo por la cantidad de gente ("Cuadrilla de 16"): el lugar sale de los días cargados, no de la operadora. */
+  SS.limpiarBonos = async () => {
+    const pf = SS.D().perfil || {}, corto = n => String(n || '').replace(/^Productividad cuadrilla (\d+)\b.*$/i, 'Cuadrilla de $1');
+    if (!(pf.misBonos || []).some(b => corto(b.nombre) !== b.nombre)) return;
+    pf.misBonos = pf.misBonos.map(b => Object.assign({}, b, { nombre: corto(b.nombre) })); SS.guardarDatos();
+    await SS.api('guardarPerfil', { misBonos: pf.misBonos });
+  };
   /** Días de bombeo posibles de un mes según el calendario: los días de pozo, y los de subida y bajada en proporción a sus horas. */
   SS.diasBombeo = mes => {
     const m = t => { const [a, b] = String(t).split(':').map(Number); return a + (b || 0) / 60; };
-    const t = (SS.D().dias || []).filter(d => d.fecha.slice(0, 7) === mes && (['pozo', 'subida', 'bajada'].includes(d.clase) || (d.alojamiento && d.alojamiento !== 'casa'))).reduce((s, d) => {
+    const t = diasPozo(mes).reduce((s, d) => {
       const h = (d.tramos || []).filter(x => x.tipo !== 'descanso').reduce((a, x) => { const i = m(x.desde); let f = m(x.hasta); if (f <= i) f += 24; return a + f - i; }, 0);
       return s + Math.min(1, h / 16);
     }, 0);
@@ -102,8 +119,8 @@
       return;
     }
     // los que no dan justo se estiman con los días de bombeo del calendario; se prefiere la tabla con la que cerraron otros meses
-    const faltan = filas.filter(f => !f.ya && !f.ops.length && !f.tipo);
-    if (faltan.length) { try { await SS.diasDeMeses([...new Set(faltan.map(f => f.mes))]); } catch (e) { SS.toast(e.message, true); } }
+    const faltan = filas.filter(f => !f.ya && !f.ops.length && !f.tipo), conDias = filas.filter(f => !f.tipo);
+    if (conDias.length) { try { await SS.diasDeMeses([...new Set(conDias.map(f => f.mes))]); } catch (e) { SS.toast(e.message, true); } }
     const votos = {}; filas.forEach(f => { if (!f.tipo && f.ops.length === 1) votos[f.ops[0].def.id] = (votos[f.ops[0].def.id] || 0) + 1; });
     const pref = Number(Object.keys(votos).sort((a, b) => votos[b] - votos[a])[0]) || null;
     faltan.forEach(f => { f.dias = SS.diasBombeo(f.mes); f.est = true; f.ops = SS.estimarBono(f.c, defs, f.dias, pref); });
@@ -118,6 +135,7 @@
     };
     const fila = (f, i) => `<b>Horas de ${esc(nombreMes(f.mes).toLowerCase())}</b>${f.ya ? ' <span class="pl-aviso" style="color:var(--acc)">Ya está cargado</span>' : f.est ? ' <span class="pl-aviso">Deducción aproximada</span>' : f.ops.length > 1 ? ' <span class="pl-aviso">Hay más de una opción: elegí cuál</span>' : ''}
         <div class="pl-cmp"><span class="k">Recibo</span><div>${esc(f.c.nombre)}${f.c.cantidad ? ' · ' + SS.fmtN(f.c.cantidad) : ''} · <b class="num">${fmtPesos(f.c.monto, true)}</b></div></div>
+        ${f.tipo ? '' : `<div class="pl-cmp"><span class="k">Lugar</span><div>${esc(SS.lugaresDelMes(f.mes)) || '<span class="sub">Sin lugar cargado en los días de pozo</span>'}</div></div>`}
         <div class="pl-cmp"><span class="k">Sale de</span><div>${detalle(f, i)}</div></div>`;
     const pend = filas.filter(f => !f.ya), exactos = pend.filter(f => !f.est).length;
     cont.innerHTML = `<section class="c">
