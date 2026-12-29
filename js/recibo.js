@@ -669,7 +669,7 @@
       const d = { periodo: mes, horas: r.horas, montos: r.montos, cantidades: r.cantidades, conceptos: (r.conceptos || []).map(c => ({ k: c.k, g: c.g || '', cod: c.cod || '', nombre: c.nombre, monto: c.monto, cantidad: c.cantidad })), archivo, brutoApp: sacApp };
       if (r.totales) d.totales = r.totales;
       d.bruto = (r.montos && r.montos.bruto) || (r.montos && r.montos.sac) || 0; d.neto = (r.montos && r.montos.neto) || 0;
-      SS.olvidarRecibo(mes); SS.D().recibos = await SS.api('guardarRecibo', d, { sacApp, netoApp });
+      SS.olvidarRecibo(mes); SS.D().recibos = await SS.api('guardarRecibo', d, { sacApp, netoApp: netoSAC(mes, sacApp, d).netoApp });
       datos = d; pintar(); SS.toast('Recibo del aguinaldo guardado y comparado');
     }
     SS.estado.guardarSACPrueba = guardarSAC;   // para las pruebas
