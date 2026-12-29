@@ -599,7 +599,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
         const num = t => Number(String(t).replace(/[^\d,-]/g, '').replace(',', '.')) || 0;
         const tot = sel => { const e = f.querySelector(sel + ' .fv-cab span b'); return e ? num(e.textContent) : 0; };
         const sb = f.querySelector('.fv-suma b'), kv = sb ? sb.textContent : '';
-        const kpi = [...document.querySelectorAll('.kpi')].find(k => /Diferencia en haberes netos/i.test(k.textContent));
+        const kpi = [...document.querySelectorAll('.kpi')].find(k => /Te faltan en este recibo|Te pagaron de más|no te falta nada/i.test(k.textContent));
         if (!kpi) return { n: -1 };
         return { n: f.querySelectorAll(':scope > .fav, :scope > .con, :scope > .dc-box').length, fav: tot('.fav'), con: tot('.con'), kpi: (/−|-/.test(kv) ? -1 : 1) * num(kv.replace(/[−-]/g, '')) };
       });

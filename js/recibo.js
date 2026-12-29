@@ -272,7 +272,7 @@
         // diferencia en el neto (lo que cobraste − lo que calculó la app), igual que abajo en "Diferencia en el neto"
         const dB = datos.neto ? datos.neto - L.neto : (datos.bruto || 0) - L.bruto, menos = dB <= -TOL;
         const nocR = ['e50n', 'e100n'].reduce((s, k) => s + (datos.horas[k] || 0), 0), nocA = H.e50n + H.e100n;
-        kpis = kpi('Diferencia en haberes netos', (dB > 0 ? '+ ' : dB < 0 ? '− ' : '') + fmtPesos(Math.abs(dB)), (menos ? 'En contra: cobraste de menos' : Math.abs(dB) < TOL ? (Math.abs(dB) <= 1 ? 'Coincide con la app' : 'Coincide con la app, salvo redondeos') : 'A favor: cobraste de más') + (datos.neto ? ' · neto, después de descuentos' : ' · bruto (el recibo no trae el neto)'), menos ? 'mal' : Math.abs(dB) < TOL ? '' : 'fav')
+        kpis = kpi(menos ? 'Te faltan en este recibo' : dB >= TOL ? 'Te pagaron de más' : 'En este recibo no te falta nada', Math.abs(dB) < TOL ? '$ 0' : fmtPesos(Math.abs(dB)), (menos ? 'Cobraste de menos' : Math.abs(dB) < TOL ? (Math.abs(dB) <= 1 ? 'Coincide con la app' : 'Coincide con la app, con ' + fmtPesos(Math.abs(dB)) + ' de redondeos') : 'Cobraste de más') + (datos.neto ? ' · en mano, después de los descuentos' : ' · bruto (el recibo no trae el neto)'), menos ? 'mal' : Math.abs(dB) < TOL ? '' : 'fav')
           + kpi('Neto del recibo', datos.neto ? fmtPesos(datos.neto) : '—', 'La app estimó ' + fmtPesos(L.neto) + (L.soloRecibo.total ? ', con las ganancias del recibo' : ' (sin ganancias)'))
           + kpi('Saldo a favor acumulado', '<span data-favacu>Calculando…</span>', '<span data-favacu-s>Sumando todos tus recibos</span>', 'fav')
           + kpiDeuda();
@@ -307,6 +307,13 @@
           const fv = conPlata.filter(f => f.dif > 0).concat(sinPlata.filter(f => f.favor > 0)), cn = conPlata.filter(f => f.dif < 0).concat(sinPlata.filter(f => f.favor < 0));
           const tF = r0(conPlata.filter(f => f.dif > 0).reduce((t, f) => t + f.dif, 0)), tC = r0(conPlata.filter(f => f.dif < 0).reduce((t, f) => t - f.dif, 0));
           const it = f => `<li><b>${esc(f.n)}</b>${f.dif != null && Math.abs(f.dif) >= 1 ? (f.notaH ? ' · ' + esc(f.notaH) : '') + ' · ' + fmtPesos(Math.abs(f.dif)) : f.nota ? ' · ' + esc(f.nota) : ': el recibo dice ' + f.rec + ' y la app ' + f.app}</li>`;
+          // presentismo, desarraigo y SNR cambian solos cuando faltan (o sobran) horas o viandas: van juntos en un renglón
+          const lista = fs => {
+            const der = fs.filter(esArrastre), cau = fs.filter(f => !esArrastre(f));
+            if (!cau.length || !der.length) return fs.map(it).join('');
+            const ns = der.map(f => f.keys[0] === 'desarraigo' ? 'desarraigo' : f.keys[0] === 'presentismo' ? 'presentismo' : 'SNR').filter((x, i, a) => a.indexOf(x) === i);
+            return cau.map(it).join('') + `<li><b>Lo que eso cambia en ${ns.length > 1 ? ns.slice(0, -1).join(', ') + ' y ' + ns[ns.length - 1] : ns[0]}</b> · ${fmtPesos(Math.abs(der.reduce((t, f) => t + f.dif, 0)))}</li>`;
+          };
           const dcL = calc.liquidacion.descansoCorto || { total: 0 }, sdL = calc.liquidacion.sinDescanso || { total: 0, lista: [] }, inf = dcL.total + sdL.total > 0 ? [{ n: 'Descansos de 7 h o menos', dc: dcL, coincide: true }] : [];
           const cajaInf = inf.map(f => {
             // un chip por día (si hay dos descansos el mismo día se suman), el total y si coincide con el recibo
@@ -324,9 +331,9 @@
           // la cuenta de abajo cierra con los dos carteles; lo que falta para la diferencia real son redondeos de centavos y pocos pesos
           const dB = datos.bruto != null ? r0(tF - tC) : null, red = datos.bruto != null ? r0(datos.bruto - L.bruto - dB) : 0, dN = datos.neto ? r0(datos.neto - L.neto) : null;
           const conSigno = x => (x < 0 ? '− ' : '+ ') + fmtPesos(Math.abs(x));
-          return `<div class="g12 rc-fav"><div class="fav">${cab('A favor tuyo', tF)}${fv.length ? `<ul>${fv.map(it).join('')}</ul>` : '<p class="fv-nada">No hay conceptos a favor tuyo este mes.</p>'}</div>
-            <div class="con">${cab('En contra tuyo', tC)}${cn.length ? `<ul>${cn.map(it).join('')}</ul>` : '<p class="fv-nada">No hay conceptos en contra tuyo este mes.</p>'}</div>${cajaDc}
-            ${dB != null ? `<p class="fv-suma sub">${dB ? `A favor ${fmtPesos(tF)} − en contra ${fmtPesos(tC)} = <b class="${dB < 0 ? 'neg' : 'pos'}">${conSigno(dB)}</b> en el bruto.${dN != null ? ` Después de los descuentos son <b class="${dN < 0 ? 'neg' : 'pos'}">${conSigno(dN)}</b> en el neto.` : ''}` : 'Este recibo coincide con la app.'}${Math.abs(red) >= 1 ? ` Hay ${fmtPesos(Math.abs(red))} de redondeos que no se cuentan.` : ''}</p>` : ''}</div>`; })() : ''}
+          return `<div class="g12 rc-fav"><div class="fav">${cab('A favor tuyo', tF)}${fv.length ? `<ul>${lista(fv)}</ul>` : '<p class="fv-nada">No hay conceptos a favor tuyo este mes.</p>'}</div>
+            <div class="con">${cab('En contra tuyo', tC)}${cn.length ? `<ul>${lista(cn)}</ul>` : '<p class="fv-nada">No hay conceptos en contra tuyo este mes.</p>'}</div>${cajaDc}
+            ${dB != null ? `<p class="fv-suma sub">${dB ? `A favor ${fmtPesos(tF)} − en contra ${fmtPesos(tC)} = <b class="${dB < 0 ? 'neg' : 'pos'}">${conSigno(dB)}</b> en el bruto.${dN != null ? ` Después de los descuentos son <b class="${dN < 0 ? 'neg' : 'pos'}">${conSigno(dN)}</b> en el neto.` : ''}` : 'Este recibo coincide con la app.'}${Math.abs(red) >= 1 ? ` Redondeos: ${fmtPesos(Math.abs(red))}.` : ''}</p>` : ''}</div>`; })() : ''}
         <section class="c ${datos ? 'g12 rc-app' : 'g7 col'}">${datos ? `<div class="tit"><span class="k">Según la app</span><span class="sub">Lo que calculó con tus días cargados</span></div>` : ''}<div class="rc-app-in"><div class="cmp-t cmp-cab"><span>Concepto</span><span>La app calculó</span><span>El recibo dice</span><span></span></div>
           ${filas.map(f => `<div class="cmp-t${f.total ? ' tot' : ''}${f.ok === false ? ' no' : ''}"><span>${f.ok == null ? '<i class="pt"></i>' : `<i class="pt ${f.ok || f.favor > 0 ? 'v' : 'r'}"></i>`}<span class="cmp-n">${esc(f.n)}${(f.det || []).map(x => `<small>${esc(x)}</small>`).join('')}${f.link ? '<small><a href="#bonos">Ver de qué sale cada bono</a></small>' : ''}${f.verAV ? '<small><button type="button" class="lk" data-ver-av>Ver mes por mes</button></small>' : ''}</span></span><span>${f.app}</span><span class="${f.ok === false ? (f.favor > 0 ? 'fav' : 'con') : ''}">${f.rec}</span><span class="${f.ok === false ? 'x' : f.ok ? 'ok' : ''}">${f.ok === false ? '✕' : f.ok ? '✓' : '·'}</span></div>`).join('')}
           ${datos && datos.neto ? `<div class="cmp-t neto"><span>Neto<small>${L.soloRecibo.total ? 'El de la app ya lleva lo que el recibo ' + (L.soloRecibo.gan < 0 ? 'te devolvió' : 'te descontó') + ' de ganancias (' + fmtPesos(Math.abs(L.soloRecibo.gan)) + ')' + (L.soloRecibo.otros ? ' y otros descuentos (' + fmtPesos(L.soloRecibo.otros) + ')' : '') : 'Sin ganancias'}</small></span><span>${fmtPesos(L.neto)}</span><span>${fmtPesos(datos.neto)}</span><span></span></div>` : ''}</div></section>
@@ -536,7 +543,7 @@
       if (!a && r == null) return;
       const ok = r == null ? null : r === a;
       const dm = rm[k] != null ? r0(rm[k] - a * (V[k] || 0)) : r == null ? null : r0((r - a) * (V[k] || 0));
-      filas.push({ n, app: String(a), rec: r == null ? '—' : SS.fmtN(r), ok, keys: [k], favor: r == null ? 0 : Math.sign(r - a), dif: dm, notaH: r == null || r === a ? (dm && Math.abs(dm) >= 1 ? 'misma cantidad, otro valor: ' + fmtPesos(Math.abs(dm)) + (dm > 0 ? ' de más' : ' de menos') : '') : r < a ? 'faltan ' + (a - r) : (r - a) + ' de más',
+      filas.push({ n, app: String(a), rec: r == null ? '—' : SS.fmtN(r), ok, keys: [k], favor: r == null ? 0 : Math.sign(r - a), dif: dm, notaH: r == null || r === a ? (dm && Math.abs(dm) >= 1 ? 'misma cantidad, otro valor: ' + fmtPesos(Math.abs(dm)) + (dm > 0 ? ' de más' : ' de menos') : '') : r < a ? (a - r === 1 ? 'falta ' : 'faltan ') + (a - r) : (r - a) + ' de más',
         nota: r != null && r < a ? 'Faltan ' + (a - r) + ' · ' + fmtPesos((a - r) * (V[k] || 0)) : '' });
     });
     // sueldo fijo y bonos: lo que la app calculó contra lo que dice el recibo
@@ -662,6 +669,7 @@
   const TOL = 500;
   /** Lo mismo para un solo renglón: con menos de esto va con ✓ y no figura ni a favor ni en contra. */
   const TOL_FILA = 100;
+  const esArrastre = f => f.dif != null && !!(f.keys && ['presentismo', 'desarraigo', 'nrSnr', 'nrSnrVianda'].includes(f.keys[0])) && f.n !== 'Desarraigo (días)';
   /** Meses que hacen falta para calcular uno: el anterior (turnos y recibo) y, al cierre de un trimestre, los tres. */
   const mesesDeCalculo = m => [m, SS.masMeses(m, -1)].concat(Number(m.slice(5)) % 3 ? [] : [SS.masMeses(m, -2)]);
   /** Lo que calcula la app para un mes, con lo que solo se sabe por el recibo (ganancias, ajustes de meses anteriores y valor del día de licencia). */
@@ -686,8 +694,9 @@
       const det = {}; det0.forEach(r => { det[r.periodo] = r.datos; });
       ls = recs.map(r => {
         const d = det[r.periodo], c = calcularConRecibo(r.periodo, d, det[SS.masMeses(r.periodo, -1)]);
-        const con = d ? filasComparacion(d, c).filter(f => !f.total && f.dif <= -TOL).sort((a, b) => a.dif - b.dif).slice(0, 3).map(f => f.n) : [];
-        return { periodo: r.periodo, dif: r0(r.resumen.neto - c.liquidacion.neto), conceptos: con };
+        const con = d ? filasComparacion(d, c).filter(f => !f.total && f.dif <= -TOL).sort((a, b) => a.dif - b.dif) : [];
+        const cau = con.filter(f => !esArrastre(f)), porque = (cau.length ? cau : con).slice(0, 3).map(f => f.n + (/^faltan? /.test(f.notaH || '') ? ' (' + f.notaH + ')' : ''));
+        return { periodo: r.periodo, dif: r0(r.resumen.neto - c.liquidacion.neto), conceptos: porque };
       });
     }
     try { localStorage.setItem(claveDif(), JSON.stringify(ls)); } catch (_) { }
@@ -770,7 +779,7 @@
         <p class="sub al-pie" style="margin:10px 0 0">Sale de comparar tus días cargados con cada recibo, incluidas las horas nocturnas que figuran en él.</p></section>
       </div>
       <section class="c g6"><div class="tit"><span class="k">Por recibo</span><span class="sub">${vis.length + autoVis.length} ${vis.length + autoVis.length === 1 ? 'registro' : 'registros'}</span></div>
-      ${vis.length || autoVis.length ? `<div class="deu-lista">${autoVis.map(x => `<div class="deu-f" data-auto="${x.periodo}"><div><b>${esc(mesC(x.periodo))}</b><small>${x.dif > 0 ? 'Cobraste de más en el neto: se resta de la deuda' : 'Diferencia en el neto del recibo'}${x.dif < 0 && (x.conceptos || []).length ? ' · ' + esc(x.conceptos.join(', ')) : ''}</small></div>
+      ${vis.length || autoVis.length ? `<div class="deu-lista">${autoVis.map(x => `<div class="deu-f" data-auto="${x.periodo}"><div><b>${esc(mesC(x.periodo))}</b><small>${x.dif > 0 ? 'Cobraste de más en el neto: se resta de la deuda' : x.conceptos && x.conceptos.length ? 'Falta: ' + esc(x.conceptos.join(', ')) : 'Cobraste de menos en el neto'}</small></div>
           <div class="d"><b class="h num">${x.dif > 0 ? '− ' : ''}${fmtPesos(Math.abs(x.dif))}</b>${x.dif > 0 ? '<span class="pill p-cob">A favor</span>' : '<span class="pill p-pend">Pendiente</span>'}</div>
           <a class="btn-ic" href="#recibo?m=${x.periodo}" aria-label="Ver el recibo">${SS.ic.recibo}</a></div>`).join('')}${vis.map(x => `<div class="deu-f"><div><b>${esc(mesC(x.periodo))}</b><small>${esc(x.concepto)} · ${SS.fmtN(x.horas)} h${x.nota ? ' · ' + esc(x.nota) : ''}</small></div>
           <div class="d"><b class="h num">${fmtPesos(x.monto)}</b>${estadoTag(x)}</div>
