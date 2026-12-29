@@ -127,6 +127,8 @@
   SS.bonosParaElegir = defs => { const cs = defs.filter(nCuadrilla).concat(SS.cuadrillasQueFaltan(defs)).sort((a, b) => nCuadrilla(a) - nCuadrilla(b)); return cs.concat(defs.filter(b => !nCuadrilla(b))); };
   const estimada = b => /^Estimada/i.test((b && b.como) || '');
   const ELEGIDA = 'Cuadrilla elegida por vos';
+  /** Con un valor por hora que no es de ninguna tabla solo se anota cuántos eran: la cuenta sigue siendo la del recibo. */
+  const eranDe = b => Number((/^Cuadrilla de (\d+), elegida por vos$/.exec((b && b.nota) || '') || [])[1]) || 0;
   SS.nombresBonos = () => {
     const pf = (SS.estado.datos || {}).perfil;
     if (!pf || !(pf.misBonos || []).some(b => corto(b.nombre) !== b.nombre)) return false;
@@ -162,7 +164,7 @@
       const def = (pf.misBonos || []).find(x => 'u:' + x.id === b.tipo); if (!def || esMontaje(def.nombre) !== !!montaje) return '';
       const n = leerNota(b), t = (def.tramos || []).find(x => x.desde === Number(b.promedio)); if (n && n.lugar) conLugar = true;
       const porDia = montaje ? t && SS.montajePorDias(def) ? ` · se tomó que duró ${SS.duracion(t)}` : '' : n && n.dias > 0 ? ` · promedio ${n1(b.cantidad * tasa(def) / n.dias)} h bombeadas por día (deducido)` : t && def.tramos.length > 1 ? ` · tramo de ${rango(t)} h por día` : '';
-      return `${n && n.lugar ? n.lugar + ' · ' : ''}${montaje ? '' : corto(def.nombre) + ': '}${SS.fmtN(r2(b.cantidad))}${montaje ? SS.montajePorDias(def) ? (b.cantidad === 1 ? ' día' : ' días') : '' : SS.bonoPorEtapa(def) ? ' etapas' : ' h'} × ${fmtPesos(valorU(def, b))}${porDia}${!montaje && estimada(def) ? ' · valor estimado' : ''}`;
+      return `${n && n.lugar ? n.lugar + ' · ' : ''}${montaje ? '' : corto(def.nombre) + ': '}${SS.fmtN(r2(b.cantidad))}${montaje ? SS.montajePorDias(def) ? (b.cantidad === 1 ? ' día' : ' días') : '' : SS.bonoPorEtapa(def) ? ' etapas' : ' h'} × ${fmtPesos(valorU(def, b))}${porDia}${!montaje && eranDe(b) ? ` · cuadrilla de ${eranDe(b)}` : ''}${!montaje && estimada(def) ? ' · valor estimado' : ''}`;
     }).filter(Boolean);
     const l = !montaje && !conLugar && SS.lugaresDelMes(mes);
     return l ? ls.concat(['Lugar: ' + l]) : ls;
@@ -206,9 +208,10 @@
         // un montaje guardado con un valor suelto pasa a la escala por días que duró
         if (tipo && ya && ops.length && ops[0].tramo && !deEse.some(b => ops.some(o => 'u:' + o.def.id === b.tipo && o.tramo && o.tramo.desde === Number(b.promedio)))) ya = false;
         // la persona eligió otra cuadrilla que la que explica el importe: se respeta y la diferencia queda a la vista
-        let eleg = null;
-        if (!tipo && ops.length && deEse.length === 1 && (deEse[0].nota || '') === ELEGIDA) { const def = defDe(deEse[0]), tr = def && (def.tramos || []).find(t => t.desde === Number(deEse[0].promedio)); if (tr) { eleg = { def, tramo: tr, cantidad: c.cantidad > 0 ? c.cantidad : deEse[0].cantidad }; ya = true; } }
-        filas.push({ mes: r.periodo, c, tipo, ops, ya, eleg, guardado: ya ? deEse : [], est: !tipo && !ops.length && !porEtapa });
+        let eleg = null, cu = 0;
+        if (!tipo && ops.length && !ops[0].tramo && deEse.length === 1) { cu = eranDe(deEse[0]); if (!cu && deEse[0].nota === ELEGIDA) { cu = nCuadrilla(defDe(deEse[0]) || { nombre: '' }); ya = false; } }
+        else if (!tipo && ops.length && deEse.length === 1 && (deEse[0].nota || '') === ELEGIDA) { const def = defDe(deEse[0]), tr = def && (def.tramos || []).find(t => t.desde === Number(deEse[0].promedio)); if (tr) { eleg = { def, tramo: tr, cantidad: c.cantidad > 0 ? c.cantidad : deEse[0].cantidad }; ya = true; } }
+        filas.push({ mes: r.periodo, c, tipo, ops, ya, eleg, cu, guardado: ya ? deEse : [], est: !tipo && !ops.length && !porEtapa });
       });
     });
     const volver = '<a class="btn sec" href="#perfil?ver=bonos">Mis tablas de bonos</a>';
@@ -302,7 +305,7 @@
     const tira = (o, id) => o.tramo && o.def.tramos.length > 1 ? `<div class="bn-tr" aria-label="Tabla de ${esc(o.def.nombre)}">${o.def.tramos.map(t => `<${id ? `button type="button" data-tramo="${id}|${t.desde}" aria-pressed="${t.desde === o.tramo.desde}"` : 'div'}${t.desde === o.tramo.desde ? ' class="on"' : ''}><small>${rango(t)} h</small><b class="num">${fmtPesos(t.valor)}</b></${id ? 'button' : 'div'}>`).join('')}</div>` : '';
     const cuentaDe = (o, f, x) => {
       const val = o.tramo ? o.tramo.valor : o.def.valor, eq = o.eq || o.cantidad * tasa(o.def), mitad = o.eq ? tasaCuad() === 2 : tasa(o.def) === 2;
-      return `<div class="bn-g">${dato('d', 'Horas bombeadas', o.prom ? n1(o.prom) + ' h' : o.tramo ? rango(o.tramo) + ' h' : '–', 'por día, en promedio', o.prom ? `${n1(eq)} h bombeadas ÷ ${n1(o.dias)} días. ${o.tramo || !o.eq ? 'Con ese promedio se elige el tramo.' : 'Es el promedio con los días que cargaste en el calendario.'}` : 'Es el tramo de tu tabla con el que el importe da justo.')}${dato('d', 'Cuadrilla', o.tramo ? esc(nCuad(o.def)) : o.eq ? '?' : '–', /^Cuadrilla de/.test(o.def.nombre) ? 'personas' : o.eq ? 'elegila arriba' : '', x && x.def ? 'Es la tabla que elegiste.' : f.exacto ? 'Es la cuadrilla con la que cierran las horas y el importe del recibo.' : f.est ? 'Es la tabla que mejor explica el importe. Si eran otra cantidad, cambiala.' : o.tramo ? 'Es la única tabla con la que el importe da justo.' : 'Es un valor que no está en tus tablas: sale de dividir el importe por las horas del recibo.')}${f.c.cantidad > 0 && !f.est ? dato('r', 'Tus horas', n1(o.cantidad) + ' h', 'las que te pagan', 'Es la cantidad que figura en el recibo.') : dato('d', 'Tus horas', n1(o.cantidad) + ' h', 'las que te pagan', `${fmtPesos(o.cantidad * val)} ÷ ${fmtPesos(val)} por hora.`)}${mitad ? dato('d', 'Total bombeado', n1(eq) + ' h', 'entre los dos turnos', 'Tus horas por 2, porque cada turno cobra la mitad.') : ''}${o.dias ? dato(f.est || o.ajus ? 'd' : 'c', 'Días', n1(o.dias), f.est || o.ajus ? 'con bombeo' : 'de pozo', f.est ? (x && x.nums ? `En el calendario cargaste ${n1(x.dias)} días ahí (la subida y la bajada cuentan por sus horas). ` : o.ajus ? `En el calendario cargaste ${n1(SS.diasBombeo(f.mes))} días de pozo. ` : '') + 'Se ajustan para que la cuenta dé lo que te pagaron.' : 'Son los días de pozo que cargaste en el calendario.') : ''}${o.tramo ? dato(estimada(o.def) ? 'd' : 'c', 'Valor hora', fmtPesos(val), (estimada(o.def) ? 'estimado · ' : '') + 'tramo ' + rango(o.tramo), estimada(o.def) ? 'No tenés cargada esa tabla: lo estimé con la relación entre las otras cuadrillas.' : 'Sale de tu tabla de ' + o.def.nombre + '.') : dato('d', 'Valor hora', fmtPesos(val), 'no está en tus tablas', 'Importe ÷ horas del recibo.')}</div><p class="bn-info" hidden></p>`;
+      return `<div class="bn-g">${dato('d', 'Horas bombeadas', o.prom ? n1(o.prom) + ' h' : o.tramo ? rango(o.tramo) + ' h' : '–', 'por día, en promedio', o.prom ? `${n1(eq)} h bombeadas ÷ ${n1(o.dias)} días. ${o.tramo || !o.eq ? 'Con ese promedio se elige el tramo.' : 'Es el promedio con los días que cargaste en el calendario.'}` : 'Es el tramo de tu tabla con el que el importe da justo.')}${dato(o.cu ? 'c' : 'd', 'Cuadrilla', o.tramo ? esc(nCuad(o.def)) : o.cu || (o.eq ? '?' : '–'), o.cu || /^Cuadrilla de/.test(o.def.nombre) ? 'personas' : o.eq ? 'elegila arriba' : '', o.cu ? 'Es la cantidad que elegiste.' : x && x.def ? 'Es la tabla que elegiste.' : f.exacto ? 'Es la cuadrilla con la que cierran las horas y el importe del recibo.' : f.est ? 'Es la tabla que mejor explica el importe. Si eran otra cantidad, cambiala.' : o.tramo ? 'Es la única tabla con la que el importe da justo.' : 'Es un valor que no está en tus tablas: sale de dividir el importe por las horas del recibo.')}${f.c.cantidad > 0 && !f.est ? dato('r', 'Tus horas', n1(o.cantidad) + ' h', 'las que te pagan', 'Es la cantidad que figura en el recibo.') : dato('d', 'Tus horas', n1(o.cantidad) + ' h', 'las que te pagan', `${fmtPesos(o.cantidad * val)} ÷ ${fmtPesos(val)} por hora.`)}${mitad ? dato('d', 'Total bombeado', n1(eq) + ' h', 'entre los dos turnos', 'Tus horas por 2, porque cada turno cobra la mitad.') : ''}${o.dias ? dato(f.est ? 'd' : 'c', 'Días', n1(o.dias), f.est ? 'con bombeo' : 'de pozo', f.est ? (x && x.nums ? `En el calendario cargaste ${n1(x.dias)} días ahí (la subida y la bajada cuentan por sus horas). ` : '') + 'Se ajustan para que la cuenta dé lo que te pagaron.' : 'Son los días de pozo que cargaste en el calendario.') : ''}${o.tramo ? dato(estimada(o.def) ? 'd' : 'c', 'Valor hora', fmtPesos(val), (estimada(o.def) ? 'estimado · ' : '') + 'tramo ' + rango(o.tramo), estimada(o.def) ? 'No tenés cargada esa tabla: lo estimé con la relación entre las otras cuadrillas.' : 'Sale de tu tabla de ' + o.def.nombre + '.') : dato('d', 'Valor hora', fmtPesos(val), 'no está en tus tablas', 'Importe ÷ horas del recibo.')}</div><p class="bn-info" hidden></p>`;
     };
     const cuentaEtapa = (o, f) => {
       const x2 = tasa(o.def), delR = f.c.cantidad > 0 && Math.abs(f.c.cantidad - o.cantidad) < 0.01;
@@ -310,13 +313,18 @@
     };
     const formula = o => { const val = o.tramo ? o.tramo.valor : o.def.valor; return `<p class="bn-cta">${SS.fmtN(r2(o.cantidad))} ${SS.bonoPorEtapa(o.def) ? 'etapas' : 'h'} × ${fmtPesos(val)} = <b>${fmtPesos(o.cantidad * val)}</b></p>`; };
     const chipsCuad = (id, o) => SS.bonosParaElegir(defs).filter(b => !esMontaje(b.nombre) && (b.tramos || []).length).map(b => `<button type="button" class="chip${o && o.def.id === b.id ? ' on' : ''}" data-cuad="${id}|${b.id}" aria-pressed="${!!(o && o.def.id === b.id)}">${esc(nCuad(b))}</button>`).join('');
-    const noCoincide = f => { const e = f.eleg, da = e.cantidad * e.tramo.valor, dif = r2(da - f.c.monto); return `<p class="bn-ojo">⚠ Con ${esc(nCuad(e.def))} personas serían ${fmtPesos(da)} y te pagaron ${fmtPesos(f.c.monto)}: ${dif > 0 ? 'faltan' : 'pagaron de más'} ${fmtPesos(Math.abs(dif))}. ${f.ops[0].tramo ? `Lo que pagaron es justo la tabla de ${esc(nCuad(f.ops[0].def))}.` : `Pagaron ${fmtPesos(f.ops[0].def.valor)} la hora, que no está en ninguna tabla.`}${estimada(e.def) ? ' Los valores de la cuadrilla de ' + esc(nCuad(e.def)) + ' son estimados.' : ''}${f.ops[0].tramo ? '' : ' Si el promedio por día fue otro, tocá el tramo.'}</p>`; };
+    const noCoincide = f => { const e = f.eleg, da = e.cantidad * e.tramo.valor, dif = r2(da - f.c.monto); return `<p class="bn-ojo">⚠ Con ${esc(nCuad(e.def))} personas serían ${fmtPesos(da)} y te pagaron ${fmtPesos(f.c.monto)}: ${dif > 0 ? 'faltan' : 'pagaron de más'} ${fmtPesos(Math.abs(dif))}. Lo que pagaron es justo la tabla de ${esc(nCuad(f.ops[0].def))}.${estimada(e.def) ? ' Los valores de la cuadrilla de ' + esc(nCuad(e.def)) + ' son estimados.' : ''}</p>`; };
     // horas pagadas a un valor que no es de ninguna cuadrilla: igual se deduce el promedio por día y se puede elegir cuántos eran
     const tablasCuad = () => SS.bonosParaElegir(defs).filter(b => nCuadrilla(b) && (b.tramos || []).length);
     const tasaCuad = () => { const b = tablasCuad()[0]; return b ? tasa(b) : 1; };
     const sinTabla = f => !f.tipo && f.ops.length > 0 && !f.ops[0].tramo && f.c.cantidad > 0 && !SS.bonoPorEtapa(f.ops[0].def) && tablasCuad().length > 0;
-    const promSuelto = f => { const d = SS.diasBombeo(f.mes); return d > 0 ? f.c.cantidad * tasaCuad() / d : 0; };
+    const tablaDe = f => f.cu ? tablasCuad().find(b => nCuadrilla(b) === f.cu) : null;
     const parecida = (f, o) => {
+      const b = tablaDe(f);
+      if (b) {
+        const v = f.ops[0].def.valor, ts = b.tramos.filter(t => t.valor > 0).sort((a, c) => a.valor - c.valor), abajo = ts.filter(t => t.valor <= v).pop(), arriba = ts.find(t => t.valor > v), tr = t => `${fmtPesos(t.valor)} (${rango(t)} h por día)`;
+        return `<p class="bn-dice">Pagaron ${fmtPesos(v)} la hora. En la tabla de ${f.cu} personas${estimada(b) ? ', que es estimada,' : ''} ${abajo && arriba ? `queda entre ${tr(abajo)} y ${tr(arriba)}` : abajo ? `pasa el valor más alto: ${tr(abajo)}` : `no llega al valor más bajo: ${tr(arriba)}`}. No es de ningún tramo, así que ese mes usaron otro valor. No se cuenta como diferencia.</p>`;
+      }
       const val = f.ops[0].def.valor, m = o.prom ? tablasCuad().map(b => ({ b, t: nivel(b, o.prom) })).filter(x => x.t).sort((a, b) => Math.abs(a.t.valor - val) - Math.abs(b.t.valor - val))[0] : null;
       return `<p class="bn-dice">La cuadrilla no se puede deducir: ${fmtPesos(val)} la hora no es de ninguna de tus tablas.${m ? ` Con ${n1(o.prom)} h por día, el valor más parecido es el de ${esc(nCuad(m.b))} personas (${fmtPesos(m.t.valor)}${estimada(m.b) ? ', estimado' : ''}).` : ''} Elegí cuántos eran y te muestro la diferencia.</p>`;
     };
@@ -331,10 +339,9 @@
         const o = Object.assign({}, f.eleg || f.ops[0]), l = lugares(f.mes), d = SS.diasBombeo(f.mes), pr = d > 0 ? o.cantidad * tasa(o.def) / d : 0;
         const suelto = sinTabla(f);
         if (suelto) { o.eq = (f.c.cantidad || o.cantidad) * tasaCuad(); o.prom = d > 0 ? o.eq / d : 0; } else if (o.tramo && pr >= o.tramo.desde && pr <= techo(o.def, o.tramo)) o.prom = pr;
-        o.dias = d;
-        // si eligió otro tramo, el promedio pasa a ese tramo y los días se acomodan
-        if (suelto && o.tramo && o.prom) { const p = Math.min(techo(o.def, o.tramo), Math.max(o.tramo.desde, o.prom)); if (p !== o.prom) { o.prom = p; o.dias = o.eq / p; o.ajus = true; } }
-        return h + `<div class="bn-parte"><div class="bn-lugs">${l.length ? l.map(x => `<span class="bn-lug">📍 ${esc(x.lugar || 'Sin lugar cargado')} <small>${x.fechas}</small></span>`).join('') : '<span class="sub">No tenés días de pozo cargados ese mes.</span>'}</div>${suelto || (f.ops[0].tramo && nCuadrilla(f.ops[0].def)) ? `<div class="bn-cu"><span>¿Cuántos eran?</span>${suelto ? `<button type="button" class="chip${f.eleg ? '' : ' on'}" data-cuad="${i}|x|0" aria-pressed="${!f.eleg}">No sé</button>` : ''}${chipsCuad(i + '|x', o)}</div>` : ''}${tira(o, suelto && f.eleg ? i + '|x' : '')}${SS.bonoPorEtapa(o.def) ? cuentaEtapa(o, f) : cuentaDe(o, f, f.eleg ? { def: o.def } : null)}${formula(o)}${f.eleg ? noCoincide(f) : suelto ? parecida(f, o) : ''}</div></div>`;
+        o.dias = d; if (suelto) o.cu = f.cu;
+        const tc = suelto && tablaDe(f);
+        return h + `<div class="bn-parte"><div class="bn-lugs">${l.length ? l.map(x => `<span class="bn-lug">📍 ${esc(x.lugar || 'Sin lugar cargado')} <small>${x.fechas}</small></span>`).join('') : '<span class="sub">No tenés días de pozo cargados ese mes.</span>'}</div>${suelto || (f.ops[0].tramo && nCuadrilla(f.ops[0].def)) ? `<div class="bn-cu"><span>¿Cuántos eran?</span>${suelto ? `<button type="button" class="chip${tc ? '' : ' on'}" data-cuad="${i}|x|0" aria-pressed="${!tc}">No sé</button>` : ''}${chipsCuad(i + '|x', tc ? { def: tc } : o)}</div>` : ''}${tc ? tira({ def: tc, tramo: {} }) : tira(o)}${SS.bonoPorEtapa(o.def) ? cuentaEtapa(o, f) : cuentaDe(o, f, f.eleg ? { def: o.def } : null)}${formula(o)}${f.eleg ? noCoincide(f) : suelto ? parecida(f, o) : ''}</div></div>`;
       }
       const ed = f.editar || !f.ya, n = f.partes.filter(x => x.on).length;
       f.partes.forEach((x, j) => {
@@ -436,19 +443,18 @@
       const cu = t('cuad');
       if (cu) {
         // una cuadrilla que no estaba en tus tablas se suma con los valores estimados
-        const id = cu.dataset.cuad.split('|')[2]; if (id !== '0' && !defs.some(b => String(b.id) === id)) { const n = SS.cuadrillasQueFaltan(defs).find(b => String(b.id) === id); if (n) defs.push(n); }
+        const id = cu.dataset.cuad.split('|')[2], fx = cu.dataset.cuad.split('|')[1] === 'x' && filas[cu.dataset.cuad.split('|')[0]];
+        if (fx && sinTabla(fx)) { const b = tablasCuad().find(x => String(x.id) === id), n = b ? nCuadrilla(b) : 0; if (n === fx.cu) return; fx.cu = n; fx.ya = false; return repintar(); }
+        if (!defs.some(b => String(b.id) === id)) { const n = SS.cuadrillasQueFaltan(defs).find(b => String(b.id) === id); if (n) defs.push(n); }
         if (cu.dataset.cuad.split('|')[1] === 'x') {
-          const f = filas[cu.dataset.cuad.split('|')[0]], o = f.ops[0], def = defs.find(b => String(b.id) === id), tramo = def && (o.tramo ? def.tramos.find(q => q.desde === o.tramo.desde) : nivel(def, promSuelto(f)));
-          if (id === '0') { if (!f.eleg) return; f.eleg = null; f.ya = false; return repintar(); }
+          const f = filas[cu.dataset.cuad.split('|')[0]], o = f.ops[0], def = defs.find(b => String(b.id) === id), tramo = def && def.tramos.find(q => q.desde === o.tramo.desde);
           if (!def || (f.eleg || o).def === def) return;
-          if (def !== o.def && !tramo) return SS.toast(o.tramo ? 'Esa tabla no tiene el tramo de ' + rango(o.tramo) + ' h' : 'Cargá en el calendario los días de pozo de ese mes para saber el tramo', true);
+          if (def !== o.def && !tramo) return SS.toast('Esa tabla no tiene el tramo de ' + rango(o.tramo) + ' h', true);
           f.eleg = def === o.def ? null : { def, tramo, cantidad: o.cantidad }; f.ya = false; return repintar();
         }
       }
       if (cu) { const [f, x] = parte(cu.dataset.cuad); tocar(f); x.mano = true; x.def = defs.find(b => String(b.id) === cu.dataset.cuad.split('|')[2]); calcular(f); return repintar(); }
-      const tr = t('tramo');
-      if (tr && tr.dataset.tramo.split('|')[1] === 'x') { const [i, , d] = tr.dataset.tramo.split('|'), f = filas[i]; f.eleg = Object.assign({}, f.eleg, { tramo: f.eleg.def.tramos.find(q => q.desde === Number(d)) }); f.ya = false; return repintar(); }
-      if (tr) { const [f, x] = parte(tr.dataset.tramo); if (x.r) x.def = x.r.def; tocar(f); x.mano = true; x.desde = Number(tr.dataset.tramo.split('|')[2]); x.prom = 0; calcular(f); return repintar(); }
+      const tr = t('tramo'); if (tr) { const [f, x] = parte(tr.dataset.tramo); if (x.r) x.def = x.r.def; tocar(f); x.mano = true; x.desde = Number(tr.dataset.tramo.split('|')[2]); x.prom = 0; calcular(f); return repintar(); }
       const sp = t('sep');
       if (sp) {
         const [f, x] = parte(sp.dataset.sep), antes = f.partes; f.sep = Object.assign({}, f.sep, { [x.lugar]: !!x.separa });
@@ -465,7 +471,7 @@
         x.on = !x.on; f.partes.forEach(y => { y.prom = 0; y.desde = null; y.mano = false; }); calcular(f); return repintar();
       }
       const ok = e.target.closest('[data-ok]'); if (!ok) return;
-      const van = filas.filter(f => pendiente(f) && (!ok.dataset.ok || f.mes === ok.dataset.ok)), sel = van.map(f => f.est ? { f, ls: f.partes.filter(x => x.on && x.r).map(x => ({ o: x.r, nota: `${x.mano ? 'Elegido' : 'Deducido'} en ${etiqueta(x)}: ${n1(x.r.prom)} h por día, ${SS.fmtN(r2(x.r.dias))} días` })) } : { f, ls: [{ o: f.eleg || f.ops[0], nota: f.eleg ? ELEGIDA : 'Según el recibo' }] });
+      const van = filas.filter(f => pendiente(f) && (!ok.dataset.ok || f.mes === ok.dataset.ok)), sel = van.map(f => f.est ? { f, ls: f.partes.filter(x => x.on && x.r).map(x => ({ o: x.r, nota: `${x.mano ? 'Elegido' : 'Deducido'} en ${etiqueta(x)}: ${n1(x.r.prom)} h por día, ${SS.fmtN(r2(x.r.dias))} días` })) } : { f, ls: [{ o: f.eleg || f.ops[0], nota: f.eleg ? ELEGIDA : f.cu && !f.tipo ? `Cuadrilla de ${f.cu}, elegida por vos` : 'Según el recibo' }] });
       SS.conBoton(ok, async () => {
         // lo que había de ese tipo de bono en ese mes se reemplaza, así no se suma dos veces
         const quedan = (perfil.bonos || []).filter(b => !van.some(f => f.mes === b.mes && f.tipo === esMontaje(nombreDe(b))));
