@@ -499,6 +499,8 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
       await SS.estado.guardarSACPrueba(SS.reciboInterpretar(L), 'aguinaldo-ejemplo.pdf');
     });
     await w.waitForSelector('.rc-leido'); await w.waitForTimeout(300); await foto(w, '61b-web-aguinaldo-recibo');
+    const sac = await w.evaluate(async () => { const ls = await SS.difsNetas(), x = ls.find(y => y.periodo === '2026-06S'), d = SS.deudaAcumulada(ls); return { venc: SS.desfasePago(), m: SS.mesesSAC('2026-12S'), hay: !!x, suma: !x || Math.abs(x.dif) < 500 || d.auto.concat(d.aFavor).some(y => y.periodo === '2026-06S') }; });
+    if (sac.m[0] !== (sac.venc ? '2026-06' : '2026-07') || sac.m.length !== 6 || !sac.hay || !sac.suma) throw new Error('aguinaldo en los totales: ' + JSON.stringify(sac));
     await w.click('.mesbar [data-mes="1"]'); await w.waitForFunction(() => location.hash === '#recibo?m=2026-07');
     await w.click('.mesbar [data-mes="-1"]'); await w.waitForFunction(() => location.hash === '#recibo?m=2026-06S');
     await u.goto(B + '#recibo?m=2026-06S'); await u.waitForSelector('.rc-leido'); await u.waitForTimeout(300); await foto(u, '61c-aguinaldo');

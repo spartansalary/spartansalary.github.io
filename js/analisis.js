@@ -379,7 +379,7 @@
     const v = SS.pintar('vacaciones', 'Vacaciones y aguinaldo', 'Antigüedad: ' + antTxt + (ingreso ? ' (ingreso ' + ingreso.slice(5, 7) + '/' + ingreso.slice(0, 4) + ')' : ''), '<div id="va"><div class="esqueleto" style="height:300px"></div></div>');
     const cont = v.querySelector('#va');
     // aguinaldo: 50% de la mejor remuneración mensual del semestre; vacaciones: (fijo + promedio de extras) / 25 por día
-    const sem = new Date().getMonth() < 6 ? 1 : 2, desdeSem = anio + (sem === 1 ? '-01' : '-07');
+    const sem = new Date().getMonth() < 6 ? 1 : 2, desdeSem = SS.mesesSAC(anio + (sem === 1 ? '-06S' : '-12S'))[0];
     let ag = null, M6 = [];
     try { const M = await meses(desdeSem, 6); const mejor = M.slice().sort((a, b) => b.rem - a.rem)[0]; ag = { monto: mejor.rem / 2, mes: mejor }; } catch (_) { }
     try { M6 = (await meses(masMeses(SS.mesISO(), -5), 6)).filter(m => m.dias > 0); } catch (_) { }
