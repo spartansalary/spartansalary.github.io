@@ -703,6 +703,23 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await u.click('.hoja [data-cerrar]');
   });
 
+  await paso('bonos según la cuadrilla elegida: se corrige aunque cierre justo, y falta la de menos gente', async () => {
+    await u.goto(B + '#inicio');
+    await u.evaluate(async () => {
+      const t = (a, b, c) => ({ desde: a, hasta: b, valor: c }), cu = (n, v) => ({ id: 9000 + n, nombre: 'Cuadrilla de ' + n, unidad: 'horas', como: 'Mi turno cobra la mitad', tramos: [t(12, 13.99, v), t(14, 15.99, v + 500)] });
+      SS.D().perfil = await SS.api('guardarPerfil', { misBonos: [cu(15, 2300), cu(16, 2000)], bonos: [] });
+      for (const r of await SS.api('recibos')) await SS.api('borrarRecibo', r.periodo);
+      SS.D().recibos = await SS.api('guardarRecibo', { periodo: '2026-07', bruto: 5e6, neto: 4e6, horas: {}, montos: {}, cantidades: {}, conceptos: [{ k: 'bonos', g: 'rem', nombre: 'Bono productividad (pp)', monto: 100000, cantidad: 40 }] }, {});
+    });
+    await u.goto(B + '#bonos'); await u.waitForSelector('#bnc [data-cuad]');
+    const ch = await u.$$eval('#bnc [data-cuad]', x => x.map(y => y.textContent + (y.classList.contains('on') ? '*' : ''))); if (ch.join() !== '14,15,16*,17') throw new Error('cuadrillas: ' + ch);
+    await u.click('#bnc [data-cuad$="|2601614"]'); const tx = await u.$eval('#bnc .bn-ojo', x => x.textContent); if (!/faltan/.test(tx) || !/estimados/.test(tx)) throw new Error(tx);
+    await u.click('#bnc [data-ok]'); await u.waitForFunction(() => /Todo guardado/.test(document.querySelector('#bnc').textContent), null, { timeout: 20000 });
+    const b = await u.evaluate(() => SS.D().perfil.bonos.concat(SS.D().perfil.misBonos.filter(x => x.id === 2601614).map(x => x.tramos[1].valor))); if (b.length !== 2 || b[0].tipo !== 'u:2601614' || b[0].cantidad !== 40 || !(b[1] > 2800)) throw new Error(JSON.stringify(b));
+    await u.goto(B + '#inicio'); await u.goto(B + '#bonos'); await u.waitForSelector('#bnc .chip.on'); if (await u.$('#bnc [data-ok]') || await u.$eval('#bnc .bn-cu .chip.on', x => x.textContent) !== '14') throw new Error('no quedó elegida');
+    await u.goto(B + '#cargar?f=2026-07-10'); await u.waitForSelector('[data-bono]'); await u.click('[data-bono]'); await u.waitForSelector('.hoja [data-bt]');
+    const op = await u.$$eval('.hoja [data-bt] b', x => x.map(y => y.textContent).slice(0, 4)); if (op.join() !== 'Cuadrilla de 13,Cuadrilla de 14,Cuadrilla de 15,Cuadrilla de 16') throw new Error('cargar día: ' + op);
+  });
   await browser.close(); srv.close();
   console.log(errores.length ? '\nERRORES:\n' + errores.join('\n') : '\nSin errores');
   process.exit(errores.length ? 1 : 0);

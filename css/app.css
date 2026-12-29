@@ -1679,3 +1679,4 @@ a.bn-d { text-decoration: none; } a.bn-d.vacio { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .ch-b[data-paso] { animation: none; } }
 .bn-tr.mon { grid-template-columns: repeat(3, 1fr); } .bn-dice { margin: 10px 0 0; font-size: 13px; line-height: 1.5; color: var(--tx2); }
 .bn-tot small { display: block; max-width: 250px; margin: 2px 0; white-space: normal; font-size: 11.5px; color: var(--tx3); }
+.bn-lugs + .bn-cu { margin: 10px 0 12px; } .bn-parte > .bn-cu .chip { cursor: pointer; min-height: 34px; font-family: inherit; }

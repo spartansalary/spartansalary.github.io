@@ -434,8 +434,8 @@
     function nomBono(t) { const u = /^u:/.test(t) && ((SS.D().perfil || {}).misBonos || []).find(x => 'u:' + x.id === t); return u ? u.nombre : BONO_N[t] || t; }
     async function guardarBonos(bonos) { SS.D().perfil = Object.assign({}, SS.D().perfil, await SS.api('guardarPerfil', { bonos })); }
     function agregarBono() {
-      const mios = (SS.D().perfil || {}).misBonos || [];
-      let tipo = mios.length ? 'u:' + mios[0].id : 'desmontaje', cant = 1;
+      const cargados = (SS.D().perfil || {}).misBonos || [], mios = SS.bonosParaElegir(cargados);
+      let tipo = mios.length ? 'u:' + (cargados[0] || mios[0]).id : 'desmontaje', cant = 1;
       const def = () => mios.find(x => 'u:' + x.id === tipo);
       const opciones = mios.map(b => ['u:' + b.id, b.nombre, b.como || (b.tramos && b.tramos.length ? 'Valor por ' + (b.unidad || 'unidad') + ' según tu tabla' : 'Valor fijo por ' + (b.unidad || 'unidad'))])
         .concat(Object.entries(BONO_N).map(([k, n]) => [k, n, k === 'productividad' ? 'Valor que carga el administrador' : 'Por cada montaje o desmontaje']));
@@ -472,6 +472,8 @@
           const pr = h.querySelector('[name=bprom]') ? SS.numAR(h.querySelector('[name=bprom]').value) : null;
           nuevo = { mes: nuevo.mes, tipo, cantidad: c, promedio: pr == null ? '' : pr };
         }
+        // una cuadrilla que no estaba en sus tablas se guarda con los valores estimados
+        if (def() && !cargados.includes(def())) { const misBonos = cargados.concat([def()]); if (misBonos.length > 10) throw new Error('Tenés más de 10 bonos en Mi perfil. Borrá alguno que no uses y probá de nuevo.'); SS.D().perfil = Object.assign({}, SS.D().perfil, { misBonos }, await SS.api('guardarPerfil', { misBonos })); }
         // las etapas se pueden ir cargando día por día: se suman en un solo renglón del mes
         const hay = ((SS.D().perfil || {}).bonos || []).slice(), j = SS.bonoPorEtapa(def()) ? hay.findIndex(b => b.mes === nuevo.mes && b.tipo === tipo && !b.nota) : -1;
         if (j >= 0) hay[j] = Object.assign({}, hay[j], { cantidad: Math.round((hay[j].cantidad + nuevo.cantidad) * 100) / 100 }); else hay.push(nuevo);

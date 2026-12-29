@@ -62,6 +62,14 @@ t('antigüedad por fecha de ingreso y bono productividad por categoría', () => 
   assert.equal(ix.antiguedad, 20000); assert.equal(ix.bonos[0], 2000);
   const v = M.sueldoDe('2026-10', 'V', cfg, { antiguedadAnios: 2, bonos }); assert.equal(v.antiguedad, 8000); assert.equal(v.bonos[0], 1000);
 });
+t('de corrido de noche: el día de 24 h va entero al 50%; después de un franco trabajado no se paga el descanso', () => {
+  const T = (d, h) => ({ desde: d, hasta: h, tipo: 'trabajo' }), D = { desde: '10:00', hasta: '18:00', tipo: 'descanso' }, n = (f, tr) => ({ fecha: f, clase: 'pozo', turno: 'noche', alojamiento: 'hotel', tramos: tr });
+  const r = M.calcularMes('2026-03', [n('2026-03-15', [T('16:00', '00:00')]), n('2026-03-16', [T('00:00', '00:00')]), n('2026-03-17', [T('00:00', '10:00'), D, T('18:00', '00:00')])], { basico: 1, viandas: {} }, []);
+  assert.deepEqual(r.dias.map(d => [d.normales, d.e50, d.e50n]), [[4, 4, 0], [0, 15, 9], [8, 6, 2]]);
+  const b = c => M.calcularMes('2026-03', [{ fecha: '2026-03-10', clase: c, turno: 'dia', alojamiento: 'casa', tramos: [T('00:00', '00:00')] }, { fecha: '2026-03-11', clase: 'normal', turno: 'dia', alojamiento: 'casa', tramos: [T('07:00', '12:00'), T('13:00', '17:00')] }], { basico: 1, viandas: {} }, c === 'feriado' ? ['2026-03-10'] : []).liquidacion;
+  assert.equal(b('franco_trabajado').descansoCorto.total, 0); assert.equal(b('franco_trabajado').horas.e50, 1);
+  assert.equal(b('feriado').descansoCorto.total, 7);
+});
 t('mutual: 3 % de remunerativo + Vaca Muerta + viandas + sumas del acta', () => {
   const m = M.descuentos({ remunerativo: 1000000, baseMutualNR: 200000 }, { asigVacaMuerta: 100000 }).items.find(x => x.k === 'mutual');
   assert.equal(m.base, 1300000); assert.equal(m.monto, 39000);

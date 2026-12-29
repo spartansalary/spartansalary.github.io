@@ -293,7 +293,9 @@
     // descansos de 7 h o menos (más de 2 h entre un horario y el siguiente): se pagan al 50% (nocturnas si caen de 21 a 6)
     // si lo que sigue es un día al 100% (feriado o franco), el descanso no se paga aparte
     const cien = f => dias.some(d => d.fecha === f && (d.clase === 'feriado' || d.clase === 'franco_trabajado'));
-    const dc = descansosCortos(registros || [], rg.desde, rg.hasta, null, null, cien);
+    // tampoco el que viene después de un franco trabajado: ese día ya se pagó entero al 100% y el siguiente arranca como un día normal
+    const francoTrab = f => dias.some(d => d.fecha === f && d.clase === 'franco_trabajado');
+    const dc = descansosCortos(registros || [], rg.desde, rg.hasta, null, null, (sigue, antes) => cien(sigue) || francoTrab(antes));
     dc.huecos.forEach(x => {
       let c = dias.find(d => d.fecha === x.fecha);
       if (!c) return;
@@ -370,7 +372,7 @@
     const dia0 = new Date(desde + 'T12:00:00');
     const fechaDe = k => { const d = new Date(dia0); d.setDate(d.getDate() + k); return d.toISOString().slice(0, 10); };
     const info = {}, turnos = {}; dias.forEach(d => { info[d.fecha] = d; }); registros.forEach(r => { turnos[r.fecha] = r; });
-    const cortos = huecos.map(x => x.b), sale = {};
+    const cortos = huecos.map(x => x.b), sale = {}, normN = {};
     let cuota = 8, fin = null;
     corridos(registros, desde).forEach(s => {
       if (fin == null || s.a - fin > 2 + 1e-9 || cortos.some(x => Math.abs(x - s.a) < 1e-6)) cuota = cortos.some(x => Math.abs(x - s.a) < 1e-6) ? 0 : 8;
@@ -380,13 +382,22 @@
         const k = Math.floor(x / 24 + 1e-9), f = fechaDe(k), p = x - k * 24, d = info[f] || turnos[f] || {};
         if (d.clase === 'feriado' || d.clase === 'franco_trabajado') continue;
         const w = VENTANAS[d.turno] || VENTANAS.dia; if (!w.some(([c, e]) => p >= c - 1e-9 && p + 0.25 <= e + 1e-9)) continue;
-        if (cuota > 1e-9) { cuota -= 0.25; continue; }
+        const noct = NOCHE.some(([c, e]) => solapa(p, p + 0.25, c, e) > 0);
+        if (cuota > 1e-9) { cuota -= 0.25; if (noct) normN[f] = (normN[f] || 0) + 0.25; continue; }
         if (!info[f]) continue;
         const o = sale[f] = sale[f] || { fecha: f, dia: 0, noct: 0 };
-        if (NOCHE.some(([c, e]) => solapa(p, p + 0.25, c, e) > 0)) o.noct += 0.25; else o.dia += 0.25;
+        if (noct) o.noct += 0.25; else o.dia += 0.25;
       }
     });
-    return Object.keys(sale).sort().map(f => sale[f]);
+    // de noche el corrido corta las 8 h normales entre dos días: el día que se trabajó de corrido va entero al 50% y las que quedan
+    // normales son las del último, que es cuando descansó. Son las mismas horas en total, solo cambia en qué día figuran.
+    const sig = f => { const d = new Date(f + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
+    Object.keys(sale).sort().forEach(f => {
+      let g = f; while (sale[sig(g)]) g = sig(g);
+      if (g === f || !normN[f] || (info[f] || {}).alojamiento !== (info[g] || {}).alojamiento) return;
+      const n = Math.min(normN[f], sale[g].noct); sale[f].noct += n; sale[g].noct -= n; normN[f] -= n;
+    });
+    return Object.keys(sale).sort().map(f => sale[f]).filter(x => x.dia + x.noct > 1e-9);
   }
 
   /** Descansos cortos entre turnos: los huecos de más de 2 h y hasta 7 h entre el fin de un horario y el comienzo del siguiente (aunque sea de otro día). */
@@ -416,7 +427,7 @@
       const g = seg[i].a - fin;
       // un corte de 2 h justas de día es el almuerzo; de noche (21 a 6) es un descanso corto
       const corte = g > min + 1e-9 || (g >= min - 1e-9 && noct(fin, seg[i].a) >= g - 1e-9);
-      if (corte && g <= max + 1e-9 && !(noSePaga && noSePaga(fechaDe(Math.floor(seg[i].a / 24 + 1e-9))))) { const f = fechaDe(Math.floor(fin / 24 + 1e-9)); porDia[f] = (porDia[f] || 0) + g; huecos.push({ fecha: f, a: fin, b: seg[i].a }); }
+      if (corte && g <= max + 1e-9 && !(noSePaga && noSePaga(fechaDe(Math.floor(seg[i].a / 24 + 1e-9)), fechaDe(Math.floor((fin - 1e-6) / 24))))) { const f = fechaDe(Math.floor(fin / 24 + 1e-9)); porDia[f] = (porDia[f] || 0) + g; huecos.push({ fecha: f, a: fin, b: seg[i].a }); }
       fin = Math.max(fin, seg[i].b);
     }
     const lista = Object.keys(porDia).sort().filter(f => porDia[f] <= max + 1e-9).map(f => ({ fecha: f, horas: r2(porDia[f]) }));

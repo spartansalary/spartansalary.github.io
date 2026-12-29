@@ -87,6 +87,24 @@
   SS.lugaresDelMes = mes => lugares(mes).filter(x => x.lugar).map(x => x.lugar + ' (' + x.fechas + ')').join(' · ');
   /** Las tablas se llaman solo por la cantidad de gente ("Cuadrilla de 16"): el lugar sale de los días cargados, no de la operadora. */
   const corto = n => String(n || '').replace(/^Productividad cuadrilla (\d+)\b.*$/i, 'Cuadrilla de $1');
+  const nCuadrilla = b => Number((/^Cuadrilla de (\d+)$/.exec(b.nombre) || [])[1]) || 0;
+  /** Tablas de las cuadrillas que faltan (una persona menos, una más y las del medio), estimadas con la relación que hay entre
+      las tablas cargadas: con una persona menos, cada hora vale alrededor de un 15 % más. */
+  SS.cuadrillasQueFaltan = defs => {
+    const hay = (defs || []).filter(b => nCuadrilla(b) && (b.tramos || []).length).sort((a, b) => nCuadrilla(a) - nCuadrilla(b)); if (!hay.length) return [];
+    const rs = []; hay.forEach((b, i) => { const c = hay[i + 1]; if (c && nCuadrilla(c) === nCuadrilla(b) + 1) b.tramos.forEach(t => { const u = c.tramos.find(x => x.desde === t.desde); if (u && u.valor > 0) rs.push(t.valor / u.valor); }); });
+    const razon = rs.length ? rs.reduce((a, b) => a + b, 0) / rs.length : 1.15, out = [];
+    for (let n = Math.max(1, nCuadrilla(hay[0]) - 1); n <= nCuadrilla(hay[hay.length - 1]) + 1; n++) {
+      if (hay.some(b => nCuadrilla(b) === n)) continue;
+      const base = hay.slice().sort((a, b) => Math.abs(nCuadrilla(a) - n) - Math.abs(nCuadrilla(b) - n))[0], k = Math.pow(razon, nCuadrilla(base) - n);
+      out.push(Object.assign({}, base, { id: 2601600 + n, nombre: 'Cuadrilla de ' + n, como: ('Estimada con la de ' + nCuadrilla(base) + ': corregila cuando tengas la tabla.' + (tasa(base) === 2 ? ' Mi turno cobra la mitad' : '')), tramos: base.tramos.map(t => Object.assign({}, t, { valor: Math.round(t.valor * k) })) }));
+    }
+    return out;
+  };
+  /** Los bonos para elegir en una lista: primero las cuadrillas en orden (con las que faltan) y después el resto. */
+  SS.bonosParaElegir = defs => { const cs = defs.filter(nCuadrilla).concat(SS.cuadrillasQueFaltan(defs)).sort((a, b) => nCuadrilla(a) - nCuadrilla(b)); return cs.concat(defs.filter(b => !nCuadrilla(b))); };
+  const estimada = b => /^Estimada/i.test((b && b.como) || '');
+  const ELEGIDA = 'Cuadrilla elegida por vos';
   SS.nombresBonos = () => {
     const pf = (SS.estado.datos || {}).perfil;
     if (!pf || !(pf.misBonos || []).some(b => corto(b.nombre) !== b.nombre)) return false;
@@ -122,7 +140,7 @@
       const def = (pf.misBonos || []).find(x => 'u:' + x.id === b.tipo); if (!def || esMontaje(def.nombre) !== !!montaje) return '';
       const n = leerNota(b), t = (def.tramos || []).find(x => x.desde === Number(b.promedio)); if (n && n.lugar) conLugar = true;
       const porDia = montaje ? t && SS.montajePorDias(def) ? ` · se tomó que duró ${SS.duracion(t)}` : '' : n && n.dias > 0 ? ` · promedio ${n1(b.cantidad * tasa(def) / n.dias)} h bombeadas por día (deducido)` : t && def.tramos.length > 1 ? ` · tramo de ${rango(t)} h por día` : '';
-      return `${n && n.lugar ? n.lugar + ' · ' : ''}${montaje ? '' : corto(def.nombre) + ': '}${SS.fmtN(r2(b.cantidad))}${montaje ? SS.montajePorDias(def) ? (b.cantidad === 1 ? ' día' : ' días') : '' : SS.bonoPorEtapa(def) ? ' etapas' : ' h'} × ${fmtPesos(valorU(def, b))}${porDia}`;
+      return `${n && n.lugar ? n.lugar + ' · ' : ''}${montaje ? '' : corto(def.nombre) + ': '}${SS.fmtN(r2(b.cantidad))}${montaje ? SS.montajePorDias(def) ? (b.cantidad === 1 ? ' día' : ' días') : '' : SS.bonoPorEtapa(def) ? ' etapas' : ' h'} × ${fmtPesos(valorU(def, b))}${porDia}${!montaje && estimada(def) ? ' · valor estimado' : ''}`;
     }).filter(Boolean);
     const l = !montaje && !conLugar && SS.lugaresDelMes(mes);
     return l ? ls.concat(['Lugar: ' + l]) : ls;
@@ -165,7 +183,10 @@
         if (!tipo && !ops.length && c.cantidad > 0) { const valor = Math.round(c.monto / c.cantidad); if (valor > 0 && Math.abs(c.monto - valor * c.cantidad) < 0.05) ops.push({ def: porEtapa ? defEtapa(valor) : { id: 8e9 + valor, nombre: 'Productividad ' + fmtPesos(valor) + ' la hora', unidad: 'horas de bombeo', como: 'Deducido de tus recibos', criterio: '', valor, tramos: [] }, tramo: null, cantidad: c.cantidad, nueva: !defs.some(b => b.id === 8e9 + valor) }); }
         // un montaje guardado con un valor suelto pasa a la escala por días que duró
         if (tipo && ya && ops.length && ops[0].tramo && !deEse.some(b => ops.some(o => 'u:' + o.def.id === b.tipo && o.tramo && o.tramo.desde === Number(b.promedio)))) ya = false;
-        filas.push({ mes: r.periodo, c, tipo, ops, ya, guardado: ya ? deEse : [], est: !tipo && !ops.length && !porEtapa });
+        // la persona eligió otra cuadrilla que la que explica el importe: se respeta y la diferencia queda a la vista
+        let eleg = null;
+        if (!tipo && ops.length && ops[0].tramo && deEse.length === 1 && (deEse[0].nota || '') === ELEGIDA) { const def = defDe(deEse[0]), tr = def && (def.tramos || []).find(t => t.desde === Number(deEse[0].promedio)); if (tr) { eleg = { def, tramo: tr, cantidad: c.cantidad > 0 ? c.cantidad : deEse[0].cantidad }; ya = true; } }
+        filas.push({ mes: r.periodo, c, tipo, ops, ya, eleg, guardado: ya ? deEse : [], est: !tipo && !ops.length && !porEtapa });
       });
     });
     const volver = '<a class="btn sec" href="#perfil?ver=bonos">Mis tablas de bonos</a>';
@@ -246,18 +267,20 @@
       return `<div class="bn-g">${dato(delR ? 'r' : 'd', 'Tus etapas', n1(o.cantidad), 'las que te pagan', delR ? 'Es la cantidad que figura en el recibo.' : `${fmtPesos(f.c.monto)} ÷ ${fmtPesos(o.def.valor)} por etapa.`)}${x2 === 2 ? dato('d', 'Total de etapas', n1(o.cantidad * 2), 'entre los dos turnos', 'Tus etapas por 2, porque cada turno cobra la mitad.') : ''}${o.dias ? dato('d', 'Por día', n1(o.cantidad / o.dias), 'etapas para vos', `${n1(o.cantidad)} etapas ÷ ${n1(o.dias)} días de pozo cargados en el calendario.`) + dato('c', 'Días', n1(o.dias), 'de pozo', 'Son los días de pozo que cargaste en el calendario.') : ''}${dato('c', 'Valor etapa', fmtPesos(o.def.valor), 'fijo', 'Es el valor que cargaste en ' + o.def.nombre + '.')}</div><p class="bn-info" hidden></p>`;
     };
     const formula = o => { const val = o.tramo ? o.tramo.valor : o.def.valor; return `<p class="bn-cta">${SS.fmtN(r2(o.cantidad))} ${SS.bonoPorEtapa(o.def) ? 'etapas' : 'h'} × ${fmtPesos(val)} = <b>${fmtPesos(o.cantidad * val)}</b></p>`; };
+    const chipsCuad = (id, o) => SS.bonosParaElegir(defs).filter(b => !esMontaje(b.nombre) && (b.tramos || []).length).map(b => `<button type="button" class="chip${o && o.def.id === b.id ? ' on' : ''}" data-cuad="${id}|${b.id}" aria-pressed="${!!(o && o.def.id === b.id)}">${esc(nCuad(b))}</button>`).join('');
+    const noCoincide = f => { const e = f.eleg, da = e.cantidad * e.tramo.valor, dif = r2(da - f.c.monto); return `<p class="bn-ojo">⚠ Con ${esc(nCuad(e.def))} personas serían ${fmtPesos(da)} y te pagaron ${fmtPesos(f.c.monto)}: ${dif > 0 ? 'faltan' : 'pagaron de más'} ${fmtPesos(Math.abs(dif))}. Lo que pagaron es justo la tabla de ${esc(nCuad(f.ops[0].def))}.${estimada(e.def) ? ' Los valores de la cuadrilla de ' + esc(nCuad(e.def)) + ' son estimados.' : ''}</p>`; };
     const productividad = (f, i) => {
-      const estado = !f.est && !f.ops.length ? f.ya ? '<span class="bn-est ok">Cargado por vos</span>' : '<span class="bn-est mal">Sin explicar</span>' : f.est ? f.listo ? '<span class="bn-est ap">Aproximado</span>' : '<span class="bn-est mal">Sin explicar</span>' : '<span class="bn-est ok">Cierra justo</span>';
+      const estado = f.eleg ? '<span class="bn-est mal">No coincide con el recibo</span>' : !f.est && !f.ops.length ? f.ya ? '<span class="bn-est ok">Cargado por vos</span>' : '<span class="bn-est mal">Sin explicar</span>' : f.est ? f.listo ? '<span class="bn-est ap">Aproximado</span>' : '<span class="bn-est mal">Sin explicar</span>' : '<span class="bn-est ok">Cierra justo</span>';
       let h = `<div class="bn-sec" data-sec="${i}"><div class="bn-st"><b>Productividad</b>${estado}<b class="num bn-m">${fmtPesos(f.c.monto)}</b></div>${delRecibo(f.c, f)}<div class="bn-tit"><b>🔎 ${f.est ? 'La deducción' : 'De dónde sale'}</b>${f.est && f.partes.length > 1 ? '<small>cada lugar tiene su propio promedio</small>' : ''}</div>`;
       if (!f.est) {
         if (!f.ops.length) {
           const e = defs.find(SS.bonoPorEtapa);
           return h + `<div class="bn-parte">${f.ya ? `<p class="bn-cta">${esc(SS.bonosDeMes(f.mes)[0] || '')}</p>` : `<p class="sub bn-nota">Con ${fmtPesos(e.valor)} por etapa darían ${n1(f.c.monto / e.valor)} etapas, que no es un número justo. ¿Cuánto pagaban la etapa ese mes?</p><div class="ch-in"><input class="in num monto" inputmode="decimal" data-etv="${i}" placeholder="Valor de la etapa" aria-label="Valor de la etapa ese mes"><button type="button" class="btn" data-etok="${i}">Probar</button></div>`}</div></div>`;
         }
-        const o = Object.assign({}, f.ops[0]), l = lugares(f.mes), d = SS.diasBombeo(f.mes), pr = d > 0 ? o.cantidad * tasa(o.def) / d : 0;
+        const o = Object.assign({}, f.eleg || f.ops[0]), l = lugares(f.mes), d = SS.diasBombeo(f.mes), pr = d > 0 ? o.cantidad * tasa(o.def) / d : 0;
         if (o.tramo && pr >= o.tramo.desde && pr <= techo(o.def, o.tramo)) o.prom = pr;
         o.dias = d;
-        return h + `<div class="bn-parte"><div class="bn-lugs">${l.length ? l.map(x => `<span class="bn-lug">📍 ${esc(x.lugar || 'Sin lugar cargado')} <small>${x.fechas}</small></span>`).join('') : '<span class="sub">No tenés días de pozo cargados ese mes.</span>'}</div>${tira(o)}${SS.bonoPorEtapa(o.def) ? cuentaEtapa(o, f) : cuentaDe(o, f)}${formula(o)}</div></div>`;
+        return h + `<div class="bn-parte"><div class="bn-lugs">${l.length ? l.map(x => `<span class="bn-lug">📍 ${esc(x.lugar || 'Sin lugar cargado')} <small>${x.fechas}</small></span>`).join('') : '<span class="sub">No tenés días de pozo cargados ese mes.</span>'}</div>${f.ops[0].tramo && nCuadrilla(f.ops[0].def) ? `<div class="bn-cu"><span>¿Cuántos eran?</span>${chipsCuad(i + '|x', o)}</div>` : ''}${tira(o)}${SS.bonoPorEtapa(o.def) ? cuentaEtapa(o, f) : cuentaDe(o, f, f.eleg ? { def: o.def } : null)}${formula(o)}${f.eleg ? noCoincide(f) : ''}</div></div>`;
       }
       const ed = f.editar || !f.ya, n = f.partes.filter(x => x.on).length;
       f.partes.forEach((x, j) => {
@@ -266,7 +289,7 @@
         if (x.on) {
           if (ed) h += `<div class="bn-ed"><label class="bn-hs"><span>Horas bombeadas por día en este pozo</span><input class="in num" inputmode="decimal" data-prom="${id}" value="${o ? n1(o.prom) : ''}" placeholder="Ej: 17,1" aria-label="Horas bombeadas por día"></label>
             <input type="range" min="10" max="24" step="0.1" data-rg="${id}" value="${o ? Math.round(o.prom * 10) / 10 : 17}" aria-label="Mover las horas por día">
-            <div class="bn-cu" data-res="c${id}"><span>¿Cuántos eran?</span>${defs.filter(b => !esMontaje(b.nombre) && (b.tramos || []).length).map(b => `<button type="button" class="chip${o && o.def.id === b.id ? ' on' : ''}" data-cuad="${id}|${b.id}" aria-pressed="${!!(o && o.def.id === b.id)}">${esc(nCuad(b))}</button>`).join('')}</div></div>`;
+            <div class="bn-cu" data-res="c${id}"><span>¿Cuántos eran?</span>${chipsCuad(id, o)}</div></div>`;
           h += `<div data-res="r${id}">${o ? `${tira(o, ed ? id : '')}${cuentaDe(o, f, x)}${formula(o)}${ed && x.nums && o.dias > x.dias + 0.5 ? `<p class="bn-ojo">⚠ Para llegar a lo que te pagaron harían falta ${n1(o.dias)} días de bombeo, y ahí tenés cargados ${n1(x.dias)}.</p>` : ''}` : '<p class="sub bn-nota">Escribí cuántas horas se bombearon por día y la app busca el tramo.</p>'}</div>`;
         }
         h += '</div>';
@@ -356,7 +379,18 @@
       }
       const cb = t('cambiar'); if (cb) { editar(filas[cb.dataset.cambiar]); return repintar(); }
       const au = t('auto'); if (au) { const f = filas[au.dataset.auto]; f.partes.forEach(x => { x.prom = 0; x.desde = null; x.def = null; }); calcular(f); return repintar(); }
-      const cu = t('cuad'); if (cu) { const [f, x] = parte(cu.dataset.cuad); tocar(f); x.def = defs.find(b => String(b.id) === cu.dataset.cuad.split('|')[2]); calcular(f); return repintar(); }
+      const cu = t('cuad');
+      if (cu) {
+        // una cuadrilla que no estaba en tus tablas se suma con los valores estimados
+        const id = cu.dataset.cuad.split('|')[2]; if (!defs.some(b => String(b.id) === id)) { const n = SS.cuadrillasQueFaltan(defs).find(b => String(b.id) === id); if (n) defs.push(n); }
+        if (cu.dataset.cuad.split('|')[1] === 'x') {
+          const f = filas[cu.dataset.cuad.split('|')[0]], o = f.ops[0], def = defs.find(b => String(b.id) === id), tramo = def && def.tramos.find(q => q.desde === o.tramo.desde);
+          if (!def || (f.eleg || o).def === def) return;
+          if (def !== o.def && !tramo) return SS.toast('Esa tabla no tiene el tramo de ' + rango(o.tramo) + ' h', true);
+          f.eleg = def === o.def ? null : { def, tramo, cantidad: o.cantidad }; f.ya = false; return repintar();
+        }
+      }
+      if (cu) { const [f, x] = parte(cu.dataset.cuad); tocar(f); x.def = defs.find(b => String(b.id) === cu.dataset.cuad.split('|')[2]); calcular(f); return repintar(); }
       const tr = t('tramo'); if (tr) { const [f, x] = parte(tr.dataset.tramo); if (x.r) x.def = x.r.def; tocar(f); x.desde = Number(tr.dataset.tramo.split('|')[2]); x.prom = 0; calcular(f); return repintar(); }
       const sp = t('sep');
       if (sp) {
@@ -374,13 +408,13 @@
         x.on = !x.on; f.partes.forEach(y => { y.prom = 0; y.desde = null; }); calcular(f); return repintar();
       }
       const ok = e.target.closest('[data-ok]'); if (!ok) return;
-      const van = filas.filter(f => pendiente(f) && (!ok.dataset.ok || f.mes === ok.dataset.ok)), sel = van.map(f => f.est ? { f, ls: f.partes.filter(x => x.on && x.r).map(x => ({ o: x.r, nota: `Deducido en ${etiqueta(x)}: ${n1(x.r.prom)} h por día, ${SS.fmtN(r2(x.r.dias))} días` })) } : { f, ls: [{ o: f.ops[0], nota: 'Según el recibo' }] });
+      const van = filas.filter(f => pendiente(f) && (!ok.dataset.ok || f.mes === ok.dataset.ok)), sel = van.map(f => f.est ? { f, ls: f.partes.filter(x => x.on && x.r).map(x => ({ o: x.r, nota: `Deducido en ${etiqueta(x)}: ${n1(x.r.prom)} h por día, ${SS.fmtN(r2(x.r.dias))} días` })) } : { f, ls: [{ o: f.eleg || f.ops[0], nota: f.eleg ? ELEGIDA : 'Según el recibo' }] });
       SS.conBoton(ok, async () => {
         // lo que había de ese tipo de bono en ese mes se reemplaza, así no se suma dos veces
         const quedan = (perfil.bonos || []).filter(b => !van.some(f => f.mes === b.mes && f.tipo === esMontaje(nombreDe(b))));
         const bonos = quedan.concat(...sel.map(({ f, ls }) => ls.map(({ o, nota }) => ({ mes: f.mes, tipo: 'u:' + o.def.id, cantidad: o.cantidad, promedio: o.tramo ? o.tramo.desde : '', nota }))));
         if (bonos.length > 60) throw new Error('Se pueden guardar hasta 60 bonos. Borrá alguno viejo y probá de nuevo.');
-        const nuevos = van.filter(f => !f.est && f.ops[0].nueva).map(f => f.ops[0].def).filter((b, i, a) => a.findIndex(x => x.id === b.id) === i);
+        const nuevos = van.filter(f => !f.est && !f.eleg && f.ops[0].nueva).map(f => f.ops[0].def).filter((b, i, a) => a.findIndex(x => x.id === b.id) === i);
         // con la escala por días cargada, los valores sueltos de montaje que ya no usa ningún mes no hacen falta
         const escala = defs.some(SS.montajePorDias), sobra = b => escala && esMontaje(b.nombre) && !SS.montajePorDias(b) && !bonos.some(x => x.tipo === 'u:' + b.id);
         for (let i = defs.length - 1; i >= 0; i--) if (sobra(defs[i])) defs.splice(i, 1);
