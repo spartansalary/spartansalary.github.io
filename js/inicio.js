@@ -131,7 +131,7 @@
     <section class="c g4 col estado ${t && t.tipo === 'franco' ? 'es-franco' : ''}" aria-labelledby="tHoy">
       <div class="estado-cab">${anillo}<div><span class="k">${t ? (t.tipo === 'franco' ? 'De franco' : 'Trabajando') : 'Hoy'}</span><b class="h" id="tHoy">${esc(hoyTxt)}</b><div class="sub">${hoySub}</div></div></div>
       <div class="tira" aria-label="Próximos 14 días" style="margin-top:14px">${tira}</div>
-      ${totDeuda > 0 ? `<div class="aviso-deuda"><b>Te deben ${fmtPesos(totDeuda)}</b><br><span>En ${deuda.meses} ${deuda.meses === 1 ? 'mes' : 'meses'}, según tus recibos.</span> <a href="#deuda">Ver deuda</a></div>` : ''}
+      ${totDeuda > 0 ? `<div class="aviso-deuda"><b>Te deben ${fmtPesos(totDeuda)}</b><br><span>${deuda.favor ? 'En contra ' + fmtPesos(deuda.contra) + ' − a favor ' + fmtPesos(deuda.favor) : 'En ' + deuda.meses + (deuda.meses === 1 ? ' mes' : ' meses') + ', según tus recibos'}.</span> <a href="#deuda">Ver deuda</a></div>` : ''}
       ${t && t.tipo === 'trabajo' && !vac ? `<a class="btn ancho" style="margin-top:14px" href="#cargar?f=${hoy}">${cargadoHoy ? 'Editar el día de hoy' : 'Cargar el día de hoy'}</a>` : `<a class="btn sec ancho" style="margin-top:14px" href="#cargar?f=${hoy}">Cargar un día</a>`}
     </section>
     <section class="c g5" aria-labelledby="tCal">

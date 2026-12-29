@@ -122,8 +122,8 @@ t('paritaria por tramos: % sobre la base de antes, sin contar dos veces lo que y
   // la suma no remunerativa sale del remunerativo del mes
   const r = M.calcularMes('2026-08', [], Object.assign(s('2026-08'), { presentismo: 0 }), []);
   // sobre la escala de antes de la paritaria: 4 % ÷ 1,06 del remunerativo del mes
-  assert.equal(s('2026-08').paritariaNoRemEf, Math.round(4 / 1.06 * 1e6) / 1e6); assert.equal(s('2026-10').paritariaNoRemEf, Math.round(3 / 1.10 * 1e6) / 1e6);
-  assert.equal(r.liquidacion.snr.rem, Math.round(r.liquidacion.remunerativo * (Math.round(4 / 1.06 * 1e6) / 1e6) / 100 * 100) / 100);
+  assert.equal(s('2026-08').paritariaNoRemEf, 3.77); assert.equal(s('2026-10').paritariaNoRemEf, 2.73);
+  assert.equal(r.liquidacion.snr.rem, Math.round(r.liquidacion.remunerativo * 3.77 / 100 * 100) / 100);
 });
 t('un valor cargado en un mes de paritaria ya trae el aumento: no se sube dos veces', () => {
   const G = 'Paritaria de ejemplo';

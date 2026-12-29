@@ -200,6 +200,7 @@
       const ant = fParDe; fParDe = d => ant(d) * (1 + remA(periodo) / 100) / (1 + remA(d) / 100);
       // el acta fija la suma no rem. sobre la escala de antes de la paritaria (ej. 4 % de abril): sobre el sueldo del mes, que ya trae
       // los tramos remunerativos (6 % de julio), se paga 4 % ÷ 1,06 = 3,77 %.
+      // El recibo usa ese % redondeado a dos decimales (3,77 %; 2,73 %).
       const fBase = 1 + remA(periodo) / 100;
       ps.forEach(p => { if (!p.remunerativo && p.mes <= periodo && !(p.pasaAlBasico && p.pasaAlBasico <= periodo)) { nrLiq += p.pct; nrEf += p.pct / fBase; } });
     });
@@ -228,7 +229,7 @@
       periodo, categoria, sinEscala: !esc, basico, antiguedad, pazSocial, adicionalCampo,
       presentismo: val.presentismo == null ? 0.06 : val.presentismo,
       viandas: { v8: r2((val.v8 || 0) * fVia * fK('v8')), v10: r2((val.v10 || 0) * fVia * fK('v10')), desayuno: r2((val.desayuno || 0) * fVia * fK('desayuno')), merienda: r2((val.merienda || 0) * fVia * fK('merienda')), v22: r2((val.v22 || 0) * fVia * fK('v22')) },
-      noRemFijos: r2(asigVda + asigVM + noRem), paritariaNoRem: r2(noRem), paritariaNoRemPct: nrLiq, paritariaNoRemEf: Math.round(nrEf * 1e6) / 1e6, asigVdaCompFija: asigVda, bonos,
+      noRemFijos: r2(asigVda + asigVM + noRem), paritariaNoRem: r2(noRem), paritariaNoRemPct: nrLiq, paritariaNoRemEf: r2(nrEf), asigVdaCompFija: asigVda, bonos,
       asigVacaMuerta: asigVM, topePrevisional: topeDe(periodo, val.topePrevisional, valDesde.topePrevisional),
       pctSindical: val.pctSindical == null ? 2 : val.pctSindical, pctSolidario: val.pctSolidario == null ? 2 : val.pctSolidario, pctMutual: val.pctMutual == null ? 3.8 : val.pctMutual
     };
