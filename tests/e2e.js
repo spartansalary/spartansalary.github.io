@@ -765,6 +765,9 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     }
     const ch = await u.$$eval('#bnc [data-cuad]', x => x.map(y => y.textContent + (y.classList.contains('on') ? '*' : ''))); if (ch.join() !== '14,15,16*,17') throw new Error('cuadrillas: ' + ch);
     await u.click('#bnc [data-cuad$="|2601614"]'); const tx = await u.$eval('#bnc .bn-ojo', x => x.textContent); if (!/faltan/.test(tx) || !/estimados/.test(tx)) throw new Error(tx);
+    // Cancelar (a la izquierda de Guardar) deja todo como estaba
+    const bt = await u.$$eval('#bnc .bn-pie button', x => x.map(y => y.textContent)); if (bt.join() !== 'Cancelar,Guardar julio') throw new Error('botones: ' + bt);
+    await u.click('#bnc [data-cancelar]'); if (await u.$('#bnc .bn-ojo') || await u.$eval('#bnc .bn-cu .chip.on', x => x.textContent) !== '16') throw new Error('cancelar no volvió atrás'); await u.click('#bnc [data-cuad$="|2601614"]');
     await u.click('#bnc [data-ok]'); await u.waitForFunction(() => /✓ (Todo g|G)uardado/.test(document.querySelector('#bnc').textContent), null, { timeout: 20000 });
     const b = await u.evaluate(() => SS.D().perfil.bonos.concat(SS.D().perfil.misBonos.filter(x => x.id === 2601614).map(x => x.tramos[1].valor))); if (b.length !== 2 || b[0].tipo !== 'u:2601614' || b[0].cantidad !== 40 || !(b[1] > 2800)) throw new Error(JSON.stringify(b));
     await u.goto(B + '#inicio'); await u.goto(B + '#bonos?m=2026-07'); await u.waitForSelector('#bnc .chip.on'); if (await u.$('#bnc [data-ok]') || await u.$eval('#bnc .bn-cu .chip.on', x => x.textContent) !== '14') throw new Error('no quedó elegida');
@@ -788,6 +791,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     if (await u.evaluate(() => SS.sueldoMes('2026-07').bonos.reduce((a, b) => a + b, 0)) !== 99600) throw new Error('las tandas no suman el recibo');
     if (Math.abs(await u.evaluate(() => SS.sueldoMes('2026-08').bonos.reduce((a, b) => a + b, 0)) - 40722) > 0.01) throw new Error('la cuadrilla elegida cambió la cuenta del recibo');
     await u.click('#bnc [data-mes="2026-08"] [data-cuad$="|x|0"]'); if (!/no se puede deducir/.test(await tj('#bnc [data-mes="2026-08"]'))) throw new Error('volver a No sé');
+    await u.click('#bnc [data-cancelar]'); if (await u.$('#bnc [data-ok]') || await u.$('#bnc [data-cancelar]') || await u.$eval('#bnc [data-mes="2026-08"] .chip.on', x => x.textContent) !== '16') throw new Error('cancelar no volvió a lo guardado');
   });
   await browser.close(); srv.close();
   console.log(errores.length ? '\nERRORES:\n' + errores.join('\n') : '\nSin errores');

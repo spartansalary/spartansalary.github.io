@@ -283,8 +283,15 @@
         if (vieja && enV.length) { f.partes.forEach(x => { x.on = enV.some(y => y.lugar === x.lugar); }); calcular(f); }
       }
     });
+    // cómo estaba cada bono al abrir la pantalla (o al guardarlo): es lo que vuelve con "Cancelar"
+    const copia = f => Object.assign({}, f, f.partes ? { partes: f.partes.map(x => Object.assign({}, x)) } : {}), base = new Map(), sumadas = new Set();
+    const fijar = f => base.set(f, copia(f));
+    const firma = f => JSON.stringify([!!f.ya, !!f.editar, f.cu || 0, f.sep || {}, [f.eleg, ...f.ops].map(o => o ? [o.def.id, o.def.valor, o.tramo ? o.tramo.desde : null, o.cantidad] : 0), (f.partes || []).map(x => [x.lugar, x.fechas, !!x.on, x.r ? [x.r.def.id, x.r.tramo ? x.r.tramo.desde : null, x.r.cantidad, x.r.prom] : 0])]);
+    const cambiado = f => firma(f) !== firma(base.get(f));
+    const deshacer = f => { Object.keys(f).forEach(k => { delete f[k]; }); Object.assign(f, copia(base.get(f))); };
+    filas.forEach(fijar);
     const editar = f => {
-      const antes = f.partes; f.antes = { partes: antes, sep: f.sep, listo: f.listo, exacto: f.exacto }; f.editar = true;
+      const antes = f.partes; f.editar = true;
       const cuantas = {}; antes.filter(x => x.on).forEach(x => { cuantas[x.lugar] = (cuantas[x.lugar] || 0) + 1; });
       f.sep = {}; Object.keys(cuantas).forEach(l => { if (cuantas[l] > 1) f.sep[l] = true; });
       const dia = lugares(f.mes).length > 0;
@@ -422,7 +429,7 @@
           <p class="bn-frase">Te pagaron ${frase}.</p>
           <div class="bn-guia">${fs.some(f => !f.tipo) && !porEtapa ? '<details class="bn-como"><summary>¿Cómo se paga la productividad?</summary><p>Depende de tres cosas:</p><ul><li><b>Cuánto se bombeó por día.</b> Es el promedio de horas del pozo. Cuanto más alto, más vale cada hora.</li><li><b>Cuántos eran.</b> Con menos gente en la cuadrilla, cada hora vale más.</li><li><b>Tus horas.</b> Si hay dos turnos, a cada uno le toca la mitad de lo bombeado.</li></ul><p>Con las dos primeras se busca el valor de la hora en la tabla. Después se multiplica por tus horas.</p></details>' : ''}
           <div class="bn-ley" role="group" aria-label="Resaltar según de dónde sale el dato"><span>Tocá para resaltar:</span>${Object.keys(ORIGEN).map(k => `<button type="button" class="o-${k}${foco === k ? ' on' : ''}" data-foco="${k}" aria-pressed="${foco === k}"><i></i>${k === 'r' ? 'Figura en el recibo' : k === 'd' ? 'Deducido por la app' : 'Cargado por vos'}</button>`).join('')}</div></div>
-          ${fs.map(f => f.tipo ? montaje(f) : productividad(f, filas.indexOf(f))).join('')}<div class="bn-pie">${fs.some(f => f.editar) ? `<button type="button" class="btn sec chico" data-cancelar="${m}">Cancelar</button>` : fs.some(f => f.est && f.ya) ? `<button type="button" class="btn sec chico" data-cambiar="${filas.indexOf(fs.find(f => f.est && f.ya))}">Cambiar</button>` : ''}${fs.some(pendiente) ? `<button type="button" class="btn chico" data-ok="${m}">Guardar ${esc(nombreMes(m).split(' ')[0].toLowerCase())}</button>` : fs.every(f => f.ya) ? '<span class="bn-listo">✓ Guardado</span>' : '<span class="sub">Sin explicar</span>'}</div></section></div>`;
+          ${fs.map(f => f.tipo ? montaje(f) : productividad(f, filas.indexOf(f))).join('')}<div class="bn-pie">${fs.some(pendiente) || fs.some(cambiado) ? `<button type="button" class="btn chico bn-cancelar" data-cancelar="${m}">Cancelar</button>` : fs.some(f => f.est && f.ya) ? `<button type="button" class="btn sec chico" data-cambiar="${filas.indexOf(fs.find(f => f.est && f.ya))}">Cambiar</button>` : ''}${fs.some(pendiente) ? `<button type="button" class="btn chico" data-ok="${m}">Guardar ${esc(nombreMes(m).split(' ')[0].toLowerCase())}</button>` : fs.every(f => f.ya) ? '<span class="bn-listo">✓ Guardado</span>' : '<span class="sub">Sin explicar</span>'}</div></section></div>`;
     };
     // el signo $ no se separa del número al cortar el renglón
     const pegar = h => h.replace(/\$ (?=\d)/g, '$$\u00a0');
@@ -494,7 +501,7 @@
         // una cuadrilla que no estaba en tus tablas se suma con los valores estimados
         const id = cu.dataset.cuad.split('|')[2], fx = cu.dataset.cuad.split('|')[1] === 'x' && filas[cu.dataset.cuad.split('|')[0]];
         if (fx && sinTabla(fx)) { const b = tablasCuad().find(x => String(x.id) === id), n = b ? nCuadrilla(b) : 0; if (n === fx.cu) return; fx.cu = n; fx.ya = false; return repintar(); }
-        if (!defs.some(b => String(b.id) === id)) { const n = SS.cuadrillasQueFaltan(defs).find(b => String(b.id) === id); if (n) defs.push(n); }
+        if (!defs.some(b => String(b.id) === id)) { const n = SS.cuadrillasQueFaltan(defs).find(b => String(b.id) === id); if (n) { defs.push(n); sumadas.add(n); } }
         if (cu.dataset.cuad.split('|')[1] === 'x') {
           const f = filas[cu.dataset.cuad.split('|')[0]], o = f.ops[0], def = defs.find(b => String(b.id) === id), tramo = def && def.tramos.find(q => q.desde === o.tramo.desde);
           if (!def || (f.eleg || o).def === def) return;
@@ -511,7 +518,13 @@
         calcular(f); return repintar();
       }
       const ca = e.target.closest('[data-cancelar]');
-      if (ca) { filas.filter(f => f.mes === ca.dataset.cancelar && f.editar).forEach(f => { Object.assign(f, f.antes); f.editar = false; }); return repintar(); }
+      if (ca) {
+        const del = filas.filter(f => f.mes === ca.dataset.cancelar && cambiado(f)); if (!del.length) return abrir('');   // sin cambios: vuelve a los meses
+        del.forEach(deshacer);
+        // las tablas estimadas que se sumaron al probar una cuadrilla se sacan si ya no las usa ningún mes
+        sumadas.forEach(d => { if (!filas.some(f => (f.eleg && f.eleg.def === d) || (f.partes || []).some(x => x.def === d || (x.r && x.r.def === d)))) { const i = defs.indexOf(d); if (i >= 0) defs.splice(i, 1); sumadas.delete(d); } });
+        SS.toast('Listo, quedó como estaba'); repintar(); const n = cont.querySelector('.bn-pie button'); if (n) n.focus({ preventScroll: true }); return;
+      }
       const l = t('lug');
       if (l) {
         const [f, x] = parte(l.dataset.lug);
@@ -521,7 +534,9 @@
       }
       const ok = e.target.closest('[data-ok]'); if (!ok) return;
       const van = filas.filter(f => pendiente(f) && (!ok.dataset.ok || f.mes === ok.dataset.ok)), sel = van.map(f => f.est ? { f, ls: f.partes.filter(x => x.on && x.r).map(x => ({ o: x.r, nota: `${x.mano ? 'Elegido' : 'Deducido'} en ${etiqueta(x)}: ${n1(x.r.prom)} h por día, ${SS.fmtN(r2(x.r.dias))} días` })) } : { f, ls: [{ o: f.eleg || f.ops[0], nota: f.eleg ? ELEGIDA : f.cu && !f.tipo ? `Cuadrilla de ${f.cu}, elegida por vos` : 'Según el recibo' }] });
+      const cn = cont.querySelector('[data-cancelar]'); if (cn) cn.disabled = true;   // mientras guarda no se puede deshacer
       SS.conBoton(ok, async () => {
+        try {
         // lo que había de ese tipo de bono en ese mes se reemplaza, así no se suma dos veces
         const quedan = (perfil.bonos || []).filter(b => !van.some(f => f.mes === b.mes && f.tipo === esMontaje(nombreDe(b))));
         const bonos = quedan.concat(...sel.map(({ f, ls }) => ls.map(({ o, nota }) => ({ mes: f.mes, tipo: 'u:' + o.def.id, cantidad: o.cantidad, promedio: o.tramo ? o.tramo.desde : '', nota }))));
@@ -536,10 +551,11 @@
         const pf = await SS.api('guardarPerfil', cambios);
         SS.D().perfil = Object.assign({}, SS.D().perfil, pf && pf.misBonos ? pf : cambios); SS.guardarDatos();
         perfil = SS.D().perfil; defs.push(...nuevos); agregar = [];
-        van.forEach(f => { f.ya = true; f.editar = false; });
+        van.forEach(f => { f.ya = true; f.editar = false; fijar(f); }); sumadas.clear();
         SS.toast(sel.length ? sel.length + (sel.length === 1 ? ' bono guardado' : ' bonos guardados') : 'Tablas guardadas');
         if (!cont.isConnected) return;
         history.replaceState(null, '', '#bonos' + (abierto ? '?m=' + abierto : '')); repintar();
+        } finally { if (cn) cn.disabled = false; }
       });
     });
   };
