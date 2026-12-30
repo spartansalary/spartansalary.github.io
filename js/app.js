@@ -46,7 +46,7 @@
 
   // tocar una notificación con la app abierta
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.ssIr) { location.hash = e.data.ssIr; SS.refrescarAvisos(); } });
+    navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.ssIr) { const h = '#' + e.data.ssIr; if (location.hash !== h) location.hash = h; else if (!/^#cargar/.test(h) && SS.estado.datos) SS.ir(); SS.refrescarAvisos(); } });
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { }));
     // cuando entra una versión nueva, la app se recarga sola una vez (salvo que estés cargando un día)
     const habiaSW = !!navigator.serviceWorker.controller; let recargando = false;

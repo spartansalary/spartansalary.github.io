@@ -1830,3 +1830,7 @@ html:not([data-acento]) #bnc .bn-cancelar { background: transparent; color: var(
 .ce-t { position: absolute; left: 16px; right: 16px; top: calc(50% + 54px); margin: 0; text-align: center; font-size: 15px; font-weight: 600; color: #fff; } #centro.ok .ce-t { opacity: 0; }
 .btn .loader i { background: currentColor; }
 .solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Notificaciones: el "Cargando" va adentro del panel; en el celular lo que llegó queda primero */
+.nt-der { scroll-margin-top: 84px; outline: none; } .nt-der .cargando { position: static; min-height: 220px; }
+@media (max-width: 1023px) { .grilla:has(> .nt-der) { display: flex; flex-direction: column; gap: 12px; } .grilla:has(> .nt-der) > .pila { display: contents; } .grilla:has(> .nt-der) .nt-cards { order: 1; } .grilla > .nt-der { order: 2; } .grilla:has(> .nt-der) .nt-hero { order: 3; } .grilla:has(> .nt-der) .pila > .c:not(.nt-hero) { order: 4; } .grilla:has(> .nt-der) > *, .grilla:has(> .nt-der) .pila > * { margin: 0; } }

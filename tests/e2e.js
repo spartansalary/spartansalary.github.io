@@ -76,8 +76,23 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await u.waitForFunction(() => /pendiente/.test(document.querySelector('#eIng').textContent));
   });
   await paso('admin aprueba', async () => {
-    await a.goto(B + '#avisos'); await a.waitForSelector('[data-reg]'); await foto(a, '06-avisos-admin');
-    await a.click('[data-reg][data-ok="1"]'); await a.waitForTimeout(400);
+    // con el servidor lento los botones responden igual y una respuesta que llega tarde no pisa lo que se está mirando
+    await a.goto(B + '#inicio'); await a.waitForSelector('#ini .grilla');
+    await a.evaluate(() => { const f = SS.api; window._api = f; SS.api = (n, ...x) => /^(avisos|adminListar|avisosEnviados)$/.test(n) ? new Promise(r => setTimeout(r, n === 'adminListar' ? 1500 : 900)).then(() => f(n, ...x)) : f(n, ...x); });
+    await a.click('.cab a[href="#avisos"]'); await a.waitForSelector('#ntDer .cargando'); await a.click('[data-panel=enviar]', { timeout: 700 }); await a.click('[data-panel=recibidas]', { timeout: 700 });
+    if (await a.$eval('[data-panel].on', x => x.dataset.panel) !== 'recibidas') throw new Error('Recibidas no respondió');
+    await a.waitForSelector('[data-reg]'); await a.waitForTimeout(1000); if (await a.$('[name=para]')) throw new Error('una respuesta tardía pisó Recibidas');
+    if (await a.$eval('#ntDer', x => x.getBoundingClientRect().top) > 400) throw new Error('las recibidas quedan fuera de la vista en el celular'); await a.evaluate(() => { SS.api = window._api; });
+    // la campanita trae las recibidas aunque estuvieras en otra pestaña de la misma pantalla
+    await a.click('[data-panel=enviar]'); await a.waitForSelector('[name=para]'); await a.click('[data-env]'); await a.waitForFunction(() => /título/.test((document.querySelector('.toast') || {}).textContent)); await a.click('.cab a[href="#avisos"]'); await a.waitForSelector('[data-reg]'); await foto(a, '06-avisos-admin');
+    await a.click('[data-reg][data-ok="1"]'); await a.waitForFunction(() => /aprobado/.test(document.querySelector('#ntDer').textContent) && !document.querySelector('[data-reg]'));
+    // eliminar todas, ver Eliminadas y restaurar
+    await a.click('[data-borrar-todas]'); await a.click('[data-r="1"]'); await a.waitForFunction(() => /sin leer/.test(document.querySelector('#ntDer').textContent));
+    await a.click('[data-filtro=papelera]'); await a.click('[data-restaurar]'); await a.waitForFunction(() => /No hay notificaciones/.test(document.querySelector('#ntDer').textContent) || document.querySelector('.toast')); await a.click('[data-filtro=leidas]'); await a.waitForSelector('.nt-av');
+    // si falla la conexión se puede reintentar
+    await a.evaluate(() => { SS.api = (n, ...x) => n === 'avisos' ? Promise.reject(new Error('Sin conexión')) : window._api(n, ...x); SS.ir(); }); await a.waitForSelector('[data-reintentar]'); await a.evaluate(() => { SS.api = window._api; }); await a.click('[data-reintentar]'); await a.waitForSelector('.nt-av');
+    // el toque en la notificación del celular lleva a Usuarios
+    await a.goto(B + '#usuarios'); await a.waitForSelector('[data-crear]');
     await a.goto(B + '#admin-usuarios'); await a.waitForSelector('[data-crear]'); await foto(a, '07-admin-usuarios');
   });
 

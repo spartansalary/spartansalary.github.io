@@ -237,7 +237,8 @@
       const r = await SS.api('avisosResumen'); SS.estado.avisos = r;
       // aviso nuevo con la app abierta: confeti, sonido y vibración (como Finance)
       if (noLeidosAnt !== null && r.noLeidos > noLeidosAnt) SS.alerta(); else if (llego) SS.notif();
-      noLeidosAnt = r.noLeidos;
+      const hay = r.noLeidos > (noLeidosAnt || 0); noLeidosAnt = r.noLeidos;
+      if ((hay || llego) && SS.estado.avRecargar) SS.estado.avRecargar();
       const b = document.querySelector('a[href="#avisos"].btn-ic');
       if (b) { const v = b.querySelector('.badge'); if (v) v.remove(); if (r.noLeidos) b.insertAdjacentHTML('beforeend', `<span class="badge">${r.noLeidos > 9 ? '9+' : r.noLeidos}</span>`); }
     } catch (_) { }

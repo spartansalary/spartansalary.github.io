@@ -386,6 +386,8 @@
     const t = e.target;
     if (t.closest('[data-cajon]')) { $('[data-cajon-panel]').classList.add('on'); $('[data-velo]').classList.add('on'); return; }
     if (t.closest('[data-velo]') || (t.closest('.cajon a'))) { const c = $('[data-cajon-panel]'); if (c) { c.classList.remove('on'); $('[data-velo]').classList.remove('on'); } }
+    // la campanita abre siempre lo que llegó sin leer, también si ya estabas en Notificaciones
+    if (t.closest('.cab a[href="#avisos"]')) { SS.estado.avPanel = 'recibidas'; SS.estado.avFiltro = 'noleidas'; if (SS.ruta().vista === 'avisos') { e.preventDefault(); SS.ir(); } return; }
     if (t.closest('[data-salir]')) { SS.salir(); return; }
     if (t.closest('[data-yo-img]')) { if (SS.elegirImagen) SS.elegirImagen(); return; }
     const pt = t.closest('[data-poner-tema]'); if (pt) { SS.guardarPref({ tema: pt.dataset.ponerTema }); SS.ir(); return; }
@@ -401,7 +403,9 @@
   };
 
   // ---------- rutas ----------
-  SS.ruta = () => { const h = decodeURIComponent(location.hash.slice(1)); const [v, q] = h.split('?'); const p = {}; (q || '').split('&').forEach(x => { const [a, b] = x.split('='); if (a) p[a] = b || ''; }); return { vista: v || 'inicio', p }; };
+  // nombres que manda el servidor en las notificaciones del celular
+  const ALIAS = { usuarios: 'admin-usuarios', notificaciones: 'avisos' };
+  SS.ruta = () => { const h = decodeURIComponent(location.hash.slice(1)); const [v, q] = h.split('?'); const p = {}; (q || '').split('&').forEach(x => { const [a, b] = x.split('='); if (a) p[a] = b || ''; }); return { vista: ALIAS[v] || v || 'inicio', p }; };
   SS.ir = (vista) => {
     if (vista && ('#' + vista) !== location.hash) { location.hash = vista; return; }
     const { vista: v, p } = SS.ruta();

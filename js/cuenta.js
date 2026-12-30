@@ -300,7 +300,7 @@
   const IC_SOBRE = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3.5 7.5l8.5 6 8.5-6"/></svg>';
   const IC_REC = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l2.6-7.2A2 2 0 017.5 4.5h9a2 2 0 011.9 1.3L21 13"/><path d="M3 13v5a2 2 0 002 2h14a2 2 0 002-2v-5h-5l-1.5 2.5h-5L8 13z"/></svg>';
   const IC_ENV = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2.5L10.5 13.5"/><path d="M21.5 2.5l-6.8 19-4.2-8-8-4.2z"/></svg>';
-  SS.pantallas.avisos = async () => {
+  SS.pantallas.avisos = () => {
     const adm = SS.esAdmin();
     let panel = SS.estado.avPanel || 'recibidas', filtro = SS.estado.avFiltro || 'noleidas';
     if (!adm && panel !== 'recibidas') panel = 'recibidas';
@@ -309,7 +309,7 @@
         <section class="c col"><div class="tit"><span class="k">Qué te avisamos</span></div>
           ${QUE_AVISAMOS.concat(adm ? [['🙋', 'Pedidos de cuenta', 'Cuando alguien quiere registrarse y espera tu aprobación']] : []).map(t => `<div class="nt-row"><span class="nt-ic">${t[0]}</span><span><b>${t[1]}</b><small>${t[2]}</small></span></div>`).join('')}</section>
         <div class="nt-cards">${(adm ? [['enviar', IC_SOBRE, 'Enviar notificación', 'Elegí a quién y escribí el mensaje']] : []).concat([['recibidas', IC_REC, 'Recibidas', 'Lo que te llegó']], adm ? [['enviadas', IC_ENV, 'Enviadas', 'Lo que enviaste a los usuarios']] : []).map(([k, ic, t, d]) => `<button type="button" class="nt-card${panel === k ? ' on' : ''}" data-panel="${k}"><span class="nt-cic">${ic}</span><span><b>${t}</b><small>${d}</small></span>${SS.ic.der}</button>`).join('')}</div></div>
-      <section class="c g7 col nt-der" id="ntDer"><div class="esqueleto" style="height:200px"></div></section></div>`);
+      <section class="c g7 col nt-der" id="ntDer" tabindex="-1"></section></div>`);
     const hero = v.querySelector('#ntHero'), der = v.querySelector('#ntDer');
     let est = null;
     const pintarHero = () => {
@@ -323,16 +323,22 @@
     };
     pintarHero();
     SS.api('pushEstado').then(r => { est = r; pintarHero(); }).catch(() => { });
-    let lista = [], pap = null, env = null, usuarios = null;
+    let lista = null, errLista = '', pap = null, env = null, usuarios = null, turno = 0;
+    const nuevas = new Set();   // las que estaban sin leer al entrar: siguen en "No leídas" hasta salir de la pantalla
     const tarjeta = (a, enPap) => `<div class="nt-av${a.leido || enPap ? '' : ' nuevo'}"><span class="nt-ic">${ICO_AV[a.tipo] || '🔔'}</span>
       <div class="nt-txt"><b>${esc(a.titulo)}</b><p>${esc(a.texto)}</p><small>${esc(a.fecha)}${a.de ? ' · de ' + esc(a.de) : ''}</small>
         ${enPap ? `<div class="nt-pap"><small class="${(a.diasRestantes ?? 7) <= 2 ? 'neg' : ''}">Se elimina para siempre en ${a.diasRestantes ?? 7} ${(a.diasRestantes ?? 7) === 1 ? 'día' : 'días'}</small><button class="btn sec chico" data-restaurar="${a.id}">↩ Restaurar</button></div>` : ''}
-        ${a.tipo === 'registro' && a.estado === 'pendiente' && adm && !enPap ? `<div class="acciones" style="margin-top:8px"><button class="btn peligro chico" data-reg="${esc(a.datos.usuario)}" data-ok="0">Rechazar</button><button class="btn chico" data-reg="${esc(a.datos.usuario)}" data-ok="1">Aprobar</button></div>` : a.tipo === 'registro' && a.estado ? `<span class="pill">${esc(a.estado)}</span>` : ''}</div>
+        ${a.tipo === 'registro' && a.estado === 'pendiente' && adm && !enPap ? `<div class="acciones" style="margin-top:8px"><button class="btn peligro chico" data-reg="${esc((a.datos || {}).usuario)}" data-ok="0">Rechazar</button><button class="btn chico" data-reg="${esc((a.datos || {}).usuario)}" data-ok="1">Aprobar</button></div>` : a.tipo === 'registro' && a.estado ? `<span class="pill">${esc(a.estado)}</span>` : ''}</div>
       <button class="btn-ic" data-${enPap ? 'borrar-def' : 'borrar'}="${a.id}" aria-label="${enPap ? 'Borrar para siempre' : 'Eliminar'}">${SS.ic.basura}</button></div>`;
+    // cada cambio de pestaña es un turno: si una respuesta llega tarde, no pisa lo que la persona ya está mirando
+    const falla = (e, k) => `<p class="err" style="text-align:center">${esc(e.message || e)}</p><button class="btn sec chico" data-reintentar="${k}" style="align-self:center">Reintentar</button>`;
+    const pend = a => adm && a.tipo === 'registro' && a.estado === 'pendiente';
+    const visibles = () => (lista || []).filter(a => { const nl = !a.leido || nuevas.has(a.id) || pend(a); return filtro === 'leidas' ? !nl : nl; });
     const pintarDer = async () => {
+      const t = ++turno, sigue = () => t === turno && v.isConnected;
       v.querySelectorAll('[data-panel]').forEach(b => b.classList.toggle('on', b.dataset.panel === panel));
       if (panel === 'enviar') {
-        if (!usuarios) { der.innerHTML = '<div class="esqueleto" style="height:200px"></div>'; try { usuarios = (await SS.api('adminListar')).usuarios.filter(u => u.activo); } catch (e) { der.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; } }
+        if (!usuarios) { der.innerHTML = SS.cargandoHTML; try { usuarios = (await SS.api('adminListar')).usuarios.filter(u => u.activo); } catch (e) { if (sigue()) der.innerHTML = falla(e, 'der'); return; } if (!sigue()) return; }
         der.innerHTML = `<div class="tit"><span class="k">Enviar notificación</span></div>
           <label class="campo"><span>Para</span><select class="in" name="para"><option value="@todos">Todos los usuarios</option>${usuarios.map(u => `<option value="${esc(u.usuario)}">${esc(u.nombre || u.usuario)} (@${esc(u.usuario)})</option>`).join('')}</select></label>
           <label class="campo"><span>Título</span><input class="in" name="t" maxlength="80" placeholder="Ej.: Nueva escala cargada"></label>
@@ -341,42 +347,56 @@
         return;
       }
       if (panel === 'enviadas') {
-        if (!env) { der.innerHTML = '<div class="esqueleto" style="height:200px"></div>'; try { env = await SS.api('avisosEnviados'); } catch (e) { der.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; } }
+        if (!env) { der.innerHTML = SS.cargandoHTML; try { env = await SS.api('avisosEnviados'); } catch (e) { if (sigue()) der.innerHTML = falla(e, 'der'); return; } if (!sigue()) return; }
         der.innerHTML = `<div class="tit"><span class="k">Enviadas</span><span class="sub">${env.length} ${env.length === 1 ? 'mensaje' : 'mensajes'}</span></div>` + (env.length ? env.map(a => `<div class="nt-av"><span class="nt-ic">📣</span><div class="nt-txt"><b>${esc(a.titulo)}</b><p>${esc(a.texto)}</p><small>${esc(a.fecha)} · para ${esc(a.para === '@todos' ? 'todos' : a.para)}</small></div><button class="btn-ic" data-borrar-env="${a.id}" aria-label="Eliminar">${SS.ic.basura}</button></div>`).join('') : '<p class="vacio">Todavía no enviaste notificaciones.</p>');
         return;
       }
       const seg = `<div class="segs nt-seg">${[['noleidas', 'No leídas'], ['leidas', 'Leídas'], ['papelera', 'Eliminadas']].map(([k, n]) => `<button class="seg${filtro === k ? ' on' : ''}" data-filtro="${k}">${n}</button>`).join('')}</div>`;
       if (filtro === 'papelera') {
-        if (!pap) { der.innerHTML = seg + '<div class="esqueleto" style="height:160px"></div>'; try { pap = await SS.api('avisosPapelera'); } catch (e) { der.innerHTML = seg + `<p class="err">${esc(e.message)}</p>`; return; } }
+        if (!pap) { der.innerHTML = seg + SS.cargandoHTML; try { pap = await SS.api('avisosPapelera'); } catch (e) { if (sigue()) der.innerHTML = seg + falla(e, 'der'); return; } if (!sigue()) return; }
         der.innerHTML = seg + '<p class="sub" style="text-align:center;margin:4px 0 10px">Podés restaurar una notificación eliminada durante 7 días. Después se borra sola.</p>' + (pap.length ? pap.map(a => tarjeta(a, true)).join('') : '<p class="vacio">No hay notificaciones eliminadas.</p>');
         return;
       }
-      const pend = a => adm && a.tipo === 'registro' && a.estado === 'pendiente';
-      const ver = lista.filter(a => filtro === 'leidas' ? a.leido && !pend(a) : !a.leido || pend(a));
-      der.innerHTML = seg + (ver.length ? ver.map(a => tarjeta(a, false)).join('') + `<button class="btn sec chico al-pie" data-borrar-todas style="align-self:center;margin-top:12px">Eliminar todas</button>`
+      if (!lista) { der.innerHTML = seg + (errLista ? falla(errLista, 'lista') : SS.cargandoHTML); return; }
+      const ver = visibles();
+      der.innerHTML = seg + (ver.length ? ver.map(a => tarjeta(a, false)).join('') + (ver.some(a => !pend(a)) ? `<button class="btn sec chico al-pie" data-borrar-todas style="align-self:center;margin-top:12px">Eliminar todas</button>` : '')
         : `<p class="vacio">${filtro === 'leidas' ? 'No tenés notificaciones leídas.' : 'No tenés notificaciones sin leer.'}</p>`);
     };
-    try { lista = await SS.api('avisos'); } catch (e) { SS.toast(e.message, true); }
-    pintarDer();
-    if (lista.some(a => !a.leido)) SS.api('avisosLeidos').then(() => { lista.forEach(a => { a.leido = true; }); SS.refrescarAvisos(); }).catch(() => { });
+    const traer = async () => {
+      const l = await SS.api('avisos'); if (!v.isConnected) return;
+      lista = l; errLista = ''; const sin = l.filter(a => !a.leido); sin.forEach(a => nuevas.add(a.id));
+      if (sin.length) SS.api('avisosLeidos').then(() => { sin.forEach(a => { a.leido = true; }); SS.refrescarAvisos(); }).catch(() => { });
+    };
+    const cargar = async () => { try { await traer(); } catch (e) { if (!lista) errLista = e.message; } if (v.isConnected && panel === 'recibidas' && filtro !== 'papelera') pintarDer(); };
+    // si llega un aviso con esta pantalla abierta, la lista se actualiza sola
+    SS.estado.avRecargar = () => { if (v.isConnected) cargar(); };
     v.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
       const ds = b.dataset;
-      if (ds.panel) { panel = SS.estado.avPanel = ds.panel; pintarDer(); return; }
+      if (ds.panel) {
+        panel = SS.estado.avPanel = ds.panel; pintarDer();
+        // en el celular el panel queda abajo de las tarjetas: se baja hasta ahí para que se vea el cambio
+        if (der.getBoundingClientRect().top > v.querySelector('.nt-cards').getBoundingClientRect().bottom - 4) der.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      if (ds.reintentar) { if (ds.reintentar === 'lista') { errLista = ''; cargar(); } pintarDer(); return; }
       if (ds.filtro) { filtro = SS.estado.avFiltro = ds.filtro; pintarDer(); return; }
       if ('push' in ds) return SS.conBoton(b, async () => { await SS.pushActivar(); SS.toast('Notificaciones activas en este dispositivo'); pintarHero(); });
       if ('probar' in ds) return SS.conBoton(b, async () => { const r = await SS.api('pushProbar'); SS.toast(r.ok ? 'Enviada: te llega en unos segundos' : (r.detalle || 'No se pudo enviar'), !r.ok); });
-      if (ds.reg) return SS.conBoton(b, async () => { await SS.api('adminResolverRegistro', ds.reg, ds.ok === '1'); SS.toast(ds.ok === '1' ? 'Usuario aprobado' : 'Solicitud rechazada'); lista = await SS.api('avisos'); pintarDer(); }, ds.ok === '1' ? '' : 'rojo');
+      if (ds.reg) return SS.conBoton(b, async () => { try { await SS.api('adminResolverRegistro', ds.reg, ds.ok === '1'); } catch (x) { cargar(); throw x; } SS.toast(ds.ok === '1' ? 'Usuario aprobado' : 'Solicitud rechazada'); usuarios = null; const x = (lista || []).find(a => pend(a) && (a.datos || {}).usuario === ds.reg); if (x) { x.estado = ds.ok === '1' ? 'aprobado' : 'rechazado'; nuevas.add(x.id); } pintarDer(); cargar(); }, ds.ok === '1' ? '' : 'rojo');
       if (ds.borrar) return SS.conBoton(b, async () => { await SS.api('avisosEliminar', [Number(ds.borrar)]); lista = lista.filter(x => String(x.id) !== ds.borrar); pap = null; pintarDer(); }, 'rojo');
-      if ('borrarTodas' in ds) { const ids = lista.filter(a => filtro === 'leidas' ? a.leido : !a.leido).map(a => a.id); if (ids.length && await SS.confirmar('Eliminar todas', 'Pasan a Eliminadas y se pueden restaurar durante 7 días.', 'Eliminar', true)) await SS.conBoton(b, async () => { await SS.api('avisosEliminar', ids); lista = lista.filter(a => !ids.includes(a.id)); pap = null; pintarDer(); }); return; }
-      if (ds.restaurar) return SS.conBoton(b, async () => { await SS.api('avisosRestaurar', [Number(ds.restaurar)]); pap = null; lista = await SS.api('avisos'); pintarDer(); SS.toast('Notificación restaurada'); });
+      if ('borrarTodas' in ds) { const ids = visibles().filter(a => !pend(a)).map(a => a.id); if (ids.length && await SS.confirmar('Eliminar todas', 'Pasan a Eliminadas y se pueden restaurar durante 7 días.', 'Eliminar', true)) await SS.conBoton(b, async () => { await SS.api('avisosEliminar', ids); lista = lista.filter(a => !ids.includes(a.id)); pap = null; pintarDer(); }); return; }
+      if (ds.restaurar) return SS.conBoton(b, async () => { await SS.api('avisosRestaurar', [Number(ds.restaurar)]); pap = null; await traer(); pintarDer(); SS.toast('Notificación restaurada'); });
       if (ds.borrarDef) return SS.conBoton(b, async () => { await SS.api('avisosBorrarDef', [Number(ds.borrarDef)]); pap = pap.filter(x => String(x.id) !== ds.borrarDef); pintarDer(); }, 'rojo');
       if (ds.borrarEnv) return SS.conBoton(b, async () => { await SS.api('avisosEliminar', [Number(ds.borrarEnv)]); env = env.filter(x => String(x.id) !== ds.borrarEnv); pintarDer(); }, 'rojo');
       if ('env' in ds) return SS.conBoton(b, async () => {
         const q = n => der.querySelector(`[name=${n}]`).value;
+        if (!q('t').trim() || !q('m').trim()) throw new Error('Escribí el título y el mensaje');
         const r = await SS.api('adminEnviarAviso', q('para'), q('t'), q('m'));
         SS.toast('Enviada' + (r.ok ? ' · llegó a ' + r.ok + (r.ok === 1 ? ' celular' : ' celulares') : r.detalle ? ' · ' + r.detalle : '')); env = null; panel = SS.estado.avPanel = 'enviadas'; pintarDer();
       });
     });
+    // los botones ya responden mientras se busca la lista en el servidor
+    pintarDer(); cargar();
   };
 })();
