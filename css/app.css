@@ -1840,3 +1840,38 @@ html:not([data-acento]) #bnc .bn-cancelar { background: transparent; color: var(
 
 /* Ingreso: restaurar la contraseña */
 .lg-olv { margin: 0; text-align: center; } .lg-olv button { background: none; border: 0; padding: 6px 4px; font: inherit; font-size: .875rem; font-weight: 600; color: #FF5A62; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; } .lg-msg.ok { color: #4ADE80; }
+
+/* Mi perfil: horas y días lado a lado, fecha de ingreso abajo a todo el ancho y centrada */
+.pf-2 { gap: 14px 16px; }
+.pf-2 .pf-corte { margin-top: 8px; }
+.pf-pago { grid-column: 1 / -1; margin: 0; text-align: center; }
+.pf-ing { grid-column: 1 / -1; text-align: center; } .pf-ing .campo { margin: 0; } .pf-ing .pf-ant { margin: 8px 0 0; }
+.pf-ing input[type=date] { position: relative; text-align: center; justify-content: center; }
+.pf-ing input[type=date]::-webkit-datetime-edit { flex: 1; text-align: center; padding: 0 26px; }
+.pf-ing input[type=date]::-webkit-date-and-time-value { text-align: center; }
+.pf-ing input[type=date]::-webkit-calendar-picker-indicator { position: absolute; right: 14px; margin: 0; }
+/* sueldo fijo: dato y monto juntos, en el centro de la tarjeta */
+.pf-fijo { flex: 1; display: grid; grid-template-columns: max-content max-content; justify-content: center; align-content: center; padding: 6px 0; }
+.pf-fijo > * { padding: 10px 0; border-bottom: 1px solid var(--line3); font-size: 15px; } .pf-fijo > span { padding-right: 34px; color: var(--tx2); } .pf-fijo > b { text-align: right; }
+.pf-fijo > .tot { border-bottom: 0; border-top: 1px solid var(--line2); font-weight: 800; font-size: 19px; color: var(--tx); padding-top: 13px; }
+.pf-fijo > .vh { border: 0; padding-top: 0; font-size: 14px; } .pf-fijo > b.vh { color: var(--pos); } .pf-fijo small { color: var(--tx3); font-size: 12.5px; }
+/* bonos: dos tarjetas por renglón */
+.mb-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.mb-t { display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: 18px; background: var(--s1); border: 1px solid var(--line2); }
+.mb-t:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 7px); }
+.mb-t header { text-align: center; } .mb-t header b { display: block; font-size: 19px; } .mb-t header small { display: block; margin-top: 4px; font-size: 14px; line-height: 1.4; color: var(--tx3); }
+.mb-card .mb-t .mb-tr { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; align-content: center; }
+.mb-card .mb-t .mb-tr span { align-items: center; justify-content: center; text-align: center; gap: 4px; padding: 13px 6px; border-radius: 14px; background: var(--s3); border-color: var(--line); }
+.mb-card .mb-t .mb-tr span:only-child { grid-column: 2; }
+.mb-card .mb-t .mb-tr small { font-size: 14px; color: var(--tx2); } .mb-card .mb-t .mb-tr b { font-size: 20px; } .mb-card .mb-t .mb-tr i { font-style: normal; font-size: 12.5px; color: var(--tx3); }
+.mb-t footer { display: flex; justify-content: center; gap: 10px; } .mb-t footer .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; margin: 0; } .mb-t footer svg { width: 15px; height: 15px; }
+.mb-t .borrar-r { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent); }
+@media (max-width: 1023px) { .mb-2 { grid-template-columns: 1fr; } .mb-t:last-child:nth-child(odd) { width: 100%; } .mb-t { padding: 16px 12px; } }
+@media (max-width: 560px) { .mb-card .mb-t .mb-tr { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mb-card .mb-t .mb-tr span:only-child { grid-column: 1 / -1; } .pf-fijo > span { padding-right: 20px; } }
+/* usuario: todo repartido en el alto de la tarjeta */
+.pf-yo .pf-av { margin-top: 10px; } .pf-yo .pf-tags { margin: 14px 0 20px; }
+.pf-yo .pf-datos { flex: 1; display: flex; flex-direction: column; } .pf-yo .pf-datos div { flex: 1; align-items: center; min-height: 54px; font-size: 15px; }
+.pf-yo > p.sub { margin: 18px 0 0 !important; text-align: center; font-size: 13px !important; line-height: 1.45; }
+.pf-yo .acciones.al-pie { margin-top: 18px !important; }
+@media (max-width: 560px) { .mb-card .mb-t .mb-tr span:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+.mb-card > .mb-pie { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 14px; } .mb-pie .btn { margin: 0 !important; }

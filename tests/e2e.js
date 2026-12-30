@@ -382,7 +382,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await u.goto(B + '#perfil'); await u.waitForSelector('[data-mb-nuevo]'); await u.click('[data-mb-nuevo]'); await u.click('.hoja [data-op="forma|horas"]'); await u.click('.hoja [data-op="clase|tabla"]'); await u.fill('.hoja .mb-tf [name=tv]', '3000');
     await u.click('.hoja [data-tmas]'); const fs = await u.$$('.hoja .mb-tf'); await (await fs[1].$('[name=th]')).fill('13,99'); await (await fs[1].$('[name=tv]')).fill('3500');
     await u.click('.hoja [data-sigue]'); await u.click('.hoja [data-op="mitad|false"]'); await u.fill('.hoja [name=nombre]', 'Bono bombeo'); await u.click('.hoja [data-sigue]'); await u.waitForSelector('.hoja [data-guarda]');
-    await foto(u, '51-bono-propio'); await u.click('.hoja [data-guarda]'); await u.waitForSelector('.mb-f'); await foto(u, '51b-mis-bonos');
+    await foto(u, '51-bono-propio'); await u.click('.hoja [data-guarda]'); await u.waitForSelector('.mb-t'); await foto(u, '51b-mis-bonos');
     await u.goto(B + '#cargar?f=2026-12-11'); await u.waitForSelector('[data-bono]'); await u.click('[data-bono]'); await u.waitForSelector('.hoja [name=bcant]');
     await u.fill('.hoja [name=bcant]', '20'); await u.fill('.hoja [name=bprom]', '12,5'); await u.waitForTimeout(200);
     const t = await u.evaluate(() => document.querySelector('.hoja .bval').textContent); if (!/70\.000/.test(t)) throw new Error('valor: ' + t);
@@ -458,6 +458,19 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await u.click('[data-guardar]'); await u.waitForFunction(() => location.hash === '#calendario', null, { timeout: 8000 }); await u.waitForSelector('.cal .k-comp');
   });
 
+  await paso('día de licencia: el valor sale solo de los recibos; sin recibo con licencia, el promedio; y Mi perfil ya no lo pide', async () => {
+    const r = await u.evaluate(async () => {
+      const antes = SS.D().recibos, o = {}, rec = (periodo, cs) => SS.api('guardarRecibo', { periodo, bruto: 1, neto: 1, horas: {}, montos: {}, cantidades: {}, conceptos: cs });
+      SS.D().perfil = Object.assign({}, SS.D().perfil, { valorLicencia: 999999 });   // valor viejo cargado a mano: no se usa más
+      o.sin = SS.valorDiaLicencia('2025-02').como;
+      SS.D().recibos = await rec('2025-02', [{ k: 'x', g: 'lic', nombre: 'DIAS ENFERMEDAD', monto: 100000, cantidad: 4 }, { k: 'y', g: 'lic', nombre: 'DS NO TRAB', monto: -40000, cantidad: 4 }]);
+      await SS.leerLicencias(); const x = SS.valorDiaLicencia('2025-02'); o.con = [x.como, x.ref, x.valor].join();
+      SS.D().recibos = await SS.api('borrarRecibo', '2025-02'); await SS.leerLicencias(); o.borrado = SS.valorDiaLicencia('2025-02').como; o.igual = SS.D().recibos.length === (antes || []).length;
+      return o;
+    });
+    if (r.sin === 'manual' || r.con !== 'recibo,2025-03,25000' || r.borrado === 'recibo' || !r.igual) throw new Error(JSON.stringify(r));
+    await u.goto(B + '#perfil'); await u.waitForSelector('[data-corte]'); if (await u.$('[name=valorLicencia], [name=valorLicenciaMes]')) throw new Error('todavía pide el valor');
+  });
   await paso('licencia: copiar a días siguientes sin horarios', async () => {
     await u.goto(B + '#cargar?f=2026-12-14'); await u.waitForSelector('[data-clase=licencia]'); await u.click('[data-clase=licencia]'); await u.waitForSelector('[data-lic]');
     await u.click('[data-copiar=n]'); await u.waitForSelector('.hoja [name=n]'); await u.fill('.hoja [name=n]', '2'); await u.click('.hoja [data-ok]');

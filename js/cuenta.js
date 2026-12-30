@@ -21,7 +21,6 @@
   SS.pantallas.perfil = p => {
     const u = SS.sesion || {}, D = SS.D(), cfg = D.config || {}, adm = SS.esAdmin();
     const vistas = adm ? CATS : (u.categoriasVistas && u.categoriasVistas.length ? u.categoriasVistas : [u.categoria]);
-    const pf0 = SS.D().perfil || {};
     let cat = u.categoria, pago = SS.desfasePago() ? 'vencido' : 'mismo', corte = SS.cortePago(), ingreso = u.ingreso || '';
     const hoy = SS.hoyISO(), hist = (D.diagrama || []).filter(h => h.desde <= hoy).sort((a, b) => a.desde.localeCompare(b.desde)).pop();
     const diagTxt = hist ? hist.bloques.map(b => b.dias + ' ' + (b.tipo === 'franco' ? 'franco' : b.turno === 'noche' ? 'noche' : b.turno === 'base' ? 'base' : 'día')).join(' · ') : 'Sin cargar';
@@ -50,33 +49,32 @@
         <p class="pf-catnota"></p>
         <div class="pf-2">
           <div><span class="k sub-k">¿Con qué horas te pagan?</span>
-            <div class="segs"><button type="button" class="seg${pago === 'vencido' ? ' on' : ''}" data-pago="vencido">Mes vencido</button><button type="button" class="seg${pago === 'mismo' ? ' on' : ''}" data-pago="mismo">Mismo mes</button></div>
-            <span class="k sub-k" style="margin-top:12px">¿Qué días entran en cada recibo?</span>
+            <div class="segs"><button type="button" class="seg${pago === 'vencido' ? ' on' : ''}" data-pago="vencido">Mes vencido</button><button type="button" class="seg${pago === 'mismo' ? ' on' : ''}" data-pago="mismo">Mismo mes</button></div></div>
+          <div><span class="k sub-k">¿Qué días entran en cada recibo?</span>
             <div class="segs"><button type="button" class="seg${corte === 1 ? ' on' : ''}" data-corte="1">Mes completo</button><button type="button" class="seg${corte > 1 ? ' on' : ''}" data-corte="${corte > 1 ? corte : 16}">Del día… al día…</button></div>
-            <label class="campo pf-corte" style="margin:8px 0 0${corte > 1 ? '' : ';display:none'}"><span>Empieza el día</span><select class="in" name="corte">${Array.from({ length: 27 }, (_, i) => i + 2).map(d => `<option value="${d}"${d === (corte > 1 ? corte : 16) ? ' selected' : ''}>${d} (hasta el ${d - 1} del mes siguiente)</option>`).join('')}</select></label>
-            <p class="sub pf-pago" style="margin:8px 0 0"></p>
-            <label class="campo" style="margin:12px 0 0"><span>Valor por día de licencia (opcional)</span><input class="in num monto" inputmode="decimal" name="valorLicencia" value="${Number(pf0.valorLicencia) > 0 ? SS.fmtMonto(Number(pf0.valorLicencia)) : ''}" placeholder="La app usa tu promedio de 6 meses"></label>
-            <label class="campo" style="margin:8px 0 0"><span>¿De qué recibo sacaste ese valor?</span><input class="in" type="month" name="valorLicenciaMes" value="${esc(pf0.valorLicenciaMes || '')}"></label>
-            <p class="sub" style="margin:6px 0 0">Está en tu recibo: el importe de "Días enfermedad" dividido por la cantidad de días. Con el mes, la app lo sube sola con cada aumento.</p></div>
-          <div><label class="campo" style="margin:0"><span>Fecha de ingreso a la empresa</span><input class="in" type="date" name="ingreso" value="${esc(ingreso)}" max="${hoy}"></label>
-            <p class="sub pf-ant" style="margin:8px 0 0"></p></div>
+            <label class="campo pf-corte" style="margin:8px 0 0${corte > 1 ? '' : ';display:none'}"><span>Empieza el día</span><select class="in" name="corte">${Array.from({ length: 27 }, (_, i) => i + 2).map(d => `<option value="${d}"${d === (corte > 1 ? corte : 16) ? ' selected' : ''}>${d} (hasta el ${d - 1} del mes siguiente)</option>`).join('')}</select></label></div>
+          <p class="sub pf-pago"></p>
+          <div class="pf-ing"><label class="campo"><span>Fecha de ingreso a la empresa</span><input class="in" type="date" name="ingreso" value="${esc(ingreso)}" max="${hoy}"></label>
+            <p class="sub pf-ant"></p></div>
         </div>
         <div class="pf-usa"></div>
         <button class="btn ancho al-pie" data-guardar style="margin-top:16px">Guardar</button></section>
-      <section class="c g6 col"><div class="tit"><span class="k">Tu sueldo fijo hoy</span><span class="sub">${esc(SS.nombreMes(SS.mesISO()))}</span></div>
+      <section class="c g6 col"><div class="tit"><span class="k">Tu sueldo fijo hoy, sin viandas y sin horas</span><span class="sub">${esc(SS.nombreMes(SS.mesISO()))}</span></div>
         ${S.sinEscala ? `<p class="vacio">${vistas.includes(u.categoria) ? 'Todavía no hay escala cargada para tu categoría.' : 'Los valores de la categoría ' + esc(u.categoria) + ' se habilitan cuando subís un recibo de esa categoría en Control del recibo.'}</p>` : `
-        <div class="fila"><span>Básico</span><b class="num">${SS.fmtPesos(S.basico)}</b></div>
-        <div class="fila"><span>Antigüedad${ant0 ? ' · ' + ant0.a + ' × ' + SS.fmtN(val('antiguedadPct')) + '%' : ''}</span><b class="num">${SS.fmtPesos(S.antiguedad)}</b></div>
-        <div class="fila"><span>Paz social</span><b class="num">${SS.fmtPesos(S.pazSocial)}</b></div>
-        <div class="fila"><span>Adicional torre/campo</span><b class="num">${SS.fmtPesos(S.adicionalCampo)}</b></div>
-        <div class="fila pf-tot"><span><b>Valor hora</b> <small class="sub">(suma ÷ 180)</small></span><b class="num pos">${SS.fmtPesos(vh)}</b></div>`}</section>
+        <div class="pf-fijo">
+          <span>Básico</span><b class="num">${SS.fmtPesos(S.basico)}</b>
+          <span>Antigüedad${ant0 ? ' · ' + ant0.a + ' × ' + SS.fmtN(val('antiguedadPct')) + '%' : ''}</span><b class="num">${SS.fmtPesos(S.antiguedad)}</b>
+          <span>Paz social</span><b class="num">${SS.fmtPesos(S.pazSocial)}</b>
+          <span>Adicional torre/campo</span><b class="num">${SS.fmtPesos(S.adicionalCampo)}</b>
+          <span class="tot">Total</span><b class="num tot">${SS.fmtPesos(S.basico + S.antiguedad + S.pazSocial + S.adicionalCampo)}</b>
+          <span class="vh">Valor hora <small>(total ÷ 180)</small></span><b class="num vh">${SS.fmtPesos(vh)}</b></div>`}</section>
       <section class="c g6 col"><div class="tit"><span class="k">Tu configuración</span></div>
         ${acceso('diagrama', 'diagrama', 'Mi diagrama', esc(diagTxt))}
         ${acceso('aumentos', 'aumento', 'Aumentos', (cfg.paritarias || []).length ? SS.fmtN(totPar) + '% de paritaria' + (nProp ? ' · ' + nProp + (nProp === 1 ? ' aumento propio' : ' aumentos propios') : '') : 'Sin paritarias cargadas')}
         ${acceso('vacaciones', 'vac', 'Vacaciones', 'Te corresponden ' + (ant0 ? [14, 21, 28, 35][ant0.a < 5 ? 0 : ant0.a < 10 ? 1 : ant0.a < 20 ? 2 : 3] : 14) + ' días por año')}
         ${acceso('ajustes', 'ajustes', 'Configuraciones', 'Tema, avisos y contador de cobro')}</section>
       <section class="c g12 mb-card"><div class="tit"><span class="k">Mis bonos</span><span class="sub">Cómo te pagan los bonos en tu empresa</span></div><div class="mb-lista"></div>
-        <button class="btn sec chico" data-mb-nuevo style="margin-top:12px">+ Agregar bono</button> <a class="btn sec chico" href="#bonos" style="margin-top:12px">Completar con mis recibos</a></section>
+        <div class="mb-pie"><button class="btn sec chico" data-mb-nuevo>+ Agregar bono</button><a class="btn sec chico" href="#bonos">Completar con mis recibos</a></div></section>
     </div>`);
     if (p && p.ver === 'bonos') setTimeout(() => { const c = v.querySelector('.mb-card'); if (c) c.scrollIntoView({ block: 'center' }); }, 60);
     // ----- bonos propios: cada usuario explica cómo se paga y carga sus valores -----
@@ -85,9 +83,14 @@
       // los valores que salieron solos de un recibo no son tablas: van aparte, y no se borran mientras los use algún mes
       const auto = b => /^Deducido de tus recibos/.test(b.como || ''), ls = misBonos().filter(b => !auto(b)), sueltos = misBonos().filter(auto);
       const usan = b => [...new Set(((SS.D().perfil || {}).bonos || []).filter(x => x.tipo === 'u:' + b.id).map(x => x.mes))].sort().map(m => SS.nombreMes(m).toLowerCase());
-      v.querySelector('.mb-lista').innerHTML = ls.length ? ls.map(b => `<div class="mb-f"><div><b>${esc(b.nombre)}</b><small>${esc(b.como || '')}</small>
-          ${b.tramos && b.tramos.length ? `<div class="mb-tr">${b.tramos.map(t => `<span><small>${SS.fmtN(t.desde)}${t.hasta !== '' && t.hasta != null ? ' a ' + SS.fmtN(t.hasta) : ' o más'}</small><b class="num">${SS.fmtPesos(t.valor)}</b></span>`).join('')}</div>` : `<small>${SS.fmtPesos(b.valor)} por ${esc(b.unidad || 'unidad')}</small>`}</div>
-          <button class="btn-ic" data-mb-ed="${b.id}" aria-label="Editar">${SS.ic.lapiz}</button><button class="btn-ic borrar-r" data-mb-del="${b.id}" aria-label="Eliminar">${SS.ic.basura}</button></div>`).join('')
+      // las cuadrillas de menor a mayor, y después los otros bonos
+      const cua = b => Number((/cuadrilla de (\d+)/i.exec(b.nombre || '') || [])[1]) || 999;
+      ls.sort((a, b) => cua(a) - cua(b));
+      const uno = b => { const u = String(b.unidad || 'unidad'); return /^hora/i.test(u) ? 'la hora' : /^d[ií]a/i.test(u) ? 'por día' : 'por ' + u.replace(/s$/, ''); };
+      const rango = (b, t) => { const abierto = t.hasta === '' || t.hasta == null, h = /^hora/i.test(b.unidad || '') ? ' h' : /^d[ií]a/i.test(b.unidad || '') ? (abierto || t.hasta > 1 ? ' días' : ' día') : ''; return abierto ? SS.fmtN(t.desde) + h + ' o más' : t.desde === t.hasta ? SS.fmtN(t.desde) + h : SS.fmtN(t.desde) + ' a ' + SS.fmtN(t.hasta) + h; };
+      v.querySelector('.mb-lista').innerHTML = ls.length ? `<div class="mb-2">${ls.map(b => `<article class="mb-t"><header><b>${esc(b.nombre)}</b><small>${esc(b.como || '')}</small></header>
+          <div class="mb-tr">${b.tramos && b.tramos.length ? b.tramos.map(t => `<span><small>${rango(b, t)}</small><b class="num">${SS.fmtPesos(t.valor)}</b><i>${uno(b)}</i></span>`).join('') : `<span><small>Valor fijo</small><b class="num">${SS.fmtPesos(b.valor)}</b><i>${esc(uno(b))}</i></span>`}</div>
+          <footer><button class="btn sec chico" data-mb-ed="${b.id}">${SS.ic.lapiz} Editar</button><button class="btn sec chico borrar-r" data-mb-del="${b.id}">${SS.ic.basura} Eliminar</button></footer></article>`).join('')}</div>`
         : '<p class="sub" style="margin:0">¿Te pagan por horas de bombeo, por etapas de fractura o de otra manera? Tocá Agregar bono y contámelo: te hago unas preguntas y lo probamos con un ejemplo.</p>';
       if (sueltos.length) v.querySelector('.mb-lista').innerHTML += `<div class="mb-auto"><b>Valores que salieron de tus recibos</b><p class="sub">No son tablas tuyas. La app los guarda para que esos meses den lo que te pagaron, así que no tenés que hacer nada.</p>${sueltos.map(b => { const ms = usan(b); return `<div class="mb-f"><div><b>${esc(b.nombre)}</b><small>${ms.length ? 'Lo usa ' + esc(ms.join(', ')) : 'No lo usa ningún mes: lo podés borrar'}</small></div>${ms.length ? '' : `<button class="btn-ic borrar-r" data-mb-del="${b.id}" aria-label="Eliminar">${SS.ic.basura}</button>`}</div>`; }).join('')}</div>`;
     };
@@ -128,10 +131,8 @@
       if ('guardar' in b.dataset) return SS.conBoton(b, async () => {
         await SS.api('cambiarMiCategoria', cat, ingreso);
         localStorage.setItem('ss-pago', pago); localStorage.setItem('ss-corte', String(corte)); SS.estado.mesRecibo = '';
-        const valorLicencia = SS.numAR(v.querySelector('[name=valorLicencia]').value) || 0;
-        const valorLicenciaMes = v.querySelector('[name=valorLicenciaMes]').value || (valorLicencia ? SS.mesISO() : '');
-        const pf = await SS.api('guardarPerfil', { pago, corte, valorLicencia, valorLicenciaMes });
-        SS.D().perfil = Object.assign({}, pf, pf && pf.pago ? {} : { pago }, pf && pf.corte ? {} : { corte }, pf && 'valorLicencia' in pf ? {} : { valorLicencia, valorLicenciaMes });
+        const pf = await SS.api('guardarPerfil', { pago, corte });
+        SS.D().perfil = Object.assign({}, pf, pf && pf.pago ? {} : { pago }, pf && pf.corte ? {} : { corte });
         Object.assign(SS.sesion, { categoria: cat, ingreso }); SS.guardarSesion(SS.sesion, !!localStorage.getItem('ss_ses'));
         SS.toast('Datos guardados'); SS.ir();
       });

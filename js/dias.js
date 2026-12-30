@@ -390,11 +390,11 @@
           const m = st.fecha.slice(0, 7), su = SS.sueldoMes(m), vl = SS.valorDiaLicencia(m);
           const fijoDia = (su.basico + su.antiguedad + su.pazSocial + su.adicionalCampo) / 30, pago = vl.valor > 0 ? vl.valor : fijoDia;
           cuerpo = `<div class="lic-res"><b class="h">🩺 Licencia · ${esc(st.lugar || 'Enfermedad')}</b>
-            <div class="fila" style="margin-top:10px"><span>Se paga por día${vl.como === 'manual' ? (vl.ref ? ' (tu recibo de ' + nombreMes(vl.ref).toLowerCase() + ', con aumentos)' : ' (valor de tu recibo)') : vl.como === 'promedio' ? ' (promedio de ' + vl.meses + (vl.meses === 1 ? ' mes' : ' meses') + ' ÷ 30)' : ''}</span><b class="num pos">${SS.fmtPesos(pago, true)}</b></div>
+            <div class="fila" style="margin-top:10px"><span>Se paga por día${vl.como === 'recibo' ? ' (tu recibo de ' + nombreMes(vl.ref).toLowerCase() + ', con aumentos)' : vl.como === 'promedio' ? ' (promedio de ' + vl.meses + (vl.meses === 1 ? ' mes' : ' meses') + ' ÷ 30)' : ''}</span><b class="num pos">${SS.fmtPesos(pago, true)}</b></div>
             <div class="fila"><span>Día no trabajado (sueldo fijo ÷ 30)</span><b class="num neg">− ${SS.fmtPesos(fijoDia, true)}</b></div>
             <div class="fila"><span><b>Este día suma</b></span><b class="num">${SS.fmtPesos(pago - fijoDia, true)}</b></div>
             ${/enfermedad|accidente/i.test(st.lugar || '') ? '<p class="sub" style="color:var(--bad)">Con licencia por enfermedad o accidente se pierde el presentismo del mes.</p>' : ''}
-            <p class="sub">Como en el recibo: "Días enfermedad" o "Lic. por…" y "Días no trabajados p/lic.". No suma extras ni viandas. Si tu recibo trae otro valor por día, cargalo en <a href="#perfil">Mi perfil</a>.</p></div>`;
+            <p class="sub">Como en el recibo: "Días enfermedad" o "Lic. por…" y "Días no trabajados p/lic.". No suma extras ni viandas. El valor sale solo de tus recibos: cuando subís uno con días de licencia, la app lo toma de ahí.</p></div>`;
         }
         else if (!st.tramos.length) cuerpo = '<p class="vacio">Agregá al menos un horario para ver cómo se liquida.</p>';
         else {

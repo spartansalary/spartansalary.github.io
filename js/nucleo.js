@@ -590,7 +590,7 @@
     const pierde = (dias || SS.D().dias || []).some(r => r.clase === 'licencia' && r.fecha >= desde && r.fecha <= hasta && /enfermedad|accidente/i.test(r.lugar || 'Enfermedad'));
     return pierde ? 0 : Math.round((basico || 0) * PCT_COMPL_TRIM) / 100;
   };
-  /** valorLic: valor del día de licencia que trae el recibo de ese mes (si no, el del perfil o el promedio). */
+  /** valorLic: valor del día de licencia que trae el recibo de ese mes (si no, el del recibo más cercano o el promedio). */
   SS.calcularMes = (mes, dias, sinLic, valorLic) => {
     const D = SS.D(), u = SS.sesion || {};
     const rg = SS.rangoPeriodo(mes);
@@ -603,15 +603,29 @@
     r.sueldo = sueldo;
     return r;
   };
-  /** Lo que se paga por cada día de licencia: el valor que cargó el usuario (lo ve en su recibo) o el promedio del remunerativo de los 6 meses anteriores ÷ 30. */
+  // Valor del día de licencia: sale solo de los recibos guardados que trajeron una. Queda anotado en el dispositivo: [{ mes del recibo, v }].
+  const claveLic = () => 'ss-lic-' + ((SS.sesion || {}).usuario || '');
+  const firmaRec = () => (SS.D().recibos || []).map(r => r.periodo).sort().join();
+  const licLeer = () => { try { return JSON.parse(localStorage.getItem(claveLic()) || 'null') || { f: null, ls: [] }; } catch (_) { return { f: null, ls: [] }; } };
+  /** recs = recibos con su detalle [{ periodo, datos }]; reemplaza lo anotado. Devuelve si cambió algo. */
+  SS.tomarLicencias = recs => {
+    const ls = recs.filter(r => /^\d{4}-\d{2}$/.test(r.periodo)).map(r => { const l = SS.licenciaDelRecibo(r.datos); return { mes: masMeses(r.periodo, SS.desfasePago()), v: l ? l.valorDia : 0 }; }).filter(x => x.v > 0).sort((a, b) => a.mes.localeCompare(b.mes));
+    const antes = JSON.stringify(licLeer().ls);
+    try { localStorage.setItem(claveLic(), JSON.stringify({ f: firmaRec(), ls })); } catch (_) { }
+    return antes !== JSON.stringify(ls);
+  };
+  /** Al abrir la app: si cambiaron los recibos (o es un dispositivo nuevo) los vuelve a leer de fondo. siempre = aunque la lista sea la misma. */
+  SS.leerLicencias = async siempre => {
+    if (!siempre && licLeer().f === firmaRec()) return false;
+    return SS.tomarLicencias((SS.D().recibos || []).length ? await SS.api('recibos') : []);
+  };
+  /** Lo que se paga por cada día de licencia: el del recibo más cercano que trajo una, con los aumentos que hubo, o el promedio del remunerativo de los 6 meses anteriores ÷ 30. */
   SS.valorDiaLicencia = (mes, dias) => {
-    const pf = SS.D().perfil || {}, manual = Number(pf.valorLicencia) || 0;
-    if (manual > 0) {
-      // el valor del recibo sube con los aumentos: se ajusta por cuánto cambió el sueldo fijo desde el mes de ese recibo
-      const ref = /^\d{4}-\d{2}$/.test(pf.valorLicenciaMes || '') ? pf.valorLicenciaMes : '';
-      const fijo = m => { const x = SSMotor.sueldoDe(m, (SS.sesion || {}).categoria, SS.D().config, SS.perfilCalc()); return x.basico + x.antiguedad + x.pazSocial + x.adicionalCampo; };
-      const f0 = ref ? fijo(ref) : 0, f1 = fijo(mes);
-      return { valor: f0 > 0 && f1 > 0 ? Math.round(manual * f1 / f0 * 100) / 100 : manual, como: 'manual', ref };
+    const pago = masMeses(mes, SS.desfasePago()), ls = licLeer().ls, x = ls.filter(l => l.mes <= pago).pop() || ls[0];
+    if (x) {
+      const fijo = m => { const s = SSMotor.sueldoDe(m, (SS.sesion || {}).categoria, SS.D().config, SS.perfilCalc()); return s.basico + s.antiguedad + s.pazSocial + s.adicionalCampo; };
+      const f0 = fijo(x.mes), f1 = fijo(pago);
+      return { valor: f0 > 0 && f1 > 0 ? Math.round(x.v * f1 / f0 * 100) / 100 : x.v, como: 'recibo', ref: x.mes };
     }
     const rems = [];
     for (let i = 1; i <= 6; i++) { const m = masMeses(mes, -i), c = SS.calcularMes(m, dias, true).liquidacion; if (c.diasTrabajados > 0) rems.push(c.remunerativo); }

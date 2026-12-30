@@ -15,6 +15,7 @@
     if (lluvia) { try { SS.lluvia(); } catch (_) { } }
     if (yaPintado) { if (!/^#?cargar/.test(location.hash) && !document.querySelector('.hoja')) SS.ir(); } else SS.ir();
     SS.refrescarAvisos(); SS.latidos(); SS.ubicacionAlAbrir(); SS.pushRefrescar();
+    SS.leerLicencias().then(c => { if (c && /^#?(inicio|calendario|estadisticas)?$/.test(location.hash) && !document.querySelector('.hoja')) SS.ir(); }).catch(() => { });
   };
 
   SS.iniciar = async () => {

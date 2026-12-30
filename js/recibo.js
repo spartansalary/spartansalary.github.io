@@ -366,7 +366,7 @@
       if (e.target.closest('[data-manual]')) revisar(datos ? { montos: Object.assign({}, datos.montos), horas: Object.assign({}, datos.horas), cantidades: Object.assign({}, datos.cantidades || {}) } : { montos: {}, horas: {}, cantidades: {} });
       const bd = e.target.closest('[data-borrar]');
       if (bd && await SS.confirmar('Borrar recibo', 'Se borran los números guardados de este recibo.', 'Borrar', true)) {
-        await SS.conBoton(bd, async () => { SS.olvidarRecibo(mes); SS.D().recibos = await SS.api('borrarRecibo', mes); datos = null; pintar(); SS.toast('Recibo borrado'); });
+        await SS.conBoton(bd, async () => { SS.olvidarRecibo(mes); SS.D().recibos = await SS.api('borrarRecibo', mes); await SS.leerLicencias().catch(() => { }); datos = null; pintar(); SS.toast('Recibo borrado'); });
       }
       const ad = e.target.closest('[data-adeudar]');
       if (ad) await SS.conBoton(ad, async () => {
@@ -397,13 +397,9 @@
         SS.olvidarRecibo(mes); SS.D().recibos = await SS.api('guardarRecibo', d, { difs: cmp.difs, brutoApp: calc.liquidacion.bruto });
         const H = calc.liquidacion.horas;
         SS.api('guardarResumen', { periodo: mes, horas: Object.values(H).reduce((a, b) => a + b, 0) - H.viaje, e50: H.e50 + H.e50n, e100: H.e100 + H.e100n, nocturnas: calc.liquidacion.nocturnas, brutoApp: calc.liquidacion.bruto, brutoRecibo: d.bruto, netoRecibo: d.neto, diferencia: d.bruto - calc.liquidacion.bruto }).catch(() => { });
-        // el valor del día de licencia sale del recibo: la app lo toma para los próximos cálculos
-        const lic = licenciaDelRecibo(d), pf0 = SS.D().perfil || {};
-        if (lic && lic.valorDia > 0 && (!(Number(pf0.valorLicencia) > 0) || (pf0.valorLicenciaMes || '') <= mesRec)) {
-          try { const pf = await SS.api('guardarPerfil', { valorLicencia: lic.valorDia, valorLicenciaMes: mesRec }); SS.D().perfil = Object.assign({}, SS.D().perfil, pf && pf.valorLicencia ? pf : { valorLicencia: lic.valorDia, valorLicenciaMes: mesRec }); } catch (_) { }
-          cerrar(); SS.toast('Recibo guardado. El día de licencia ahora vale ' + fmtPesos(lic.valorDia) + ', como en el recibo');
-          return SS.ir();
-        }
+        // el valor del día de licencia sale de los recibos: la app lo toma sola para los próximos cálculos
+        const lic = licenciaDelRecibo(d); await SS.leerLicencias(true).catch(() => { });
+        if (lic && lic.valorDia > 0) { cerrar(); SS.toast('Recibo guardado. El día de licencia vale ' + fmtPesos(lic.valorDia) + ', como en el recibo'); return SS.ir(); }
         datos = d; cerrar(); pintar(); SS.toast('Recibo guardado y comparado');
       });
     }
@@ -665,7 +661,7 @@
     cont.addEventListener('click', async e => {
       const bd = e.target.closest('[data-borrar]'); if (!bd) return;
       if (!await SS.confirmar('Borrar recibo', 'Se borra lo que se leyó del recibo de ' + SS.nombrePeriodo(mes).toLowerCase() + '.', 'Borrar', true)) return;
-      await SS.conBoton(bd, async () => { SS.olvidarRecibo(mes); SS.D().recibos = await SS.api('borrarRecibo', mes); datos = null; pintar(); SS.toast('Recibo borrado'); });
+      await SS.conBoton(bd, async () => { SS.olvidarRecibo(mes); SS.D().recibos = await SS.api('borrarRecibo', mes); await SS.leerLicencias().catch(() => { }); datos = null; pintar(); SS.toast('Recibo borrado'); });
     });
     async function guardarSAC(r, archivo) {
       const d = { periodo: mes, horas: r.horas, montos: r.montos, cantidades: r.cantidades, conceptos: (r.conceptos || []).map(c => ({ k: c.k, g: c.g || '', cod: c.cod || '', nombre: c.nombre, monto: c.monto, cantidad: c.cantidad })), archivo, brutoApp: sacApp };
@@ -703,7 +699,7 @@
     let ls = [];
     if (recs.length) {
       const [det0] = await Promise.all([SS.api('recibos'), SS.diasDeMeses([...new Set(recs.flatMap(r => SS.esSAC(r.periodo) ? SS.mesesSAC(r.periodo).flatMap(mesesDeCalculo) : mesesDeCalculo(r.periodo)))])]);
-      const det = {}; det0.forEach(r => { det[r.periodo] = r.datos; });
+      SS.tomarLicencias(det0); const det = {}; det0.forEach(r => { det[r.periodo] = r.datos; });
       ls = recs.map(r => {
         if (SS.esSAC(r.periodo)) return { periodo: r.periodo, dif: r0(r.resumen.neto - netoSAC(r.periodo, calcularSAC(r.periodo, det).sacApp, det[r.periodo]).netoApp), conceptos: [] };
         const d = det[r.periodo], c = calcularConRecibo(r.periodo, d, det[SS.masMeses(r.periodo, -1)]);
