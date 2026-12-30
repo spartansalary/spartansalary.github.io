@@ -712,6 +712,15 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await x.waitForFunction(() => document.querySelector('.lg-btn').textContent === 'Ingresar'); await x.context().close();
   });
 
+  await paso('sin conexión: tapa la app, no pierde la sesión y sigue sola al volver', async () => {
+    await u.goto(B + '#inicio'); await u.waitForSelector('.tta'); const ses = () => u.evaluate(() => JSON.stringify([SS.sesion && SS.sesion.usuario, SS.tokenDispositivo()]));
+    const antes = await ses(); await u.context().setOffline(true); await u.waitForSelector('#sinRed'); await u.click('.sr-b'); await u.waitForFunction(() => document.querySelector('.sr-b').textContent === 'Reintentar');
+    await u.context().setOffline(false); await u.waitForSelector('#sinRed', { state: 'detached' }); if (!await u.$('.tta')) throw new Error('se perdió la pantalla');
+    // la app se abre y el servidor no responde: queda el aviso y la sesión sigue guardada
+    await u.evaluate(() => { const f = window.fetch; window.fetch = (x, o) => o && o.method === 'POST' ? Promise.reject(new TypeError('red')) : f(x, o); SS.iniciar(); }); await u.waitForSelector('#sinRed');
+    if (await ses() !== antes) throw new Error('perdió la sesión'); await Promise.all([u.waitForNavigation(), u.click('.sr-b')]); await u.waitForSelector('.tta'); if (await u.$('#sinRed') || await ses() !== antes) throw new Error('no volvió');
+  });
+
   await paso('bonos según las pantallas: torta, calendario angosto y avisos sin encimarse', async () => {
     await u.keyboard.press('Escape'); await u.waitForFunction(() => !document.querySelector('.hoja'));
     await u.goto(B + '#inicio'); await u.waitForSelector('.tta'); const vp = u.viewportSize();

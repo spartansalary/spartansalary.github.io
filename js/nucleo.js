@@ -93,7 +93,7 @@
     let r;
     try {
       r = await fetch(CFG.API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args: args || [] }), redirect: 'follow' });
-    } catch (e) { throw new Error(navigator.onLine === false ? 'Sin conexión. Revisá tus datos o el WiFi.' : 'No se pudo conectar con el servidor. Probá de nuevo.'); }
+    } catch (e) { throw Object.assign(new Error(navigator.onLine === false ? 'Sin conexión. Revisá tus datos o el WiFi.' : 'No se pudo conectar con el servidor. Probá de nuevo.'), { red: true }); }
     let j;
     try { j = await r.json(); } catch (e) { throw new Error('Respuesta inesperada del servidor (' + r.status + ').'); }
     if (!j.ok) {
@@ -116,7 +116,7 @@
         const dt = SS.tokenDispositivo();
         if (dt) {
           try { const s = await llamar('canjearDispositivo', [dt]); SS.guardarSesion(s, true); return await llamar('api', [s.token, nombre, args]); }
-          catch (_) { /* se pide ingresar de nuevo */ }
+          catch (x) { if (x.red) throw x; /* si no, se pide ingresar de nuevo */ }
         }
         SS.olvidarSesion(true); SS.toast('Tu sesión venció. Volvé a ingresar.', true); SS.iniciar();
       }
