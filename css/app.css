@@ -299,8 +299,8 @@ textarea.in { padding: 12px 14px; min-height: 96px; resize: vertical; }
 .mc-hoy { outline: 2px solid var(--tx); outline-offset: 1px; }
 .detalle-liq summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; cursor: pointer; list-style: none; flex-wrap: wrap; }
 .detalle-liq summary::-webkit-details-marker { display: none; }
-.detalle-liq summary::after { content: "▾"; color: var(--tx3); }
-.detalle-liq[open] summary::after { content: "▴"; }
+.dl-v { font-size: 13px; font-weight: 700; color: var(--tx2); white-space: nowrap; } .dl-v::after { content: "▾"; margin-left: 6px; font-size: 16px; color: var(--acc); }
+.detalle-liq[open] .dl-v::after { content: "▴"; } .detalle-liq:not([open]) .dl-menos, .detalle-liq[open] .dl-mas { display: none; } .detalle-liq summary:hover .dl-v { color: var(--acc); }
 .det2 { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 12px; }
 .det2 .k { margin: 0 0 4px; }
 .neto-f { border-bottom: 0; font-size: 15px; } .neto-f b { color: var(--pos); }
@@ -453,7 +453,7 @@ html[data-tema="dia"] .pdf-lee > div.mal { color: #9A5200; }
 /* ===== Calendario web (como el render) ===== */
 .k-dia { --kc: #3FB950; }   /* verde suave: el neón quedaba muy fuerte en los rellenos */ .k-noche { --kc: #B9C7FF; } .k-franco { --kc: #8C99A5; } .k-fer { --kc: #FF9F1C; }
 .k-ft { --kc: #FF6B4A; } .k-lic { --kc: #E879F9; } .k-comp { --kc: #2DD4BF; } .k-sub { --kc: #C9B2FF; } .k-baj { --kc: #4FD1C5; } .k-vac { --kc: #46B3E6; } .k-nada { --kc: var(--line2); }
-/* los colores del calendario son los mismos en modo claro y oscuro; en el claro solo cambian la letra (más oscura, para que se lea) y la fuerza del relleno */
+/* los colores del calendario son los mismos en modo claro y oscuro (en el oscuro, los días llevan el mismo relleno plano: ver "Calendario en modo oscuro") */
 html[data-tema="dia"] :is(.k-dia, .k-noche, .k-franco, .k-fer, .k-ft, .k-lic, .k-comp, .k-sub, .k-baj, .k-vac, .k-sel, .k-vacy) { --kt: color-mix(in srgb, var(--kc) 50%, #14161C); --kf: 30%; --kb: 95%; }
 .cal-barra .ley-w { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 12.5px; color: var(--tx2); }
 .ley-w span { display: inline-flex; align-items: center; gap: 6px; }
@@ -1744,3 +1744,30 @@ a.bn-d { text-decoration: none; } a.bn-d.vacio { cursor: pointer; }
 /* Mi perfil · Mis bonos */
 .mb-card .mb-f > div > b, .mb-auto > b { font-size: 18px; } .mb-card .mb-f > div > small, .mb-auto > p { font-size: 15.5px; } .mb-card .mb-tr small { font-size: 14px; } .mb-card .mb-tr b { font-size: 17px; }
 @media (max-width: 400px) { #bnc .bn-tr div, #bnc .bn-tr button { padding: 10px 0; } #bnc .bn-tr:not(.mon) small { white-space: nowrap; letter-spacing: -.3px; } }
+
+/* ===== Calendario en modo oscuro: relleno plano, igual que en el claro ===== */
+html:not([data-tema="dia"]) :is(.cal-w .cal button, .cal-m .cal button, .mcal .mc, .sem6 span, .v-cal button):is(.k-dia, .k-noche, .k-franco, .k-fer, .k-ft, .k-lic, .k-comp, .k-sub, .k-baj, .k-vac, .k-vacy) {
+  --kt: color-mix(in srgb, var(--kc) 50%, #14161C); background: color-mix(in srgb, var(--kc) 30%, #FFFFFF); border-color: var(--kc); color: #1A1011; }
+html:not([data-tema="dia"]) :is(.cal-w .cal button, .cal-m .cal button, .mcal .mc, .sem6 span):not(.k-nada) small { color: var(--kt, var(--tx2)); }
+html:not([data-tema="dia"]) :is(.cal-w .cal, .cal-m .cal, .mcal) :not(.k-nada) > .ci.sol { color: #C98A00; } html:not([data-tema="dia"]) :is(.cal-w .cal, .cal-m .cal, .mcal) :not(.k-nada) > .ci.noche { color: #4A5BC4; }
+
+/* ===== Detalle de la liquidación: bruto, descuentos y neto ===== */
+.dl-r { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; } .dl-r i { width: 4px; height: 4px; border-radius: 50%; background: var(--tx4); }
+.dl-b { color: var(--tx); } .dl-d { color: var(--bad); } .dl-n { color: var(--pos); } html[data-tema="dia"] .dl-d { color: #D0202E; }
+@media (min-width: 1024px) { .detalle-liq summary { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); } .dl-v { justify-self: end; } .dl-r { justify-content: center; font-size: 14px; } }
+
+@media (max-width: 1023px) { .dl-r { order: 3; width: 100%; } }
+
+/* ===== Recibo: cartel de cargado y tarjeta del PDF ===== */
+.chip.rc-est { justify-content: center; text-align: center; padding: 4px 16px; border-radius: 18px; font-size: 13px; font-weight: 700; color: #fff; } .chip.rc-est.si { background: #17862A; border-color: #17862A; } .chip.rc-est.no { background: #D0202E; border-color: #D0202E; }
+.rc-bot { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+@media (min-width: 1024px) { .rc-barra:has(.rc-est) { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); } .rc-bot { justify-content: flex-end; } }
+@media (max-width: 1023px) { .rc-bot { width: 100%; gap: 8px; } }
+.grilla > .c.rc-sube { align-self: start; } .rc-trae { margin: 12px 0 0; text-align: center; }
+
+/* ===== Bonos: la explicación y los botones para resaltar, uno al lado del otro ===== */
+@media (min-width: 1100px) {
+  .bn-guia { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: center; } .bn-guia > :only-child { grid-column: 1 / -1; }
+  .bn-guia > .bn-como, .bn-guia > .bn-ley { margin: 0; } .bn-guia .bn-como summary { text-align: center; } .bn-guia .bn-ley { justify-content: center; }
+  #bnc .bn-guia .bn-ley { font-size: 13.5px; gap: 8px 6px; } #bnc .bn-guia .bn-ley button { padding: 0 11px; }
+}

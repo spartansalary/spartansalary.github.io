@@ -1,6 +1,8 @@
 /* Spartan Salary · recibo: lectura del PDF en el celular (no se sube), comparación con lo calculado y libro de horas adeudadas. */
 (function () {
   'use strict';
+  /** Cartel de arriba del recibo: verde si ya está cargado, rojo si falta. */
+  const estadoCarga = (datos, falta) => { const n = datos && (datos.conceptos || []).length; return `<span class="chip rc-est ${datos ? 'si' : 'no'}"${datos && datos.archivo ? ` title="${SS.esc(datos.archivo)}"` : ''}>${datos ? n ? `Recibo cargado: se ${n === 1 ? 'leyó 1 concepto' : `leyeron ${n} conceptos`}` : 'Recibo cargado a mano' : falta}</span>`; };
   const SS = window.SS, { esc, fmtPesos, fmtH, nombreMes, fechaCorta } = SS;
   const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 
@@ -265,7 +267,7 @@
       const filas = filasComparacion(datos, calc);
       const malos = filas.filter(f => f.ok === false);
       const nConc = datos && datos.conceptos ? datos.conceptos.length : 0;
-      const chip = datos ? (datos.archivo ? esc(datos.archivo) + ' · ' : '') + (nConc ? nConc + ' conceptos leídos' : 'cargado a mano') : 'Todavía no cargaste el recibo';
+      const chip = estadoCarga(datos, 'Todavía no cargaste el recibo');
       const faltan = diferencias(datos || { horas: {} }, calc).difs.filter(x => x.horas > 0);
       let kpis;
       if (datos) {
@@ -293,11 +295,11 @@
             <label class="btn" style="cursor:pointer">${SS.ic.subir}<span>Elegir PDF</span><input type="file" accept="application/pdf" class="sr" data-pdf></label>
             <button class="btn sec" data-manual>Cargar los números a mano</button></div>`;
       cont.innerHTML = `<div class="grilla">
-        <div class="g12 rc-barra">${SS.mesbarHTML(mes)}<span class="chip">${chip}</span><span class="esp"></span>
-          ${datos ? `<button class="btn sec chico" data-manual>Editar<span class="solo-web"> números</span></button><label class="btn sec chico" style="cursor:pointer"><span><span class="solo-web">Subir otro PDF</span><span class="solo-cel">Otro PDF</span></span><input type="file" accept="application/pdf" class="sr" data-pdf></label>
+        <div class="g12 rc-barra">${SS.mesbarHTML(mes)}${chip}<div class="rc-bot">
+          ${datos ? `<button class="btn sec chico" data-manual><span>Editar<span class="solo-web"> números</span></span></button><label class="btn sec chico" style="cursor:pointer"><span><span class="solo-web">Subir otro PDF</span><span class="solo-cel">Otro PDF</span></span><input type="file" accept="application/pdf" class="sr" data-pdf></label>
             <button class="btn-ic" data-borrar aria-label="Borrar recibo" title="Borrar recibo">${SS.ic.basura}</button>
             ${faltan.length ? `<button class="btn chico" data-adeudar='${esc(JSON.stringify(faltan))}'>Armar reclamo</button>` : ''}`
-          : `<button class="btn sec chico" data-manual>Cargar a mano</button><label class="btn chico" style="cursor:pointer"><span>Subir PDF</span><input type="file" accept="application/pdf" class="sr" data-pdf></label>`}</div>
+          : `<button class="btn sec chico" data-manual>Cargar a mano</button><label class="btn chico" style="cursor:pointer"><span>Subir PDF</span><input type="file" accept="application/pdf" class="sr" data-pdf></label>`}</div></div>
         ${datos ? '' : `<div class="g12 rc-guia">${SS.ic.recibo || ''}<p>Estos montos se calcularon con las horas <b>${esc(SS.rangoTxt(mes) || 'de ' + nombreMes(mes).toLowerCase())}</b>. Para que coincida, subí el recibo de <b>${esc(nombreMes(mesRec).toLowerCase())}</b>. <a href="#perfil">¿Te pagan distinto?</a></p></div>`}
         <div class="rc-kpis">${kpis}</div>
         ${datos ? (() => {
@@ -337,8 +339,8 @@
         <section class="c ${datos ? 'g12 rc-app' : 'g7 col'}">${datos ? `<div class="tit"><span class="k">Según la app</span><span class="sub">Lo que calculó con tus días cargados</span></div>` : ''}<div class="rc-app-in"><div class="cmp-t cmp-cab"><span>Concepto</span><span>La app calculó</span><span>El recibo dice</span><span></span></div>
           ${filas.map(f => `<div class="cmp-t${f.total ? ' tot' : ''}${f.ok === false ? ' no' : ''}"><span>${f.ok == null ? '<i class="pt"></i>' : `<i class="pt ${f.ok || f.favor > 0 ? 'v' : 'r'}"></i>`}<span class="cmp-n">${esc(f.n)}${(f.det || []).map(x => `<small>${esc(x)}</small>`).join('')}${f.link ? '<small><a href="#bonos?m=${mes}">Ver de qué sale cada bono</a></small>' : ''}${f.verAV ? '<small><button type="button" class="lk" data-ver-av>Ver mes por mes</button></small>' : ''}</span></span><span>${f.app}</span><span class="${f.ok === false ? (f.favor > 0 ? 'fav' : 'con') : ''}">${f.rec}</span><span class="${f.ok === false ? 'x' : f.ok ? 'ok' : ''}">${f.ok === false ? '✕' : f.ok ? '✓' : '·'}</span></div>`).join('')}
           ${datos && datos.neto ? `<div class="cmp-t neto"><span>Neto<small>${L.soloRecibo.total ? 'El de la app ya lleva lo que el recibo ' + (L.soloRecibo.gan < 0 ? 'te devolvió' : 'te descontó') + ' de ganancias (' + fmtPesos(Math.abs(L.soloRecibo.gan)) + ')' + (L.soloRecibo.otros ? ' y otros descuentos (' + fmtPesos(L.soloRecibo.otros) + ')' : '') : 'Sin ganancias'}</small></span><span>${fmtPesos(L.neto)}</span><span>${fmtPesos(datos.neto)}</span><span></span></div>` : ''}</div></section>
-        <section class="c ${datos ? 'g12 rc-leido' : 'g5 col'}"><div class="tit"><span class="k">${datos ? 'Lo que leyó del recibo' : 'Recibo de ' + esc(nombreMes(mesRec).toLowerCase())}</span><span class="sub">${datos ? 'Recibo de ' + esc(nombreMes(mesRec).toLowerCase()) : 'Horas de ' + esc(nombreMes(mes).toLowerCase())}</span></div>${leido}
-          <p class="sub" style="margin:12px 0 0">El recibo de <b>${esc(nombreMes(mesRec).toLowerCase())}</b> trae las horas de <b>${esc(nombreMes(mes).toLowerCase())}</b> (${SS.desfasePago() ? 'se cobra a mes vencido' : 'se cobra en el mismo mes'}).</p></section></div>`;
+        <section class="c ${datos ? 'g12 rc-leido' : 'g5 col rc-sube'}"><div class="tit"><span class="k">${datos ? 'Lo que leyó del recibo' : 'Recibo de ' + esc(nombreMes(mesRec).toLowerCase())}</span><span class="sub">${datos ? 'Recibo de ' + esc(nombreMes(mesRec).toLowerCase()) : 'Horas de ' + esc(nombreMes(mes).toLowerCase())}</span></div>${leido}
+          <p class="sub rc-trae">El recibo de <b>${esc(nombreMes(mesRec).toLowerCase())}</b> trae las horas de <b>${esc(nombreMes(mes).toLowerCase())}</b> (${SS.desfasePago() ? 'se cobra a mes vencido' : 'se cobra en el mismo mes'}).</p></section></div>`;
     };
     pintar();
     pintarAcumulado(cont);
@@ -631,9 +633,9 @@
           : kpi('Mejor mes del semestre', fmtPesos(mejor.rem), nombreMes(mejor.m) + ' · remunerativo'))
         + (datos ? kpiDeuda() : kpi('Saldo a favor acumulado', '<span data-favacu>Calculando…</span>', '<span data-favacu-s>Sumando todos tus recibos</span>', 'fav'));
       cont.innerHTML = `<div class="grilla">
-        <div class="g12 rc-barra">${SS.mesbarHTML(mes)}<span class="chip">${datos ? (datos.archivo ? esc(datos.archivo) + ' · ' : '') + ((datos.conceptos || []).length) + ' conceptos leídos' : 'Todavía no cargaste el recibo del aguinaldo'}</span><span class="esp"></span>
+        <div class="g12 rc-barra">${SS.mesbarHTML(mes)}${estadoCarga(datos, 'Todavía no cargaste el recibo del aguinaldo')}<div class="rc-bot">
           ${datos ? `<label class="btn sec chico" style="cursor:pointer"><span>Subir otro PDF</span><input type="file" accept="application/pdf" class="sr" data-pdf></label><button class="btn-ic" data-borrar aria-label="Borrar recibo">${SS.ic.basura}</button>`
-            : `<label class="btn chico" style="cursor:pointer"><span>Subir PDF del aguinaldo</span><input type="file" accept="application/pdf" class="sr" data-pdf></label>`}</div>
+            : `<label class="btn chico" style="cursor:pointer"><span>Subir PDF del aguinaldo</span><input type="file" accept="application/pdf" class="sr" data-pdf></label>`}</div></div>
         <div class="g12 rc-guia">${SS.ic.recibo || ''}<p>El aguinaldo es el <b>50% de la mejor remuneración mensual</b> del semestre. ${venc ? 'Cuentan los recibos de ' + esc(nombreMes(SS.masMeses(meses[0], 1)).toLowerCase()) + ' a ' + esc(nombreMes(SS.masMeses(meses[5], 1)).toLowerCase()) + ', que pagan las horas de ' + esc(nombreMes(meses[0]).toLowerCase()) + ' a ' + esc(nombreMes(meses[5]).toLowerCase()) + '.' : 'Cuentan los meses de ' + esc(nombreMes(meses[0]).toLowerCase()) + ' a ' + esc(nombreMes(meses[5]).toLowerCase()) + '.'}</p></div>
         <div class="rc-kpis">${kpis}</div>
         <section class="c g12 rc-app"><div class="tit"><span class="k">Según la app</span><span class="sub">Remunerativo de cada mes del semestre</span></div><div class="rc-app-in">
