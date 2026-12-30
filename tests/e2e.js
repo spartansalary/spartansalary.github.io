@@ -702,6 +702,16 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await u.click('.hoja button[data-cerrar]');
   });
 
+  await paso('cargando: en el centro de la pantalla y en el botón de ingresar', async () => {
+    await u.keyboard.press('Escape'); await u.goto(B + '#inicio'); await u.waitForSelector('.tta');
+    const c = await u.evaluate(() => { SS.pintar('prueba', 'Prueba', '', '<div id="pr"><div class="esqueleto"></div><div class="esqueleto"></div></div>'); const s = document.querySelector('.cargando svg').parentNode.getBoundingClientRect(), t = document.querySelector('.cargando').textContent.trim(), n = document.querySelectorAll('.esqueleto').length; document.querySelector('#pr').innerHTML = 'listo'; return [t, n, Math.abs(s.left + s.right - innerWidth), Math.abs(s.top + s.bottom - innerHeight), !!document.querySelector('.cargando')]; });
+    if (c[0] !== 'Cargando' || c[1] || c[2] > 2 || c[3] > 2 || c[4]) throw new Error('cargando: ' + c); await u.evaluate(() => SS.ir());
+    const x = await (await browser.newContext()).newPage(); await x.goto(B); await x.waitForSelector('#fIng');
+    await x.evaluate(() => { SS.llamar = () => new Promise((_, no) => setTimeout(() => no(new Error('sin conexión')), 900)); }); await x.fill('[name=usuario]', 'ana'); await x.fill('[name=clave]', 'x'); await x.click('.lg-btn');
+    if (await x.$eval('.lg-btn', b => b.textContent.trim() + (b.querySelector('.cg-btn svg') ? '+' : '') + b.disabled) !== 'Ingresando…+true') throw new Error('botón: ' + await x.textContent('.lg-btn'));
+    await x.waitForFunction(() => document.querySelector('.lg-btn').textContent === 'Ingresar'); await x.context().close();
+  });
+
   await paso('bonos según las pantallas: torta, calendario angosto y avisos sin encimarse', async () => {
     await u.keyboard.press('Escape'); await u.waitForFunction(() => !document.querySelector('.hoja'));
     await u.goto(B + '#inicio'); await u.waitForSelector('.tta'); const vp = u.viewportSize();

@@ -1780,3 +1780,14 @@ html:not([data-tema="dia"]) :is(.cal-w .cal, .cal-m .cal, .mcal) :not(.k-nada) >
 .lg-in:-webkit-autofill:focus { border-color: var(--marca); }
 .in:-webkit-autofill, .in:-webkit-autofill:hover, .in:-webkit-autofill:focus, .in:-webkit-autofill:active { -webkit-text-fill-color: var(--tx); caret-color: var(--tx); box-shadow: 0 0 0 1000px var(--s1) inset; transition: background-color 99999s; }
 
+/* ===== "Cargando" del centro de la pantalla y del botón de ingresar ===== */
+.cargando { position: fixed; inset: 0; z-index: 15; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; pointer-events: none; animation: cgVer .2s .08s ease both; }
+.cargando svg { width: 64px; height: 64px; overflow: visible; filter: drop-shadow(0 0 10px var(--acc-glow)); color: var(--acc); }
+.cg-a circle, .cg-b circle { fill: none; stroke: currentColor; stroke-width: 4; } .cg-p { fill: currentColor; transform-origin: 32px 32px; animation: cgPunto 1.1s ease-in-out infinite; }
+.cg-a { transform-origin: 32px 32px; animation: spGira 1.1s linear infinite; } .cg-b { transform-origin: 32px 32px; animation: spGira 1.5s linear infinite reverse; }
+.cargando > span { font-size: 17px; font-weight: 700; letter-spacing: .03em; color: var(--tx2); user-select: none; } .cargando i { display: inline-block; font-style: normal; animation: cgLetra 1.3s ease-in-out infinite both; }
+@keyframes cgVer { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cgPunto { 0%, 100% { transform: scale(.75); opacity: .6; } 50% { transform: scale(1.15); opacity: 1; } }
+@keyframes cgLetra { 0%, 55%, 100% { transform: none; opacity: .55; } 25% { transform: translateY(-6px); opacity: 1; } }
+.cg-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; } .cg-btn svg { width: 24px; height: 24px; } .cg-btn circle { stroke-width: 6; } .cg-btn .cg-p { stroke-width: 0; r: 5px; }
+.lg-btn:disabled { opacity: 1; cursor: default; } .lg-caja.ocupada { pointer-events: none; } .lg-caja.ocupada .lg-ctas { opacity: .6; }

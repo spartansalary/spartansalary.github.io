@@ -132,10 +132,15 @@
     if (SS.toastSnd) SS.toastSnd(txt, !mal);
     clearTimeout(toastT); toastT = setTimeout(() => t.remove(), mal ? 4600 : 2600);
   };
-  SS.conBoton = async (btn, fn) => {
+  /** "Cargando" del centro de la pantalla (como Finance): dos arcos que giran, un punto y las letras en ola. */
+  const ARCOS = '<svg viewBox="0 0 64 64" aria-hidden="true"><g class="cg-a"><circle cx="32" cy="32" r="28" pathLength="360" stroke-dasharray="180 180" opacity=".35"/><circle cx="32" cy="32" r="28" pathLength="360" stroke-dasharray="92 268"/></g><g class="cg-b"><circle cx="32" cy="32" r="16" pathLength="360" stroke-dasharray="178 182" opacity=".3"/><circle cx="32" cy="32" r="16" pathLength="360" stroke-dasharray="86 274" opacity=".8"/></g><circle class="cg-p" cx="32" cy="32" r="4"/></svg>';
+  SS.cargandoHTML = `<div class="cargando" role="status" aria-label="Cargando">${ARCOS}<span aria-hidden="true">${[...'Cargando'].map((l, i) => `<i style="animation-delay:${(i * .1).toFixed(1)}s">${l}</i>`).join('')}</span></div>`;
+  SS.cargandoBtn = t => `<span class="cg-btn">${ARCOS}<span>${t}</span></span>`;
+  /** espera: lo que muestra el botón mientras trabaja (si no se pasa, los tres puntos). */
+  SS.conBoton = async (btn, fn, espera) => {
     if (btn && btn.disabled) return;
     const txt = btn ? btn.innerHTML : '';
-    if (btn) { btn.disabled = true; btn.innerHTML = '<span class="loader"><i></i><i></i><i></i></span>'; }
+    if (btn) { btn.disabled = true; btn.innerHTML = espera || '<span class="loader"><i></i><i></i><i></i></span>'; }
     try { return await fn(); }
     catch (e) { SS.toast(e.message || String(e), true); }
     finally { if (btn && btn.isConnected) { btn.disabled = false; btn.innerHTML = txt; } }
@@ -377,6 +382,8 @@
   };
   window.addEventListener('hashchange', () => { if (SS.estado.datos) SS.ir(); });
   SS.pintar = (vista, titulo, subtitulo, html) => {
+    // mientras la pantalla busca sus datos va el "Cargando" del centro; se va solo al pintar el contenido
+    html = html.replace(/(<div id="\w+">)(?:<div class="esqueleto"[^>]*><\/div>)+/, '$1' + SS.cargandoHTML);
     $('#app').innerHTML = SS.marco(vista, titulo, subtitulo, html);
     if (SS.splashFin) SS.splashFin();
     document.title = titulo + ' · Spartan Salary';

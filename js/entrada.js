@@ -48,10 +48,12 @@
       const b = e.target.closest('[data-cuenta]'); if (!b) return;
       const c = SS.cuentas().find(x => x.u === b.dataset.cuenta); if (!c) return;
       const err = $('#eIng'); err.textContent = '';
-      await SS.conBoton(b, async () => {
+      const caja = b.closest('.lg-caja'); if (caja.classList.contains('ocupada')) return; caja.classList.add('ocupada');
+      await SS.conBoton($('#fIng button[type=submit]'), async () => {
         try { const s = await SS.llamar('canjearDispositivo', [c.d]); SS.guardarSesion(s, true); SS.snd('login'); SS.estado.loginNuevo = true; await SS.entrar(); }
         catch (x) { SS.olvidarCuenta(c.u); SS.pantallaIngreso('Volvé a ingresar con tu contraseña', c.u); SS.snd('error'); SS.zumbido(); }
-      });
+      }, SS.cargandoBtn('Ingresando…'));
+      caja.classList.remove('ocupada');
     };
     $('#fIng').onsubmit = async e => {
       e.preventDefault();
@@ -64,7 +66,7 @@
           SS.snd('login'); SS.estado.loginNuevo = true;
           await SS.entrar();
         } catch (x) { errLogin(err, x.message); SS.snd('error'); }
-      });
+      }, SS.cargandoBtn('Ingresando…'));
     };
   };
 
