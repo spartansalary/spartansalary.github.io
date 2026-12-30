@@ -27,6 +27,7 @@
     if (copia && sp) sp.hidden = true;
     document.documentElement.classList.remove('rapido');
     if (copia) {
+      if (!await SS.pedirPermisos()) return;
       SS.estado.datos = copia; SS.estado.mesesCargados = {};
       SS.ir();
       try { const u = await SS.llamar('validarSesion', [SS.sesion.token]); Object.assign(SS.sesion, u); return SS.entrar(true); }

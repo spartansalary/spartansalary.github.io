@@ -761,6 +761,29 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     const q = ['va|true|Quedó|Guardar|false', 'rojo va|true||Guardar|false', 'va|false|falló|Guardar|false', '|false|falta un dato|Guardar|false']; r.forEach((x, i) => { if (i === 1 ? !x.startsWith('rojo va|true|') : x !== q[i]) throw new Error('loader ' + i + ': ' + x); });
   });
 
+  await paso('permisos obligatorios: sin el apartado de ubicación, y si falta uno la app no abre', async () => {
+    G.__.establecerUsuario_('permisos', 'claveSegura1', 'usuario'); const x = await nuevo();
+    await x.addInitScript(() => {
+      const lee = () => JSON.parse(localStorage.getItem('t-perm') || '{"n":"prompt","g":"prompt","c":"prompt","si":["n","c"]}'), pon = (k, v) => { const o = lee(); o[k] = v; localStorage.setItem('t-perm', JSON.stringify(o)); return v; }; window.tPon = pon;
+      const pide = k => lee()[k] === 'prompt' ? pon(k, lee().si.includes(k) ? 'granted' : 'denied') : lee()[k];
+      Object.defineProperty(Notification, 'permission', { get: () => ({ prompt: 'default' })[lee().n] || lee().n }); Notification.requestPermission = async () => pide('n');
+      navigator.permissions.query = async ({ name }) => ({ state: lee()[name === 'camera' ? 'c' : 'g'] });
+      navigator.geolocation.getCurrentPosition = (ok, mal) => pide('g') === 'granted' ? ok({ coords: { latitude: -38.35, longitude: -68.79 } }) : mal({ code: 1 });
+      navigator.mediaDevices.enumerateDevices = async () => [{ kind: 'videoinput' }]; navigator.mediaDevices.getUserMedia = async () => { if (pide('c') !== 'granted') throw new Error('no'); return { getTracks: () => [] }; };
+    });
+    const falta = () => x.$eval('#bloq .lema b', e => e.textContent), vuelve = () => x.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await x.goto(B); await x.fill('[name=usuario]', 'permisos'); await x.fill('[name=clave]', 'claveSegura1'); await x.click('.lg-btn'); await x.waitForSelector('#pSi');
+    const ap = await x.$$eval('.permiso b', e => e.map(y => y.textContent).join()); if (ap !== 'Notificaciones,Cámara y archivos') throw new Error('apartados: ' + ap);
+    if (!/ubicación/.test(await x.textContent('.caja'))) throw new Error('no avisa que pide la ubicación');
+    await foto(x, '70-permisos'); await x.click('#pNo'); await x.waitForSelector('#bloq'); if (await falta() !== 'Notificaciones, Ubicación, Cámara') throw new Error('No: ' + await falta());
+    await x.click('#bSeguir'); await x.waitForFunction(() => (document.querySelector('#bloq .lema b') || {}).textContent === 'Ubicación'); await foto(x, '71-permisos-falta');
+    await x.evaluate(() => { location.hash = 'calendario'; }); await x.waitForTimeout(200); if (!await x.$('#bloq')) throw new Error('se pudo entrar cambiando la dirección');
+    await x.reload(); await x.waitForSelector('#bloq'); await x.evaluate(() => tPon('g', 'granted')); await vuelve(); await x.waitForSelector('.cal', { timeout: 15000 });
+    await x.waitForFunction(() => !document.querySelector('#splash') || document.querySelector('#splash').hidden); await x.evaluate(() => tPon('c', 'denied')); await vuelve(); await x.waitForSelector('#bloq'); if (await falta() !== 'Cámara') throw new Error('sacó la cámara: ' + await falta());
+    await x.reload(); await x.waitForSelector('#bloq'); if (await x.$('.cal')) throw new Error('pintó la app sin permisos');
+    await x.click('#bCerrar'); await x.waitForSelector('#fIng'); await x.context().close();
+  });
+
   await paso('restaurar la contraseña: pide la provisoria, obliga a elegir una nueva y entra', async () => {
     G.__.establecerUsuario_('olvido', 'claveVieja1', 'usuario', 'olvido@gmail.com'); const x = await nuevo(); await x.goto(B); await x.waitForSelector('#fIng');
     await x.click('#aOlv'); if (!/Escribí tu usuario/.test(await x.textContent('#eIng'))) throw new Error('sin usuario');

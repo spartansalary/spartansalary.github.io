@@ -429,6 +429,7 @@
   SS.ruta = () => { const h = decodeURIComponent(location.hash.slice(1)); const [v, q] = h.split('?'); const p = {}; (q || '').split('&').forEach(x => { const [a, b] = x.split('='); if (a) p[a] = b || ''; }); return { vista: ALIAS[v] || v || 'inicio', p }; };
   SS.ir = (vista) => {
     if (vista && ('#' + vista) !== location.hash) { location.hash = vista; return; }
+    if (SS.estado.bloqueado) return;   // faltan permisos: no se pinta ninguna pantalla
     const { vista: v, p } = SS.ruta();
     if (SS.nombresBonos) SS.nombresBonos();
     const f = SS.pantallas[v] || SS.pantallas.inicio;

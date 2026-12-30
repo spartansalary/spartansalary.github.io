@@ -169,51 +169,89 @@
 
   // ---------- permisos obligatorios (como Finance) ----------
   const permisoClave = () => 'ss_perm:' + ((SS.sesion || {}).usuario || '');
-  const permisosOk = () => {
-    try {
-      if (localStorage.getItem(permisoClave()) !== 'si') return false;
-      if ('Notification' in window && Notification.permission === 'denied') return false;
-      return true;
-    } catch (_) { return true; }
+  const NOM_PERM = { notificaciones: 'Notificaciones', ubicacion: 'Ubicación', camara: 'Cámara' };
+  const esIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const aceptados = () => { try { return JSON.parse(localStorage.getItem(permisoClave() + ':ok') || '{}'); } catch (_) { return {}; } };
+  const anotar = k => { try { localStorage.setItem(permisoClave() + ':ok', JSON.stringify(Object.assign(aceptados(), { [k]: 1 }))); } catch (_) { } };
+  /** Estado de cada permiso: 'granted', 'denied', 'prompt' (todavía no contestó) o 'na' (este equipo no lo tiene, por ejemplo una compu sin cámara). */
+  async function estadoPermisos() {
+    const r = {}, ya = aceptados();
+    const q = async (name, k) => {
+      let s = null; try { s = (await navigator.permissions.query({ name })).state; } catch (_) { }
+      // el iPhone vuelve a preguntar en cada apertura y algunos navegadores no informan: vale lo que ya aceptó
+      r[k] = (s === null || (s === 'prompt' && esIOS)) ? (ya[k] ? 'granted' : 'prompt') : s;
+    };
+    r.notificaciones = 'Notification' in window ? ({ granted: 'granted', denied: 'denied' }[Notification.permission] || 'prompt') : 'na';
+    if ('geolocation' in navigator) await q('geolocation', 'ubicacion'); else r.ubicacion = 'na';
+    const md = navigator.mediaDevices; let hay = false;
+    try { hay = !!(md && md.getUserMedia) && (await md.enumerateDevices()).some(d => d.kind === 'videoinput'); } catch (_) { }
+    if (hay) await q('camera', 'camara'); else r.camara = 'na';
+    return r;
+  }
+  const faltan = (e, est) => Object.keys(e).filter(k => e[k] !== 'granted' && e[k] !== 'na' && (!est || e[k] === est));
+  SS.permisosFaltan = async () => faltan(await estadoPermisos());
+  /** Pide, uno por uno, los que faltan. */
+  async function pedirTodos() {
+    // primero, y sin esperar nada antes: el iPhone solo deja pedirlo en el mismo toque del botón
+    try { if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission(); } catch (_) { }
+    const f = faltan(await estadoPermisos());
+    if (f.includes('ubicacion') && await pedirUbicacion(true) !== 'denied') anotar('ubicacion');
+    if (f.includes('camara')) try { const st = await navigator.mediaDevices.getUserMedia({ video: true }); st.getTracks().forEach(t => t.stop()); anotar('camara'); } catch (_) { }
+    return estadoPermisos();
+  }
+  const soltar = listo => { SS.estado.bloqueado = false; try { localStorage.setItem(permisoClave(), 'si'); } catch (_) { } SS.pushRefrescar(true); listo(true); };
+  SS.pedirPermisos = async () => {
+    const e = await estadoPermisos();
+    let dijoSi = true; try { dijoSi = localStorage.getItem(permisoClave()) === 'si'; } catch (_) { }
+    if (!faltan(e).length && dijoSi) return true;   // la primera vez se explica para qué son, aunque el equipo ya los tenga dados
+    SS.estado.bloqueado = true; SS.splashFin();
+    return new Promise(listo => { if (faltan(e, 'denied').length) bloqueo(listo, e); else pregunta(listo, e); });
   };
-  SS.pedirPermisos = () => new Promise(listo => {
-    if (permisosOk()) return listo(true);
-    SS.splashFin();
+  function pregunta(listo, e) {
+    const camara = e.camara !== 'na';
     app().innerHTML = `<div class="entrada"><div class="caja">
       <img class="casco" src="img/casco-neon.webp" alt="" style="width:90px">
       <h1 style="font-size:23px">¿Aceptás todos los permisos que necesita la app?</h1>
       <p class="lema">Los necesitamos para avisarte cuándo subís, cuándo llega el recibo y para que la app funcione completa.</p>
       <div class="permiso"><i>🔔</i><span><b>Notificaciones</b><small>Subida, recibo, paritarias y recordatorio del día</small></span></div>
-      <div class="permiso"><i>📍</i><span><b>Ubicación</b><small>Solo la ciudad aproximada al abrir la app</small></span></div>
       <div class="permiso" style="border:0"><i>📷</i><span><b>Cámara y archivos</b><small>Para subir el PDF o la foto del recibo</small></span></div>
-      <p class="sub" style="margin:14px 0">Tu celular te va a mostrar un aviso por cada uno: tocá "Permitir".</p>
+      <p class="sub" style="margin:14px 0">Te van a aparecer los avisos de notificaciones${camara ? ', ubicación y cámara' : ' y ubicación'}: tocá "Permitir" en cada uno. De la ubicación se guarda la zona aproximada al abrir la app, y la ve el administrador.</p>
       <div class="acciones"><button class="btn sec" id="pNo">No</button><button class="btn" id="pSi">Sí, acepto</button></div></div></div>`;
-    $('#pNo').onclick = () => bloqueo(listo);
-    $('#pSi').onclick = async () => {
-      let ok = true;
-      try { if ('Notification' in window && Notification.permission !== 'granted') ok = (await Notification.requestPermission()) === 'granted'; } catch (_) { }
-      const geo = await pedirUbicacion(true);
-      if (geo === 'denied') ok = false;
-      if (!ok) return bloqueo(listo);
-      try { localStorage.setItem(permisoClave(), 'si'); } catch (_) { }
-      SS.pushRefrescar(true);
-      listo(true);
+    $('#pNo').onclick = () => bloqueo(listo, e);
+    $('#pSi').onclick = async ev => {
+      const b = ev.currentTarget; b.disabled = $('#pNo').disabled = true; b.innerHTML = SS.cargandoBtn('Pidiendo…');
+      const e2 = await pedirTodos(); if (faltan(e2).length) bloqueo(listo, e2); else soltar(listo);
     };
-  });
-  function bloqueo(listo) {
-    SS.splashFin();
-    app().innerHTML = `<div class="entrada"><div class="caja">
+  }
+  function bloqueo(listo, e) {
+    const f = faltan(e).map(k => NOM_PERM[k]);
+    SS.estado.bloqueado = true; SS.splashFin();
+    app().innerHTML = `<div class="entrada"><div class="caja" id="bloq">
       <img class="casco" src="img/casco-neon.webp" alt="" style="width:80px;filter:grayscale(.6) drop-shadow(0 0 12px rgba(255,77,94,.4));animation:none">
       <h1 style="font-size:23px">No podés continuar desde este dispositivo</h1>
-      <p class="lema">Para ingresar a la app es necesario aceptar sus permisos.</p>
+      <p class="lema">Para ingresar a la app es necesario aceptar sus permisos.${f.length ? `<br>Falta: <b>${esc(f.join(', '))}</b>` : ''}</p>
       <details class="c" style="background:#0B120E"><summary style="cursor:pointer;font-weight:700">¿Cómo lo soluciono?</summary>
-        <p class="sub" style="margin:10px 0 0;line-height:1.5">En Android: mantené apretado el ícono de la app → Información → Permisos → Permitir.<br>En iPhone: Ajustes → Notificaciones → Spartan Salary → Permitir.<br>En la compu: tocá el candado al lado de la dirección → Permisos → Permitir.</p></details>
+        <p class="sub" style="margin:10px 0 0;line-height:1.5">En Android: mantené apretado el ícono de la app → Información → Permisos → Permitir.<br>En iPhone: Ajustes → Notificaciones → Spartan Salary → Permitir. La ubicación y la cámara, en Ajustes → Safari.<br>En la compu: tocá el candado al lado de la dirección → Permisos → Permitir.</p></details>
       <p style="text-align:center;margin:18px 0 6px;font-weight:700">¿Querés continuar o cerrar?</p>
       <div class="acciones"><button class="btn sec" id="bCerrar">Cerrar</button><button class="btn" id="bSeguir">Continuar</button></div>
       <p class="sub" style="text-align:center;margin-top:12px">Código de error: SS-301</p></div></div>`;
-    $('#bSeguir').onclick = () => { try { localStorage.removeItem(permisoClave()); } catch (_) { } SS.pedirPermisos().then(listo); };
-    $('#bCerrar').onclick = () => { SS.salir(); listo(false); };
+    const caja = $('#bloq'), fin = () => { document.removeEventListener('visibilitychange', volver); };
+    // si los habilitó desde los ajustes, al volver a la app sigue sola
+    const volver = async () => { if (!caja.isConnected) return fin(); if (document.visibilityState !== 'visible') return; const e2 = await estadoPermisos(); if (!faltan(e2).length && caja.isConnected) { fin(); soltar(listo); } };
+    if (f.length) document.addEventListener('visibilitychange', volver);
+    $('#bSeguir').onclick = async ev => {
+      const b = ev.currentTarget; b.disabled = true; b.innerHTML = SS.cargandoBtn('Verificando…');
+      const e2 = await pedirTodos(); if (!caja.isConnected) return; fin(); if (faltan(e2).length) bloqueo(listo, e2); else soltar(listo);
+    };
+    $('#bCerrar').onclick = () => { fin(); SS.estado.bloqueado = false; SS.salir(); listo(false); };
   }
+  // si saca un permiso con la app abierta, al volver se bloquea
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState !== 'visible' || SS.estado.bloqueado || !SS.sesion || !SS.estado.datos) return;
+    const e = await estadoPermisos(); if (!faltan(e, 'denied').length || SS.estado.bloqueado || !SS.sesion) return;
+    document.querySelectorAll('#capas > *').forEach(x => x.remove());
+    if (await SS.pedirPermisos()) SS.ir();
+  });
 
   // ---------- ubicación aproximada (con permiso; una vez por apertura) ----------
   function pedirUbicacion(primera) {
