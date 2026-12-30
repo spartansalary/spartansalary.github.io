@@ -19,6 +19,7 @@
 
   SS.iniciar = async () => {
     SS.aplicarTema();
+    if (!SS.sesion) await SS.pedirSesion();
     // al recargar con la sesión abierta: se muestra enseguida lo último que había (sin pantalla negra) y se actualiza de fondo
     const copia = SS.sesion && SS.sesion.token ? SS.datosGuardados() : null;
     const sp = document.getElementById('splash');

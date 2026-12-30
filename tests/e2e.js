@@ -590,6 +590,16 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     const v = await t.evaluate(() => location.hash + ' ' + document.title); await t.close();
     if (!/recibo/i.test(v)) throw new Error('pestaña nueva: ' + v);
   });
+  await paso('abrir un apartado del menú en otra pestaña sin "Recordar mi cuenta": entra directo; después de cerrar sesión no', async () => {
+    const c = u.context(), g = await u.evaluate(() => { const r = ['ss_ses', 'ss_disp', 'ss_datos'].map(k => [k, localStorage.getItem(k)]); r.forEach(x => localStorage.removeItem(x[0])); return r; });
+    try {
+      const t = await c.newPage(); await t.goto(B + '#calendario'); await t.waitForSelector('.cal', { timeout: 5000 });
+      if (await t.$('#fIng')) throw new Error('pidió la contraseña');
+      if (await t.evaluate(() => localStorage.getItem('ss_ses'))) throw new Error('la sesión quedó guardada en el dispositivo');
+      await t.waitForTimeout(1500); if (!await t.$('.cal') || await t.evaluate(() => location.hash) !== '#calendario') throw new Error('se fue del apartado');
+      await t.evaluate(() => { SS.olvidarSesion(); location.reload(); }); await t.waitForSelector('#fIng', { timeout: 8000 }); await t.close();
+    } finally { await u.evaluate(r => r.forEach(x => x[1] !== null && localStorage.setItem(x[0], x[1])), g); }
+  });
 
 
   await paso('lo que leyó del recibo: sin huecos en el medio', async () => {

@@ -63,15 +63,15 @@
   // los sonidos, alertas y la pantalla de carga están en efectos.js
 
   // ---------- sesión ----------
-  const SES = 'ss_ses', DISP = 'ss_disp';
+  const SES = 'ss_ses', DISP = 'ss_disp', SALIO = 'ss_salio';
   SS.sesion = (() => { try { return JSON.parse(sessionStorage.getItem(SES) || localStorage.getItem(SES) || 'null'); } catch (_) { return null; } })();
   SS.guardarSesion = (s, recordar) => {
     const ant = SS.sesion && SS.sesion.usuario !== s.usuario ? SS.sesion.usuario : '';
     SS.sesion = s;
     try {
-      sessionStorage.setItem(SES, JSON.stringify(s));
+      sessionStorage.removeItem(SALIO); sessionStorage.setItem(SES, JSON.stringify(s));
       if (recordar) localStorage.setItem(SES, JSON.stringify(s)); else localStorage.removeItem(SES);
-      if (s.dispositivo) localStorage.setItem(DISP, s.dispositivo);
+      if (recordar && s.dispositivo) localStorage.setItem(DISP, s.dispositivo);
     } catch (_) { }
     if (recordar && s.dispositivo) SS.recordarCuenta(s, ant);
   };
@@ -81,7 +81,28 @@
   const guardarCuentas = l => { try { localStorage.setItem(CTAS, JSON.stringify(l.slice(0, 5))); } catch (_) { } };
   SS.recordarCuenta = (s, ant) => guardarCuentas([{ u: s.usuario, d: s.dispositivo, img: s.imagen || '', n: s.nombre || '' }].concat(SS.cuentas().filter(c => c.u !== s.usuario && c.u !== ant)));
   SS.olvidarCuenta = u => guardarCuentas(SS.cuentas().filter(c => c.u !== u));
+  // Abrir un apartado en otra pestaña sin "Recordar mi cuenta": la sesión vive solo en su pestaña, así que la nueva
+  // se la pide a la que ya está abierta (mismo navegador y misma web). No queda nada guardado al cerrar todas.
+  const canal = 'BroadcastChannel' in window ? new BroadcastChannel('ss_pestanas') : null;
+  if (canal) canal.addEventListener('message', e => {
+    const m = e.data || {}; if (m.t !== 'pido' || !SS.sesion || !SS.sesion.token || !SS.estado.datos) return;
+    canal.postMessage({ t: 'doy', para: m.id, s: SS.sesion, d: SS.estado.datos });
+  });
+  SS.pedirSesion = () => new Promise(listo => {
+    try { if (!canal || SS.sesion || sessionStorage.getItem(SALIO)) return listo(false); } catch (_) { return listo(false); }
+    const id = Math.random().toString(36).slice(2);
+    const fin = ok => { clearTimeout(t); canal.removeEventListener('message', oir); listo(ok); };
+    const oir = e => {
+      const m = e.data || {}; if (m.t !== 'doy' || m.para !== id) return;
+      SS.sesion = m.s;
+      try { sessionStorage.setItem(SES, JSON.stringify(m.s)); sessionStorage.setItem('ss_datos', JSON.stringify({ u: m.s.usuario, d: m.d })); } catch (_) { }
+      fin(true);
+    };
+    const t = setTimeout(() => fin(false), 400);
+    canal.addEventListener('message', oir); canal.postMessage({ t: 'pido', id });
+  });
   SS.olvidarSesion = todo => {
+    try { sessionStorage.setItem(SALIO, '1'); } catch (_) { }
     SS.sesion = null; SS.estado.datos = null;
     try { sessionStorage.removeItem(SES); localStorage.removeItem(SES); sessionStorage.removeItem('ss_datos'); localStorage.removeItem('ss_datos'); if (todo) localStorage.removeItem(DISP); } catch (_) { }
   };

@@ -1,21 +1,24 @@
 /* Spartan Salary · service worker: la app abre sin conexión y recibe notificaciones (Firebase, si está configurado). */
-const VERSION = 'ss-v1.12.0';
+const VERSION = 'ss-v1.12.1';
 const ARCHIVOS = ['./', 'index.html', 'config.js', 'motor.js', 'css/app.css', 'manifest.webmanifest',
   'js/tema.js', 'js/nucleo.js', 'js/efectos.js', 'js/entrada.js', 'js/inicio.js', 'js/dias.js', 'js/recibo.js', 'js/analisis.js', 'js/cuenta.js', 'js/admin.js', 'js/planilla.js', 'js/mibono.js', 'js/bonos.js', 'js/app.js',
   'img/casco-neon.webp', 'icons/icon-192.png', 'icons/favicon-64.png', 'icons/badge-96.png',
   'img/av1.jpg', 'img/av2.jpg', 'img/av3.jpg', 'img/av4.jpg', 'img/av6.jpg', 'img/av7.jpg', 'img/av8.jpg', 'img/av9.jpg', 'img/av10.jpg', 'img/av11.jpg', 'img/av12.jpg'];
+const PROPIOS = new Set(ARCHIVOS.map(a => new URL(a, self.location).href));
 
-self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(ARCHIVOS)).then(() => self.skipWaiting())); });
+self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(ARCHIVOS.map(a => new Request(a, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
-// la web: primero la red (para tener siempre la última versión), si no hay conexión, lo guardado.
-// Se pide sin la caché del navegador (GitHub guarda los archivos 10 minutos y se veía la versión anterior)
+// Los archivos de la app salen de lo guardado con esta versión: una pestaña nueva abre al instante, sin esperar a la red.
+// Al publicar una versión nueva cambia VERSION, el navegador la baja entera de fondo y la app se recarga sola (js/app.js).
+// El resto: primero la red y, si no hay conexión, lo guardado. Se pide sin la caché del navegador (GitHub guarda los archivos 10 minutos y se veía la versión anterior)
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  e.respondWith(fetch(new Request(e.request.url, { cache: 'no-cache', credentials: 'same-origin' })).then(r => { const c = r.clone(); caches.open(VERSION).then(k => k.put(e.request, c)); return r; })
-    .catch(() => caches.match(e.request).then(r => r || caches.match('index.html'))));
+  const red = () => fetch(new Request(e.request.url, { cache: 'no-cache', credentials: 'same-origin' })).then(r => { const c = r.clone(); caches.open(VERSION).then(k => k.put(e.request, c)); return r; })
+    .catch(() => caches.match(e.request).then(r => r || caches.match('index.html')));
+  e.respondWith(PROPIOS.has(u.origin + u.pathname + u.search) ? caches.open(VERSION).then(k => k.match(e.request.url)).then(r => r || red(), red) : red());
 });
 
 // ----- notificaciones (Firebase Cloud Messaging, mensajes "data") -----
