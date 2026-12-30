@@ -1,10 +1,8 @@
 /* Tema antes de pintar, para que no parpadee. */
 (function () { try {
-  // Color de la marca (casco, botón de ingreso, pantalla de carga): 'verde' como Finance o 'rojo' como el ícono nuevo.
-  var MARCA = 'verde';
   var p = JSON.parse(localStorage.getItem('ss_pref') || '{}'), t = p.tema || 'noche', h = document.documentElement;
   if (t === 'auto') t = matchMedia('(prefers-color-scheme: light)').matches ? 'dia' : 'noche';
-  h.dataset.tema = t; h.dataset.marca = localStorage.getItem('ss_marca') || MARCA;
+  h.dataset.tema = t;
   if (p.acento) h.dataset.acento = p.acento;
   if (/^(poppins|lora|mono)$/.test(p.fuente || '')) {
     h.dataset.fuente = p.fuente;

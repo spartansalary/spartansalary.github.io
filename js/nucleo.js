@@ -56,7 +56,7 @@
     if (SS.pref.acento) h.dataset.acento = SS.pref.acento; else delete h.dataset.acento;
     const fu = ['poppins', 'lora', 'mono'].includes(SS.pref.fuente) ? SS.pref.fuente : '';
     if (fu) { h.dataset.fuente = fu; SS.cargarFuentes(); } else delete h.dataset.fuente;
-    const m = $('meta[name="theme-color"]'); if (m) m.content = t === 'dia' ? '#F3F6F4' : '#050807';
+    const m = $('meta[name="theme-color"]'); if (m) m.content = t === 'dia' ? '#F6F4F4' : '#080506';
   };
   try { matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (SS.pref.tema === 'auto') SS.aplicarTema(); }); } catch (_) { }
 

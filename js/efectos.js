@@ -171,7 +171,7 @@
     function draw() {
       ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
       ctx.fillRect(0, 0, cv.width, cv.height);
-      ctx.fillStyle = '#39FF14';
+      ctx.fillStyle = '#FF1F2E';
       ctx.font = fontSize + 'px monospace';
       for (let i = 0; i < drops.length; i++) {
         const text = chars[Math.floor(Math.random() * chars.length)];

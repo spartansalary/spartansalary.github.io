@@ -175,7 +175,7 @@
   };
 
   // ================= CONFIGURACIONES (igual que Finance) =================
-  const ACENTOS = [['violeta', 'Violeta', '#8b5cf6'], ['azul', 'Azul', '#3b82f6'], ['rosado', 'Rosado', '#ec4899'], ['', 'Verde', '#39FF14'], ['naranja', 'Naranja', '#ff7a45']];
+  const ACENTOS = [['violeta', 'Violeta', '#8b5cf6'], ['azul', 'Azul', '#3b82f6'], ['rosado', 'Rosado', '#ec4899'], ['', 'Rojo', '#FF1F2E'], ['naranja', 'Naranja', '#ff7a45']];
   const FUENTES = [['', 'Default', 'Inter, system-ui, sans-serif'], ['poppins', 'Poppins', "'Poppins', sans-serif"], ['lora', 'Lora', "'Lora', Georgia, serif"], ['mono', 'Roboto Mono', "'Roboto Mono', ui-monospace, monospace"]];
   const SND_EV = [
     ['toque', 'Toques en la app', 'Un “pop” al tocar cualquier botón o tarjeta'],
@@ -217,7 +217,7 @@
     const marcar = () => {
       const P = SS.pref, c = SS.efCfg(), rec = perfil.recordatorio === undefined ? '21:00' : perfil.recordatorio;
       v.querySelector('#cfTemas').innerHTML = [['noche', '🌙', 'Noche'], ['dia', '☀️', 'Día'], ['auto', '🌓', 'Automático']].map(([k, e, n]) => `<button type="button" class="tema-op${(P.tema || 'noche') === k ? ' sel' : ''}" data-tema-op="${k}"><span>${e}</span>${n}</button>`).join('');
-      v.querySelector('#cfAcentos').innerHTML = ACENTOS.map(([k, n, col]) => `<button type="button" class="dot-acento${(ACENTOS.some(a => a[0] === P.acento) ? P.acento : '') === k ? ' sel' : ''}" data-acento-op="${k}" aria-label="${n}" title="${n}" style="background:${col};--dot:${col}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="${k ? '#fff' : '#041004'}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>`).join('');
+      v.querySelector('#cfAcentos').innerHTML = ACENTOS.map(([k, n, col]) => `<button type="button" class="dot-acento${(ACENTOS.some(a => a[0] === P.acento) ? P.acento : '') === k ? ' sel' : ''}" data-acento-op="${k}" aria-label="${n}" title="${n}" style="background:${col};--dot:${col}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>`).join('');
       const fu = FUENTES.some(f => f[0] === P.fuente) ? P.fuente : '';
       v.querySelector('#cfFuentes').innerHTML = FUENTES.map(([k, n, f]) => `<button type="button" class="fuente-op${fu === k ? ' sel' : ''}" data-fuente-op="${k}" aria-label="${n}"><b style="font-family:${f}">Aa</b><small style="font-family:${f}">${n}</small></button>`).join('');
       const niv = [['off', 'Apagado'], ['p', 'Poco'], ['n', 'Normal'], ['m', 'Mucho']];
@@ -316,7 +316,7 @@
       const soporta = 'Notification' in window, perm = soporta ? Notification.permission : 'na', activa = perm === 'granted';
       const [col, tit, sub] = !soporta ? ['#FFC233', 'Disponible en la app instalada', 'Abrí Spartan Salary desde el ícono de tu pantalla de inicio para recibir las notificaciones.']
         : perm === 'denied' ? ['#FF5A5F', 'Bloqueadas en este dispositivo', 'Habilitalas desde los ajustes del navegador o del celular para recibir los avisos.']
-        : activa ? ['#39FF14', 'Activas en este dispositivo', 'Te llegan los avisos aunque la app esté cerrada.'] : ['#FFC233', 'Falta activarlas', 'Activalas para recibir tus avisos en este dispositivo.'];
+        : activa ? ['#3FCF5A', 'Activas en este dispositivo', 'Te llegan los avisos aunque la app esté cerrada.'] : ['#FFC233', 'Falta activarlas', 'Activalas para recibir tus avisos en este dispositivo.'];
       hero.innerHTML = `<div class="nt-bell" style="--nc:${col}">${SS.ic.campana}</div><span class="nt-pill" style="--nc:${col}">${tit}</span>
         <p class="sub">${sub}${est && est.dispositivos ? ' · ' + est.dispositivos + (est.dispositivos === 1 ? ' dispositivo registrado' : ' dispositivos registrados') : ''}</p>
         <div class="acciones">${activa ? '' : '<button class="btn chico" data-push>Activar notificaciones</button>'}<button class="btn sec chico" data-probar>Enviar una de prueba</button></div>`;

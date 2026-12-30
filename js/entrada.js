@@ -135,7 +135,7 @@
     if (permisosOk()) return listo(true);
     SS.splashFin();
     app().innerHTML = `<div class="entrada"><div class="caja">
-      <img class="casco" src="img/casco.webp" alt="" style="width:90px">
+      <img class="casco" src="img/casco-neon.webp" alt="" style="width:90px">
       <h1 style="font-size:23px">¿Aceptás todos los permisos que necesita la app?</h1>
       <p class="lema">Los necesitamos para avisarte cuándo subís, cuándo llega el recibo y para que la app funcione completa.</p>
       <div class="permiso"><i>🔔</i><span><b>Notificaciones</b><small>Subida, recibo, paritarias y recordatorio del día</small></span></div>
@@ -158,7 +158,7 @@
   function bloqueo(listo) {
     SS.splashFin();
     app().innerHTML = `<div class="entrada"><div class="caja">
-      <img class="casco" src="img/casco.webp" alt="" style="width:80px;filter:grayscale(.6) drop-shadow(0 0 12px rgba(255,77,94,.4));animation:none">
+      <img class="casco" src="img/casco-neon.webp" alt="" style="width:80px;filter:grayscale(.6) drop-shadow(0 0 12px rgba(255,77,94,.4));animation:none">
       <h1 style="font-size:23px">No podés continuar desde este dispositivo</h1>
       <p class="lema">Para ingresar a la app es necesario aceptar sus permisos.</p>
       <details class="c" style="background:#0B120E"><summary style="cursor:pointer;font-weight:700">¿Cómo lo soluciono?</summary>

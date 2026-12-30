@@ -95,7 +95,7 @@
     const ALO = { casa: 'casa', hotel: 'hotel', trailer: 'tráiler' };
     const filasUlt = ult.map(r => {
       const c = porFecha[r.fecha] || {}; const vi = c.viandas ? Object.values(c.viandas).reduce((a, b) => a + b, 0) : 0;
-      const col = r.clase === 'licencia' ? '#E879F9' : r.clase === 'compensatorio' ? '#2DD4BF' : r.clase === 'feriado' ? 'var(--fer)' : r.clase === 'franco_trabajado' ? 'var(--c100)' : r.clase === 'subida' || r.clase === 'bajada' ? 'var(--vac)' : 'var(--acc)';
+      const col = r.clase === 'licencia' ? '#E879F9' : r.clase === 'compensatorio' ? '#2DD4BF' : r.clase === 'feriado' ? 'var(--fer)' : r.clase === 'franco_trabajado' ? 'var(--c100)' : r.clase === 'subida' || r.clase === 'bajada' ? 'var(--vac)' : 'var(--pos)';
       return `<a class="ult" href="#calendario" data-dsel="${r.fecha}"><b>${esc(dmd(r.fecha))}</b><span class="sub2">${esc([CL[r.clase] || r.clase, 'turno ' + (r.turno === 'noche' ? 'noche' : 'día'), r.lugar, ALO[r.alojamiento]].filter(Boolean).join(' · '))}</span>
         <span>${c.normales ? fmtH(c.normales) + ' normales' : '—'}</span><span>${(c.e50 || 0) + (c.e50n || 0) ? fmtH((c.e50 || 0) + (c.e50n || 0)) + ' al 50%' : '—'}</span><span>${(c.e100 || 0) + (c.e100n || 0) ? fmtH((c.e100 || 0) + (c.e100n || 0)) + ' al 100%' : '—'}</span>
         <span>${vi ? vi + (vi === 1 ? ' vianda' : ' viandas') : '—'}</span><span class="ult-e" style="color:${col}">${esc(CL[r.clase] || 'Cargado')}</span></a>`;
@@ -111,7 +111,7 @@
       <div class="hero-g">
         <a href="#francos"><small>Francos a favor</small><b class="h" style="color:var(--c100)">${pend}</b></a>
         <a href="#deuda"><small>Te deben</small><b class="h" style="color:${totDeuda > 0 ? 'var(--fer)' : 'var(--tx)'}">${totDeuda > 0 ? fmtPesos(totDeuda) : '$ 0'}</b></a>
-        <a href="#recibo?m=${mes}"><small>Recibo ${esc(SS.MESES[Number(SS.masMeses(mes, SS.desfasePago()).slice(5)) - 1].toLowerCase())}</small><b class="h" style="color:${rec ? (rec.resumen.bruto - L.bruto < -1 ? 'var(--bad)' : 'var(--acc)') : 'var(--tx3)'}">${rec ? (rec.resumen.bruto - L.bruto < -1 ? 'Revisar' : 'OK') : 'Subir'}</b></a>
+        <a href="#recibo?m=${mes}"><small>Recibo ${esc(SS.MESES[Number(SS.masMeses(mes, SS.desfasePago()).slice(5)) - 1].toLowerCase())}</small><b class="h" style="color:${rec ? (rec.resumen.bruto - L.bruto < -1 ? 'var(--bad)' : 'var(--pos)') : 'var(--tx3)'}">${rec ? (rec.resumen.bruto - L.bruto < -1 ? 'Revisar' : 'OK') : 'Subir'}</b></a>
       </div>
     </section>
     <section class="c g4 col" aria-labelledby="tHor">
@@ -137,7 +137,7 @@
       <div id="graf-anio"><div class="esqueleto" style="height:210px;margin:0"></div></div>
     </section>
     <section class="c g12" aria-labelledby="tDet">
-      <details class="detalle-liq"><summary><span class="k" id="tDet">Detalle de la liquidación</span><span class="sub">Bruto ${fmtPesos(L.bruto)} · Descuentos ${fmtPesos(L.descuentos.total)} · <b style="color:var(--acc)">Neto ${fmtPesos(L.neto)}</b></span></summary>
+      <details class="detalle-liq"><summary><span class="k" id="tDet">Detalle de la liquidación</span><span class="sub">Bruto ${fmtPesos(L.bruto)} · Descuentos ${fmtPesos(L.descuentos.total)} · <b style="color:var(--pos)">Neto ${fmtPesos(L.neto)}</b></span></summary>
       <div class="det2"><div><p class="k">Haberes</p>
         ${fila('Básico', L.montos.basico)}${L.montos.antiguedad ? fila('Antigüedad', L.montos.antiguedad) : ''}${fila('Paz social', L.montos.pazSocial)}${fila('Adicional torre/campo', L.montos.adicionalCampo)}
         ${fila('Extras 50% (' + fmtH(H.e50) + ')', L.montos.e50)}${fila('Extras 50% nocturnas (' + fmtH(H.e50n) + ')', L.montos.e50n)}

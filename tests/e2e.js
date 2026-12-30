@@ -313,13 +313,12 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await l.evaluate(() => SS.salir()); await l.waitForSelector('.lg-cta'); await l.waitForTimeout(500); await l.screenshot({ path: `${SHOTS}/43-web-login-cuentas.png` });
     await l.evaluate(() => { document.getElementById('splash').hidden = false; SS.splash(); }); await l.waitForTimeout(900); await l.screenshot({ path: `${SHOTS}/42-carga.png` });
     await l.evaluate(() => SS.splashFin()); await l.waitForTimeout(700);
-    await l.evaluate(() => localStorage.setItem('ss_marca', 'rojo')); await l.reload(); await l.waitForSelector('#fIng'); await l.waitForTimeout(500); await l.screenshot({ path: `${SHOTS}/45-web-login-rojo.png` });
+    await l.evaluate(() => 0); await l.reload(); await l.waitForSelector('#fIng'); await l.waitForTimeout(500); await l.screenshot({ path: `${SHOTS}/45-web-login-rojo.png` });
     await l.evaluate(() => { document.getElementById('splash').hidden = false; SS.splash(); }); await l.waitForTimeout(1400); await l.screenshot({ path: `${SHOTS}/46-carga-rojo.png` });
   });
 
   await paso('repetir hacia atrás enganchado', async () => {
     // Caso real: 1/12 noche, 2-8 franco, 9-22 día, 23-29 franco, 30-31 noche. Hacia atrás: 18/11-1/12 noche, 11-17/11 franco, 28/10-10/11 día.
-    await w.evaluate(() => localStorage.removeItem('ss_marca'));
     await w.goto(B + '#diagrama'); await w.waitForSelector('[data-atras]');
     await w.fill('[name=desde]', '2026-12-09'); await w.dispatchEvent('[name=desde]', 'change'); await w.waitForTimeout(200);
     await w.fill('[name=atras]', '2026-01-01'); await w.dispatchEvent('[name=atras]', 'change');
@@ -736,6 +735,10 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
       SS.D().recibos = await SS.api('guardarRecibo', { periodo: '2026-07', bruto: 5e6, neto: 4e6, horas: {}, montos: {}, cantidades: {}, conceptos: [{ k: 'bonos', g: 'rem', nombre: 'Bono productividad (pp)', monto: 100000, cantidad: 40 }] }, {});
     });
     await u.goto(B + '#bonos?m=2026-07'); await u.waitForSelector('#bnc [data-cuad]');
+    for (const [w, n] of [[1500, 2], [390, 1]]) {
+      await u.setViewportSize({ width: w, height: 900 }); const c = await u.$eval('#bnc .bn-2', x => getComputedStyle(x).gridTemplateColumns.split(' ').length); if (c !== n) throw new Error('partes del detalle en ' + w + ': ' + c);
+      const sw = await u.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (sw > 0) throw new Error('el detalle se sale ' + sw + ' px en ' + w);
+    }
     const ch = await u.$$eval('#bnc [data-cuad]', x => x.map(y => y.textContent + (y.classList.contains('on') ? '*' : ''))); if (ch.join() !== '14,15,16*,17') throw new Error('cuadrillas: ' + ch);
     await u.click('#bnc [data-cuad$="|2601614"]'); const tx = await u.$eval('#bnc .bn-ojo', x => x.textContent); if (!/faltan/.test(tx) || !/estimados/.test(tx)) throw new Error(tx);
     await u.click('#bnc [data-ok]'); await u.waitForFunction(() => /✓ (Todo g|G)uardado/.test(document.querySelector('#bnc').textContent), null, { timeout: 20000 });
