@@ -300,10 +300,10 @@
       return Object.assign(base, { clase, alojamiento: st.alojamiento, tramos: st.tramos.map(t => ({ desde: t.desde, hasta: t.hasta, tipo: t.tipo })) });
     };
     const datosActual = () => ({ fecha: st.fecha, turno: st.turno, clase: st.clase, lugar: (st.lugar || '').trim(), alojamiento: st.alojamiento, tramos: st.tramos.map(t => ({ desde: t.desde, hasta: t.hasta, tipo: t.tipo })), nota: st.nota });
-    async function guardarVarios(lista, btn) {
+    async function guardarVarios(lista) {
       const D2 = SS.D();
       for (let i = 0; i < lista.length; i++) {
-        if (btn) btn.textContent = 'Guardando ' + (i + 1) + ' de ' + lista.length + '…';
+        SS.avance('Guardando ' + (i + 1) + ' de ' + lista.length + '…');
         await SS.api('guardarDia', lista[i]);
         D2.dias = (D2.dias || []).filter(d => d.fecha !== lista[i].fecha).concat([lista[i]]);
       }
@@ -333,7 +333,7 @@
           if (cargados.has(f2) && !reemp) { salteados++; continue; }
           lista.push(copiaPara(f2, conBajada && f2 === fin));
         }
-        await guardarVarios(lista, e.currentTarget);
+        await guardarVarios(lista);
         cerrar();
         SS.toast((lista.length - 1) + ' días copiados' + (salteados ? ' · ' + salteados + ' ya estaban cargados y no se tocaron' : ''));
         SS.estado.mes = st.fecha.slice(0, 7); SS.estado.diaSel = st.fecha; location.hash = 'calendario';
@@ -586,7 +586,7 @@
       else if (ds.preset) { aplicarPreset(ds.preset); activo = -1; repintar(); }
       else if (ds.copiar) { copiar(ds.copiar); }
       else if ('bono' in ds) agregarBono();
-      else if (ds.qbono) { await SS.conBoton(b, async () => { await guardarBonos(((SS.D().perfil || {}).bonos || []).filter((_, i) => i !== Number(ds.qbono))); repintar(); }); }
+      else if (ds.qbono) { await SS.conBoton(b, async () => { await guardarBonos(((SS.D().perfil || {}).bonos || []).filter((_, i) => i !== Number(ds.qbono))); repintar(); }, 'rojo'); }
       else if ('guardar' in ds) {
         if (!st.tramos.length && !SIN_HORAS.includes(st.clase)) return SS.toast('Agregá al menos un horario', true);
         await SS.conBoton(b, async () => {

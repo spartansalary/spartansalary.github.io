@@ -187,7 +187,7 @@
       h.querySelector('[data-ok]').onclick = ev => { const btn = ev.currentTarget; SS.conBoton(btn, async () => {
         // cada mes son uno o dos pedidos al servidor: se muestra el avance para que no parezca trabado
         const total = meses.filter(m => es.some(k => datos[m][k] != null)).length + meses.filter(m => ks.some(k => datos[m][k] != null)).length + parsNuevas.length;
-        let hechos = 0; const avance = () => { btn.innerHTML = `<span class="loader"><i></i><i></i><i></i></span> Guardando ${Math.min(hechos + 1, total)} de ${total}…`; hechos++; };
+        let hechos = 0; const avance = () => { SS.avance(`Guardando ${Math.min(hechos + 1, total)} de ${total}…`); hechos++; };
         const aviso = h.querySelector('.imp-aviso'); if (aviso) aviso.hidden = false;
         let c; avance();
         for (const m of meses) {

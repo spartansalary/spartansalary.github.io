@@ -125,8 +125,10 @@
   };
 
   // ---------- avisos en pantalla ----------
-  let toastT = 0;
+  let toastT = 0, centro = null;
   SS.toast = (txt, mal) => {
+    // con el loader del centro a la vista, el "listo" sale junto con el tilde; un error corta el tilde
+    if (centro) { if (!mal) { centro.aviso = txt; return; } centro.mal = true; }
     const c = $('#capas'); const v = $('.toast', c); if (v) v.remove();
     const t = document.createElement('div'); t.className = 'toast' + (mal ? ' mal' : ''); t.setAttribute('role', 'status'); t.textContent = txt; c.appendChild(t);
     if (SS.toastSnd) SS.toastSnd(txt, !mal);
@@ -136,14 +138,44 @@
   const ARCOS = '<svg viewBox="0 0 64 64" aria-hidden="true"><g class="cg-a"><circle cx="32" cy="32" r="28" pathLength="360" stroke-dasharray="180 180" opacity=".35"/><circle cx="32" cy="32" r="28" pathLength="360" stroke-dasharray="92 268"/></g><g class="cg-b"><circle cx="32" cy="32" r="16" pathLength="360" stroke-dasharray="178 182" opacity=".3"/><circle cx="32" cy="32" r="16" pathLength="360" stroke-dasharray="86 274" opacity=".8"/></g><circle class="cg-p" cx="32" cy="32" r="4"/></svg>';
   SS.cargandoHTML = `<div class="cargando" role="status" aria-label="Cargando">${ARCOS}<span aria-hidden="true">${[...'Cargando'].map((l, i) => `<i style="animation-delay:${(i * .1).toFixed(1)}s">${l}</i>`).join('')}</span></div>`;
   SS.cargandoBtn = t => `<span class="cg-btn">${ARCOS}<span>${t}</span></span>`;
-  /** espera: lo que muestra el botón mientras trabaja (si no se pasa, los tres puntos). */
-  SS.conBoton = async (btn, fn, espera) => {
+  // ---------- loader del centro (como Finance): el botón se vuelve un círculo que va al medio; verde = guardar o aprobar, rojo = borrar ----------
+  let desde = null;   // el botón que se tocó en la confirmación: de ahí sale el círculo
+  const caja = b => { const r = b.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, rad: getComputedStyle(b).borderRadius }; };
+  const salir = c => { if (c.o) { c.o.classList.add('fin'); setTimeout(() => c.o.remove(), 260); } };
+  const mostrarCentro = c => {
+    const o = document.createElement('div'), r = c.r, S = 78, W = innerWidth, H = innerHeight, ve = r && r.w > 0 && r.y + r.h > 0 && r.y < H;
+    o.id = 'centro'; o.className = c.rojo ? 'rojo' : ''; o.setAttribute('role', 'status');
+    o.innerHTML = `<div class="ce-f"></div><div class="ce-c"><i></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><p class="ce-t">${esc(c.texto || '')}</p><span class="solo-lector">${c.rojo ? 'Borrando' : 'Guardando'}</span>`;
+    const k = o.querySelector('.ce-c'), pon = (x, y, w, h, rad) => Object.assign(k.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', borderRadius: rad });
+    if (ve) pon(r.x, r.y, r.w, r.h, r.rad); else pon((W - S) / 2, (H - S) / 2, S, S, '50%');
+    document.body.appendChild(o); c.o = o; c.t = Date.now(); k.getBoundingClientRect();
+    o.classList.add('va'); pon((W - S) / 2, (H - S) / 2, S, S, '50%');
+  };
+  /** Texto debajo del loader, para lo que tarda (ej.: "Guardando 2 de 9…"). */
+  SS.avance = txt => { if (!centro) return; centro.texto = txt; const p = centro.o && centro.o.querySelector('.ce-t'); if (p) p.textContent = txt; };
+  /** Corre fn con el loader del centro y al terminar muestra el tilde. modo: 'rojo' para lo que borra, o el HTML que va adentro del botón (ingreso y registro). */
+  SS.conBoton = async (btn, fn, modo) => {
     if (btn && btn.disabled) return;
-    const txt = btn ? btn.innerHTML : '';
-    if (btn) { btn.disabled = true; btn.innerHTML = espera || '<span class="loader"><i></i><i></i><i></i></span>'; }
-    try { return await fn(); }
-    catch (e) { SS.toast(e.message || String(e), true); }
-    finally { if (btn && btn.isConnected) { btn.disabled = false; btn.innerHTML = txt; } }
+    const enBoton = /^</.test(modo || ''), txt = btn ? btn.innerHTML : '', d = desde && Date.now() - desde.t < 400 ? desde : null; desde = null;
+    if (!enBoton && centro) return;   // ya hay una acción en curso
+    if (btn) { btn.disabled = true; if (enBoton) btn.innerHTML = modo; }
+    const c = enBoton ? null : { rojo: modo === 'rojo' || !!(d && d.rojo), r: d ? d.r : btn ? caja(btn) : null };
+    // lo que falla enseguida (un dato sin completar) no llega a mostrar el loader
+    let espera = 0; if (c) { centro = c; espera = setTimeout(() => { mostrarCentro(c); if (btn && !d) btn.style.visibility = 'hidden'; }, 40); }
+    const volver = () => { if (btn) { btn.disabled = false; btn.style.visibility = ''; if (enBoton) btn.innerHTML = txt; } };
+    try {
+      const r = await fn(); if (!c) return r;
+      clearTimeout(espera); if (centro === c) centro = null;
+      if (c.mal) { salir(c); return r; }
+      if (!c.o) mostrarCentro(c);
+      // terminó: se deja de tapar la pantalla, sale el tilde y se va solo
+      c.o.classList.add('libre');
+      setTimeout(() => { c.o.classList.add('ok'); if (c.aviso) SS.toast(c.aviso); setTimeout(() => salir(c), 900); }, Math.max(0, 650 - (Date.now() - c.t)));
+      return r;
+    } catch (e) {
+      clearTimeout(espera); if (c) { if (centro === c) centro = null; salir(c); }
+      SS.toast(e.message || String(e), true);
+    } finally { volver(); }
   };
 
   // hoja que sube desde abajo (en la compu, diálogo centrado)
@@ -163,7 +195,7 @@
   SS.confirmar = (titulo, texto, si, peligro) => new Promise(ok => {
     const { h, cerrar } = SS.hoja(`<h2>${esc(titulo)}</h2><p class="sub" style="font-size:14px">${esc(texto)}</p>
       <div class="acciones"><button class="btn sec" data-r="0">Cancelar</button><button class="btn ${peligro ? 'peligro' : ''}" data-r="1">${esc(si || 'Aceptar')}</button></div>`);
-    h.addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) { cerrar(); ok(b.dataset.r === '1'); } });
+    h.addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) { if (b.dataset.r === '1') desde = { r: caja(b), rojo: !!peligro, t: Date.now() }; cerrar(); ok(b.dataset.r === '1'); } });
   });
 
   // ---------- íconos ----------

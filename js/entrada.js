@@ -120,7 +120,7 @@
             '<button class="lg-btn" id="bVolver" style="margin-top:22px">Volver al ingreso</button>');
           $('#bVolver').onclick = () => SS.pantallaIngreso('', v('usuario'));
         } catch (x) { mal(x.message); }
-      });
+      }, SS.cargandoBtn('Enviando…'));
     };
   };
 

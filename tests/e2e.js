@@ -712,6 +712,17 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await x.waitForFunction(() => document.querySelector('.lg-btn').textContent === 'Ingresar'); await x.context().close();
   });
 
+  await paso('loader del centro: verde con tilde al guardar, rojo al borrar y sin tilde si falla', async () => {
+    await u.goto(B + '#inicio'); await u.waitForSelector('.tta');
+    const r = await u.evaluate(async () => {
+      const es = ms => new Promise(r => setTimeout(r, ms)), out = [], C = () => document.querySelector('#centro'), b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Guardar'; document.querySelector('#app').appendChild(b);
+      const una = async (fn, modo) => { const p = SS.conBoton(b, fn, modo); await es(150); const o = C(), q = o && [o.className, !!o.querySelector('i'), document.querySelectorAll('#centro').length]; await p; const des = b.disabled || b.style.visibility || b.textContent; await es(750); const ok = !!(C() && C().classList.contains('ok')), t = (document.querySelector('.toast') || {}).textContent || ''; await es(1300); out.push([q && q[0], ok, t, des, !!C()].join('|')); };
+      await una(async () => { await es(300); SS.toast('Quedó'); }); await una(async () => { await es(300); }, 'rojo'); await una(async () => { await es(300); throw new Error('falló'); }); await una(async () => { throw new Error('falta un dato'); });
+      b.remove(); return out;
+    });
+    const q = ['va|true|Quedó|Guardar|false', 'rojo va|true||Guardar|false', 'va|false|falló|Guardar|false', '|false|falta un dato|Guardar|false']; r.forEach((x, i) => { if (i === 1 ? !x.startsWith('rojo va|true|') : x !== q[i]) throw new Error('loader ' + i + ': ' + x); });
+  });
+
   await paso('sin conexión: tapa la app, no pierde la sesión y sigue sola al volver', async () => {
     await u.goto(B + '#inicio'); await u.waitForSelector('.tta'); const ses = () => u.evaluate(() => JSON.stringify([SS.sesion && SS.sesion.usuario, SS.tokenDispositivo()]));
     const antes = await ses(); await u.context().setOffline(true); await u.waitForSelector('#sinRed'); await u.click('.sr-b'); await u.waitForFunction(() => document.querySelector('.sr-b').textContent === 'Reintentar');

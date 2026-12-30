@@ -366,12 +366,12 @@
       if (ds.filtro) { filtro = SS.estado.avFiltro = ds.filtro; pintarDer(); return; }
       if ('push' in ds) return SS.conBoton(b, async () => { await SS.pushActivar(); SS.toast('Notificaciones activas en este dispositivo'); pintarHero(); });
       if ('probar' in ds) return SS.conBoton(b, async () => { const r = await SS.api('pushProbar'); SS.toast(r.ok ? 'Enviada: te llega en unos segundos' : (r.detalle || 'No se pudo enviar'), !r.ok); });
-      if (ds.reg) return SS.conBoton(b, async () => { await SS.api('adminResolverRegistro', ds.reg, ds.ok === '1'); SS.toast(ds.ok === '1' ? 'Usuario aprobado' : 'Solicitud rechazada'); lista = await SS.api('avisos'); pintarDer(); });
-      if (ds.borrar) return SS.conBoton(b, async () => { await SS.api('avisosEliminar', [Number(ds.borrar)]); lista = lista.filter(x => String(x.id) !== ds.borrar); pap = null; pintarDer(); });
+      if (ds.reg) return SS.conBoton(b, async () => { await SS.api('adminResolverRegistro', ds.reg, ds.ok === '1'); SS.toast(ds.ok === '1' ? 'Usuario aprobado' : 'Solicitud rechazada'); lista = await SS.api('avisos'); pintarDer(); }, ds.ok === '1' ? '' : 'rojo');
+      if (ds.borrar) return SS.conBoton(b, async () => { await SS.api('avisosEliminar', [Number(ds.borrar)]); lista = lista.filter(x => String(x.id) !== ds.borrar); pap = null; pintarDer(); }, 'rojo');
       if ('borrarTodas' in ds) { const ids = lista.filter(a => filtro === 'leidas' ? a.leido : !a.leido).map(a => a.id); if (ids.length && await SS.confirmar('Eliminar todas', 'Pasan a Eliminadas y se pueden restaurar durante 7 días.', 'Eliminar', true)) await SS.conBoton(b, async () => { await SS.api('avisosEliminar', ids); lista = lista.filter(a => !ids.includes(a.id)); pap = null; pintarDer(); }); return; }
       if (ds.restaurar) return SS.conBoton(b, async () => { await SS.api('avisosRestaurar', [Number(ds.restaurar)]); pap = null; lista = await SS.api('avisos'); pintarDer(); SS.toast('Notificación restaurada'); });
-      if (ds.borrarDef) return SS.conBoton(b, async () => { await SS.api('avisosBorrarDef', [Number(ds.borrarDef)]); pap = pap.filter(x => String(x.id) !== ds.borrarDef); pintarDer(); });
-      if (ds.borrarEnv) return SS.conBoton(b, async () => { await SS.api('avisosEliminar', [Number(ds.borrarEnv)]); env = env.filter(x => String(x.id) !== ds.borrarEnv); pintarDer(); });
+      if (ds.borrarDef) return SS.conBoton(b, async () => { await SS.api('avisosBorrarDef', [Number(ds.borrarDef)]); pap = pap.filter(x => String(x.id) !== ds.borrarDef); pintarDer(); }, 'rojo');
+      if (ds.borrarEnv) return SS.conBoton(b, async () => { await SS.api('avisosEliminar', [Number(ds.borrarEnv)]); env = env.filter(x => String(x.id) !== ds.borrarEnv); pintarDer(); }, 'rojo');
       if ('env' in ds) return SS.conBoton(b, async () => {
         const q = n => der.querySelector(`[name=${n}]`).value;
         const r = await SS.api('adminEnviarAviso', q('para'), q('t'), q('m'));

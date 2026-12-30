@@ -103,7 +103,7 @@
       SS.conBoton(btn, async () => {
         const D2 = SS.D();
         for (let i = 0; i < sel.length; i++) {
-          btn.textContent = 'Guardando ' + (i + 1) + ' de ' + sel.length + '…';
+          SS.avance('Guardando ' + (i + 1) + ' de ' + sel.length + '…');
           const f = sel[i];
           if (f.nuevo) { await SS.api('guardarDia', f.nuevo); D2.dias = (D2.dias || []).filter(d => d.fecha !== f.x.fecha).concat([f.nuevo]); }
           else { await SS.api('borrarDia', f.x.fecha); D2.dias = (D2.dias || []).filter(d => d.fecha !== f.x.fecha); }

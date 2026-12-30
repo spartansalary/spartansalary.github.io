@@ -814,7 +814,7 @@
         SS.D().deuda = await SS.api('guardarDeuda', { id: x.id, periodo: q('periodo'), concepto: q('concepto'), horas: Number(q('horas')) || 0, monto: SS.numAR(q('monto')) || 0, estado: q('estado'), cobradoEn: q('cobradoEn') });
         cerrar(); SS.toast('Guardado'); SS.ir();
       });
-      const b = h.querySelector('[data-borrar]'); if (b) b.onclick = e => SS.conBoton(e.currentTarget, async () => { SS.D().deuda = await SS.api('borrarDeuda', x.id); cerrar(); SS.ir(); });
+      const b = h.querySelector('[data-borrar]'); if (b) b.onclick = e => SS.conBoton(e.currentTarget, async () => { SS.D().deuda = await SS.api('borrarDeuda', x.id); cerrar(); SS.ir(); }, 'rojo');
     };
     v.addEventListener('click', e => {
       const fb = e.target.closest('[data-filtro]'); if (fb) { SS.estado.filtroDeuda = fb.dataset.filtro; SS.ir(); return; }
