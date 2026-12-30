@@ -453,7 +453,7 @@ html[data-tema="dia"] .pdf-lee > div.mal { color: #9A5200; }
 /* ===== Calendario web (como el render) ===== */
 .k-dia { --kc: #3FB950; }   /* verde suave: el neón quedaba muy fuerte en los rellenos */ .k-noche { --kc: #B9C7FF; } .k-franco { --kc: #8C99A5; } .k-fer { --kc: #FF9F1C; }
 .k-ft { --kc: #FF6B4A; } .k-lic { --kc: #E879F9; } .k-comp { --kc: #2DD4BF; } .k-sub { --kc: #C9B2FF; } .k-baj { --kc: #4FD1C5; } .k-vac { --kc: #46B3E6; } .k-nada { --kc: var(--line2); }
-/* los colores del calendario son los mismos en modo claro y oscuro (en el oscuro, los días llevan el mismo relleno plano: ver "Calendario en modo oscuro") */
+/* los colores del calendario son los mismos en modo claro y oscuro (en el oscuro, los días llevan un tono más profundo: ver "Calendario en modo oscuro") */
 html[data-tema="dia"] :is(.k-dia, .k-noche, .k-franco, .k-fer, .k-ft, .k-lic, .k-comp, .k-sub, .k-baj, .k-vac, .k-sel, .k-vacy) { --kt: color-mix(in srgb, var(--kc) 50%, #14161C); --kf: 30%; --kb: 95%; }
 .cal-barra .ley-w { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 12.5px; color: var(--tx2); }
 .ley-w span { display: inline-flex; align-items: center; gap: 6px; }
@@ -1075,7 +1075,7 @@ canvas.lluvia.fuera { opacity: 0; }
 .login form { margin-top: 24px; display: flex; flex-direction: column; gap: 12px; }
 .lg-f { display: block; }
 .lg-f > span { display: block; margin-bottom: 6px; font-size: .78rem; font-weight: 600; color: #A58D90; }
-.lg-in { width: 100%; height: 50px; border-radius: 12px; background: #150B0D; border: 1px solid rgb(255 255 255 / .09); color: #fff; padding: 0 1rem; font: inherit; font-size: .95rem; outline: 0; transition: border-color .15s, box-shadow .15s; }
+.lg-in { width: 100%; height: 50px; border-radius: 12px; background: #0B0607; border: 1px solid rgb(255 255 255 / .09); color: #fff; padding: 0 1rem; font: inherit; font-size: .95rem; outline: 0; transition: border-color .15s, box-shadow .15s; }
 select.lg-in { appearance: auto; }
 .lg-in::placeholder { color: #6E5D5F; }
 .lg-in:focus { border-color: var(--marca); box-shadow: 0 0 0 3px rgba(var(--marca-rgb), .14); }
@@ -1745,11 +1745,14 @@ a.bn-d { text-decoration: none; } a.bn-d.vacio { cursor: pointer; }
 .mb-card .mb-f > div > b, .mb-auto > b { font-size: 18px; } .mb-card .mb-f > div > small, .mb-auto > p { font-size: 15.5px; } .mb-card .mb-tr small { font-size: 14px; } .mb-card .mb-tr b { font-size: 17px; }
 @media (max-width: 400px) { #bnc .bn-tr div, #bnc .bn-tr button { padding: 10px 0; } #bnc .bn-tr:not(.mon) small { white-space: nowrap; letter-spacing: -.3px; } }
 
-/* ===== Calendario en modo oscuro: relleno plano, igual que en el claro ===== */
-html:not([data-tema="dia"]) :is(.cal-w .cal button, .cal-m .cal button, .mcal .mc, .sem6 span, .v-cal button):is(.k-dia, .k-noche, .k-franco, .k-fer, .k-ft, .k-lic, .k-comp, .k-sub, .k-baj, .k-vac, .k-vacy) {
-  --kt: color-mix(in srgb, var(--kc) 50%, #14161C); background: color-mix(in srgb, var(--kc) 30%, #FFFFFF); border-color: var(--kc); color: #1A1011; }
-html:not([data-tema="dia"]) :is(.cal-w .cal button, .cal-m .cal button, .mcal .mc, .sem6 span):not(.k-nada) small { color: var(--kt, var(--tx2)); }
-html:not([data-tema="dia"]) :is(.cal-w .cal, .cal-m .cal, .mcal) :not(.k-nada) > .ci.sol { color: #C98A00; } html:not([data-tema="dia"]) :is(.cal-w .cal, .cal-m .cal, .mcal) :not(.k-nada) > .ci.noche { color: #4A5BC4; }
+/* ===== Calendario en modo oscuro: relleno plano y profundo con letra blanca. --kp es el color pleno y --kq cuánto lleva (100% = intenso) ===== */
+html:not([data-tema="dia"]) { --kq: 52%; }
+html:not([data-tema="dia"]) .k-dia { --kp: #1F8A3B; } html:not([data-tema="dia"]) .k-noche { --kp: #4559C2; } html:not([data-tema="dia"]) .k-fer { --kp: #BD6D00; } html:not([data-tema="dia"]) .k-ft { --kp: #C8432B; } html:not([data-tema="dia"]) .k-sub { --kp: #7A52C7; } html:not([data-tema="dia"]) .k-baj { --kp: #14807A; }
+html:not([data-tema="dia"]) :is(.k-vac, .k-vacy) { --kp: #1F79AB; } html:not([data-tema="dia"]) .k-lic { --kp: #A23BB3; } html:not([data-tema="dia"]) .k-comp { --kp: #0F8576; }
+html:not([data-tema="dia"]) :is(.cal-w .cal button, .cal-m .cal button, .mcal .mc, .sem6 span, .v-cal button):is(.k-dia, .k-noche, .k-fer, .k-ft, .k-lic, .k-comp, .k-sub, .k-baj, .k-vac, .k-vacy) { background: color-mix(in srgb, var(--kp) var(--kq), #10131A); border-color: transparent; color: #fff; }
+html:not([data-tema="dia"]) :is(.cal-w .cal button, .cal-m .cal button, .mcal .mc, .sem6 span, .v-cal button).k-franco { background: color-mix(in srgb, var(--tx) 9%, var(--s1)); border-color: transparent; color: var(--tx2); }
+html:not([data-tema="dia"]) :is(.cal-w .cal button, .cal-m .cal button, .mcal .mc, .sem6 span):not(.k-nada) small { color: rgb(255 255 255 / .82); }
+html:not([data-tema="dia"]) :is(.cal-w .cal, .cal-m .cal, .mcal) :not(.k-nada) > .ci.sol { color: #FFE08A; } html:not([data-tema="dia"]) :is(.cal-w .cal, .cal-m .cal, .mcal) :not(.k-nada) > .ci.noche { color: #DCE4FF; }
 
 /* ===== Detalle de la liquidación: bruto, descuentos y neto ===== */
 .dl-r { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; } .dl-r i { width: 4px; height: 4px; border-radius: 50%; background: var(--tx4); }
@@ -1771,3 +1774,9 @@ html:not([data-tema="dia"]) :is(.cal-w .cal, .cal-m .cal, .mcal) :not(.k-nada) >
   .bn-guia > .bn-como, .bn-guia > .bn-ley { margin: 0; } .bn-guia .bn-como summary { text-align: center; } .bn-guia .bn-ley { justify-content: center; }
   #bnc .bn-guia .bn-ley { font-size: 13.5px; gap: 8px 6px; } #bnc .bn-guia .bn-ley button { padding: 0 11px; }
 }
+
+/* ===== Campos que completa el navegador: sin el relleno celeste, con los colores de la app ===== */
+.lg-in:-webkit-autofill, .lg-in:-webkit-autofill:hover, .lg-in:-webkit-autofill:focus, .lg-in:-webkit-autofill:active { -webkit-text-fill-color: #fff; caret-color: #fff; border-color: rgb(255 255 255 / .14); box-shadow: 0 0 0 1000px #0B0607 inset; transition: background-color 99999s; }
+.lg-in:-webkit-autofill:focus { border-color: var(--marca); }
+.in:-webkit-autofill, .in:-webkit-autofill:hover, .in:-webkit-autofill:focus, .in:-webkit-autofill:active { -webkit-text-fill-color: var(--tx); caret-color: var(--tx); box-shadow: 0 0 0 1000px var(--s1) inset; transition: background-color 99999s; }
+
