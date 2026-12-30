@@ -117,8 +117,8 @@
     <section class="c g4 col" aria-labelledby="tHor">
       <div class="tit"><span class="k" id="tHor">Horas del mes</span><a href="#calendario" class="sub">Ver días</a></div>
       ${SS.torta([{ n: 'Normales', v: H.normales, c: 'var(--norm)', d: 'en el básico' }, { n: 'Al 50%', v: ext50, c: 'var(--ok)', d: fmtPesos((H.e50 * C.e50 + H.e50n * C.e50n) * vh) }, { n: 'Al 100%', v: ext100, c: 'var(--c100)', d: fmtPesos((H.e100 * C.e100 + H.e100n * C.e100n) * vh) }], { titulo: 'Horas del mes', fmt: fmtH, vacio: 'Todavía no hay horas cargadas este mes.' })}
-      <div class="tta-inc"><span>De esas horas:</span><span><b>${fmtH(H.e50n + H.e100n)}</b> nocturnas</span><span><b>${fmtH(H.viaje)}</b> de viaje</span></div>
-      <p class="sub al-pie reparto" style="margin:10px 0 0"><span>${L.diasTrabajados} ${L.diasTrabajados === 1 ? 'día cargado' : 'días cargados'}</span><i></i><span>valor hora ${fmtPesos(vh, true)}</span></p>
+      <div class="tta-inc"><span>De esas horas:</span><span><b>${fmtH(H.e50n + H.e100n)}</b> nocturnas</span><i></i><span><b>${fmtH(H.viaje)}</b> de viaje</span></div>
+      <p class="sub al-pie reparto junto" style="margin:8px 0 0"><span>${L.diasTrabajados} ${L.diasTrabajados === 1 ? 'día cargado' : 'días cargados'}</span><i></i><span>valor hora ${fmtPesos(vh, true)}</span></p>
     </section>
     <section class="c g4 col estado ${t && t.tipo === 'franco' ? 'es-franco' : ''}" aria-labelledby="tHoy">
       <div class="estado-cab">${anillo}<div><span class="k">${t ? (t.tipo === 'franco' ? 'De franco' : 'Trabajando') : 'Hoy'}</span><b class="h" id="tHoy">${esc(hoyTxt)}</b><div class="sub">${hoySub}</div></div></div>
