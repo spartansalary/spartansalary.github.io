@@ -36,11 +36,13 @@
         <label class="lg-f"><span>Usuario</span><input class="lg-in" name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Tu usuario" value="${esc(usuario || '')}"></label>
         <label class="lg-f"><span>Contraseña</span>${clave('lgPass', 'clave', 'Tu contraseña', 'current-password')}</label>
         <label class="lg-chk"><input type="checkbox" name="recordar" checked> Recordar mi cuenta en este dispositivo</label>
-        <p class="lg-msg" id="eIng">${esc(msg || '')}</p>
+        <p class="lg-olv"><button type="button" id="aOlv">¿Querés restaurar tu contraseña?</button></p>
+        <p class="lg-msg" id="eIng" role="status">${esc(msg || '')}</p>
         <button class="lg-btn" type="submit">Ingresar</button>
         <p class="lg-alt">¿No tenés cuenta? <button type="button" id="aReg">Crear usuario</button></p>
       </form>`);
     $('#aReg').onclick = () => SS.pantallaRegistro();
+    $('#aOlv').onclick = () => restaurar();
     const ctasEl = $('.lg-ctas');
     if (ctasEl) ctasEl.onclick = async e => {
       const o = e.target.closest('[data-olvidar]');
@@ -51,7 +53,7 @@
       const caja = b.closest('.lg-caja'); if (caja.classList.contains('ocupada')) return; caja.classList.add('ocupada');
       await SS.conBoton($('#fIng button[type=submit]'), async () => {
         try { const s = await SS.llamar('canjearDispositivo', [c.d]); SS.guardarSesion(s, true); SS.snd('login'); SS.estado.loginNuevo = true; await SS.entrar(); }
-        catch (x) { SS.olvidarCuenta(c.u); SS.pantallaIngreso('Volvé a ingresar con tu contraseña', c.u); SS.snd('error'); SS.zumbido(); }
+        catch (x) { if (x.red) { errLogin(err, x.message); SS.snd('error'); return; } SS.olvidarCuenta(c.u); SS.pantallaIngreso('Volvé a ingresar con tu contraseña', c.u); SS.snd('error'); SS.zumbido(); }
       }, SS.cargandoBtn('Ingresando…'));
       caja.classList.remove('ocupada');
     };
@@ -62,11 +64,52 @@
       await SS.conBoton(f.querySelector('button[type=submit]'), async () => {
         try {
           const s = await SS.llamar('login', [f.usuario.value, f.clave.value, f.recordar.checked]);
-          SS.guardarSesion(s, f.recordar.checked);
+          if (s.cambiarClave) return SS.pantallaClaveNueva(s.usuario, f.clave.value, f.recordar.checked);
+          fallos = {}; SS.guardarSesion(s, f.recordar.checked);
           SS.snd('login'); SS.estado.loginNuevo = true;
           await SS.entrar();
-        } catch (x) { errLogin(err, x.message); SS.snd('error'); }
+        } catch (x) {
+          errLogin(err, x.message); SS.snd('error');
+          const k = f.usuario.value.trim().toLowerCase(); if (/incorrectos/.test(x.message) && (fallos[k] = (fallos[k] || 0) + 1) === 3) ofrecer();
+        }
       }, SS.cargandoBtn('Ingresando…'));
+    };
+  };
+
+  // ---------- restaurar la contraseña (como Finance): llega una provisoria al Gmail y al entrar se elige una nueva ----------
+  let fallos = {};
+  async function restaurar() {
+    const f = $('#fIng'), err = $('#eIng'), u = f.usuario.value.trim(); err.textContent = ''; err.classList.remove('ok');
+    if (!u) { errLogin(err, 'Escribí tu usuario y tocá de nuevo "restaurar tu contraseña"'); SS.snd('error'); f.usuario.focus(); return; }
+    const caja = f.closest('.lg-caja'); if (caja.classList.contains('ocupada')) return; caja.classList.add('ocupada');
+    await SS.conBoton(f.querySelector('button[type=submit]'), async () => {
+      try {
+        await SS.llamar('restaurarClave', [u]); f.clave.value = '';
+        err.classList.add('ok'); err.textContent = 'Si tu cuenta tiene un Gmail cargado, te enviamos una contraseña provisoria. Revisá tu correo (también spam) e ingresá con ella.'; SS.snd('guardar');
+      } catch (x) { errLogin(err, /no permitida/i.test(x.message) ? 'Todavía no está disponible. Pedile al administrador que te cambie la contraseña.' : x.message); SS.snd('error'); }
+    }, SS.cargandoBtn('Enviando…'));
+    caja.classList.remove('ocupada'); f.clave.focus();
+  }
+  const ofrecer = async () => { if (await SS.confirmar('🔑 ¿Olvidaste tu contraseña?', 'Fallaste 3 veces. Podés restaurarla: te mandamos una contraseña provisoria al Gmail que cargaste en tu cuenta.', 'Restaurar')) setTimeout(restaurar, 0); };
+  SS.pantallaClaveNueva = (usuario, prov, rec) => {
+    marcoLogin('Elegí tu contraseña nueva', 'Entraste con la provisoria: ahora poné la tuya', `
+      <form id="fNue" autocomplete="on" novalidate>
+        <input type="text" name="usuario" autocomplete="username" value="${esc(usuario)}" hidden>
+        <label class="lg-f"><span>Contraseña nueva</span>${clave('nuPass', 'clave', 'Mínimo 8 caracteres', 'new-password')}</label>
+        <label class="lg-f"><span>Repetir contraseña</span>${clave('nuPass2', 'clave2', 'Repetí tu contraseña', 'new-password')}</label>
+        <p class="lg-msg" id="eNue" role="status"></p>
+        <button class="lg-btn" type="submit">Guardar y entrar</button>
+        <p class="lg-alt"><button type="button" id="aCan">Cancelar</button></p>
+      </form>`);
+    $('#aCan').onclick = () => SS.pantallaIngreso('', usuario); $('#fNue').clave.focus();
+    $('#fNue').onsubmit = async e => {
+      e.preventDefault(); const f = e.target, err = $('#eNue'), mal = m => { errLogin(err, m); SS.snd('error'); }; err.textContent = '';
+      if (f.clave.value.length < 8) return mal('La contraseña debe tener al menos 8 caracteres');
+      if (f.clave.value !== f.clave2.value) return mal('Las contraseñas no coinciden');
+      await SS.conBoton(f.querySelector('button[type=submit]'), async () => {
+        try { const s = await SS.llamar('cambiarConProvisoria', [usuario, prov, f.clave.value, rec]); fallos = {}; SS.guardarSesion(s, rec); SS.snd('login'); SS.estado.loginNuevo = true; await SS.entrar(); }
+        catch (x) { mal(x.message); }
+      }, SS.cargandoBtn('Guardando…'));
     };
   };
 

@@ -1834,3 +1834,6 @@ html:not([data-acento]) #bnc .bn-cancelar { background: transparent; color: var(
 /* Notificaciones: el "Cargando" va adentro del panel; en el celular lo que llegó queda primero */
 .nt-der { scroll-margin-top: 84px; outline: none; } .nt-der .cargando { position: static; min-height: 220px; }
 @media (max-width: 1023px) { .grilla:has(> .nt-der) { display: flex; flex-direction: column; gap: 12px; } .grilla:has(> .nt-der) > .pila { display: contents; } .grilla:has(> .nt-der) .nt-cards { order: 1; } .grilla > .nt-der { order: 2; } .grilla:has(> .nt-der) .nt-hero { order: 3; } .grilla:has(> .nt-der) .pila > .c:not(.nt-hero) { order: 4; } .grilla:has(> .nt-der) > *, .grilla:has(> .nt-der) .pila > * { margin: 0; } }
+
+/* Ingreso: restaurar la contraseña */
+.lg-olv { margin: 0; text-align: center; } .lg-olv button { background: none; border: 0; padding: 6px 4px; font: inherit; font-size: .875rem; font-weight: 600; color: #FF5A62; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; } .lg-msg.ok { color: #4ADE80; }

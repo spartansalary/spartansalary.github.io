@@ -31,7 +31,7 @@ function doPost(e) {
     let req = null;
     try { req = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (_) { req = null; }
     if (!req || typeof req !== 'object' || Array.isArray(req) || !req.fn) throw new Error('Pedido inválido');
-    const permitidas = { api: api, estadoInicial: estadoInicial, validarSesion: validarSesion, canjearDispositivo: canjearDispositivo, login: login, registrar: registrar };
+    const permitidas = { api: api, estadoInicial: estadoInicial, validarSesion: validarSesion, canjearDispositivo: canjearDispositivo, login: login, registrar: registrar, restaurarClave: restaurarClave, cambiarConProvisoria: cambiarConProvisoria };
     const f = Object.prototype.hasOwnProperty.call(permitidas, req.fn) ? permitidas[req.fn] : null;
     if (!f) throw new Error('Operación no permitida');
     const r = f.apply(null, Array.isArray(req.args) ? req.args : []);
@@ -345,6 +345,7 @@ function establecerUsuario_(usuario, clave, rol, email, soloNuevo, estado) {
   email = validarEmail_(email);
   const sal = Utilities.getUuid();
   const hash = hashClave_(clave, sal);
+  CacheService.getScriptCache().remove(kProv_(usuario));   // al cambiar la contraseña, la provisoria deja de servir
 
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
@@ -442,6 +443,8 @@ function login(usuario, clave, recordar) {
   let u = leerUsuarios_().find(x => x.usuario === usuario);
   const hash = hashClave_(clave, u ? u.sal : 'sin-usuario');      // se calcula siempre, para no delatar si el usuario existe
   if (!u || !iguales_(hash, u.hash)) {
+    // con la contraseña provisoria no se entra: solo sirve para elegir una nueva
+    if (u && u.activo && provisoriaOk_(u, clave)) return { cambiarClave: true, usuario: u.usuario };
     cache.put(kU, String(Number(cache.get(kU) || 0) + 1), AUTH.VENTANA_SEG);
     cache.put(kG, String(Number(cache.get(kG) || 0) + 1), AUTH.VENTANA_SEG);
     Utilities.sleep(600);
@@ -454,6 +457,79 @@ function login(usuario, clave, recordar) {
   if (!u.ssId) { asegurarPlanilla_(u); u = leerUsuarios_().find(x => x.usuario === usuario); }   // cuentas anteriores a las planillas personales
   try { hojaUsuarios_(false).getRange(u.fila, 8).setValue(new Date()); invalidarUsuarios_(); } catch (e) { /* no es crítico */ }
   return respuestaSesion_(u, !!recordar);
+}
+
+// ---------- Restaurar la contraseña ----------
+// Se manda una provisoria al Gmail de la cuenta. La contraseña de siempre sigue sirviendo hasta que se elige la nueva:
+// así, si la pide otra persona, no deja a nadie afuera. La provisoria vence sola y se guarda cifrada, nunca en texto.
+const PROV_MIN = 60;
+const kProv_ = usuario => 'AUTH_PROV_' + usuario;
+
+function provisoriaNueva_() {
+  const letras = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // sin 0/O ni 1/I, que se confunden
+  const b = Utilities.computeHmacSha256Signature(Utilities.getUuid() + Utilities.getUuid(), propSecreta_('AUTH_SECRET'));
+  let s = ''; for (let i = 0; i < 10; i++) s += letras.charAt((b[i] & 255) % 32);
+  return s;
+}
+function provisoriaOk_(u, clave) {
+  const c = CacheService.getScriptCache().get(kProv_(u.usuario));
+  if (!c) return false;
+  const p = JSON.parse(c);
+  return p.vence > Date.now() && iguales_(hashClave_(String(clave || '').trim().toUpperCase(), p.sal), p.hash);
+}
+
+/** Pública. Contesta lo mismo exista o no el usuario, para no delatar quién tiene cuenta. */
+function restaurarClave(usuario) {
+  usuario = normUsuario_(usuario);
+  if (!usuario) throw new Error('Escribí tu usuario');
+  const cache = CacheService.getScriptCache(), kE = 'AUTH_REST_' + Utilities.base64EncodeWebSafe(usuario).slice(0, 120), kG = 'AUTH_REST_GLOBAL';
+  if (cache.get(kE)) throw new Error('Ya la pediste recién. Esperá 5 minutos y probá de nuevo');
+  const n = Number(cache.get(kG) || 0);
+  if (n >= 20) throw new Error('Hay demasiados pedidos. Probá más tarde');
+  cache.put(kE, '1', 300); cache.put(kG, String(n + 1), 3600);
+
+  const u = leerUsuarios_().find(x => x.usuario === usuario);
+  // el administrador sin Gmail cargado la recibe en la cuenta de Google dueña de la app
+  const para = u && u.activo ? u.email || (u.rol === 'admin' ? Session.getEffectiveUser().getEmail() : '') : '';
+  if (!para) return 'ok';
+  const prov = provisoriaNueva_(), sal = Utilities.getUuid();
+  cache.put(kProv_(usuario), JSON.stringify({ hash: hashClave_(prov, sal), sal: sal, vence: Date.now() + PROV_MIN * 60000 }), PROV_MIN * 60);
+  try {
+    MailApp.sendEmail({
+      to: para, name: APP_NOMBRE, subject: 'Tu contraseña provisoria de ' + APP_NOMBRE,
+      body: 'Hola' + (u.nombre ? ' ' + u.nombre.split(' ')[0] : '') + ':\n\nTu contraseña provisoria es: ' + prov + '\n\nIngresá con tu usuario y esta contraseña, y la app te va a pedir que elijas una nueva. Vence en ' + PROV_MIN + ' minutos.\n\nSi no la pediste vos, ignorá este correo: tu contraseña de siempre sigue funcionando.\n\n' + APP_NOMBRE
+    });
+  } catch (e) {
+    cache.remove(kProv_(usuario)); cache.remove(kE);
+    console.error('restaurarClave: ' + ((e && e.message) || e));
+    throw new Error('No se pudo enviar el correo. Probá más tarde o pedile al administrador que te la cambie');
+  }
+  cache.remove('AUTH_INT_' + usuario);   // si venía de fallar varias veces, puede usar la provisoria sin esperar
+  return 'ok';
+}
+
+/** Desde el editor: elegí probarCorreo y tocá Ejecutar. Google pide el permiso para enviar correos y te llega uno de prueba. */
+function probarCorreo() {
+  soloEditor_();
+  MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), name: APP_NOMBRE, subject: 'Prueba de ' + APP_NOMBRE, body: 'Si te llegó este correo, ya se puede restaurar la contraseña desde la app.' });
+}
+
+/** Pública. Cambia la contraseña con la provisoria y abre la sesión. Los intentos fallidos se cuentan igual que en el ingreso. */
+function cambiarConProvisoria(usuario, provisoria, nueva, recordar) {
+  usuario = normUsuario_(usuario);
+  const cache = CacheService.getScriptCache(), kU = 'AUTH_INT_' + usuario, kG = 'AUTH_INT_GLOBAL';
+  if (Number(cache.get(kU) || 0) >= AUTH.MAX_INTENTOS || Number(cache.get(kG) || 0) >= 40) throw new Error('Demasiados intentos. Esperá unos minutos y probá de nuevo');
+  const u = leerUsuarios_().find(x => x.usuario === usuario);
+  if (!u || !u.activo || !provisoriaOk_(u, provisoria)) {
+    cache.put(kU, String(Number(cache.get(kU) || 0) + 1), AUTH.VENTANA_SEG);
+    cache.put(kG, String(Number(cache.get(kG) || 0) + 1), AUTH.VENTANA_SEG);
+    throw new Error('La contraseña provisoria no es correcta o ya venció. Pedí otra');
+  }
+  validarClave_(nueva);
+  if (String(nueva).trim().toUpperCase() === String(provisoria).trim().toUpperCase()) throw new Error('Elegí una contraseña distinta de la provisoria');
+  establecerUsuario_(usuario, nueva, u.rol);                       // sube la versión (cierra las demás sesiones) y anula la provisoria
+  cache.remove(kU);
+  return respuestaSesion_(leerUsuarios_().find(x => x.usuario === usuario), !!recordar);
 }
 
 /** Registro abierto: cualquiera puede pedir una cuenta; queda pendiente hasta que la apruebe el administrador. */

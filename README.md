@@ -25,6 +25,8 @@ Tus horas, tu recibo y tu sueldo bajo control (CCT Petroleros Privados · Río N
 
 Cada vez que cambies `Code.gs`: **Implementar → Administrar implementaciones → ✏️ → Versión: nueva → Implementar** (la URL no cambia).
 
+Para restaurar contraseñas por correo: el manifiesto tiene que incluir `script.send_mail`. Elegí la función `probarCorreo`, tocá **Ejecutar** una vez y aceptá el permiso.
+
 ## Datos
 
 - Planilla principal: Usuarios (oculta), Avisos, Escala, Valores, Paritarias, Feriados, Lugares, Resumenes, Ubicaciones, Uso_, Dispositivos.

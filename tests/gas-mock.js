@@ -35,7 +35,9 @@ function crearEntorno() {
   const cache = {}, props = {};
   const b = x => Buffer.isBuffer(x) ? x : Array.isArray(x) ? Buffer.from(x.map(v => v & 255)) : Buffer.from(String(x));
   const pad = n => String(n).padStart(2, '0');
+  const correos = [];
   const ctx = {
+    MailApp: { sendEmail: m => { if (ctx.sinCorreo) throw new Error('cuota'); correos.push(m); } }, correos,
     console, JSON, Math, Date, Number, String, Array, Object, Set, Map, RegExp, Error, isFinite, parseInt, parseFloat, Buffer,
     SpreadsheetApp: { getActiveSpreadsheet: () => maestra, create: n => new Libro(n), openById: id => { if (!libros[id]) throw new Error('no'); return libros[id]; }, getUi: () => ({}) },
     CacheService: { getScriptCache: () => ({ get: k => (k in cache ? cache[k] : null), put: (k, v) => { cache[k] = String(v); }, remove: k => { delete cache[k]; } }) },

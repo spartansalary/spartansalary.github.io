@@ -144,4 +144,23 @@ t('cobro mensual: el admin cobra, el usuario avisa la transferencia y el admin c
   ok(G.llamar('api', adm.token, 'adminCobrar', ['mati', 0, '']));
   assert.equal(ok(G.llamar('api', adm.token, 'adminListar', [])).usuarios.find(x => x.usuario === 'mati').cobro.monto, 0);
 });
+t('restaurar la contraseña con una provisoria por correo', () => {
+  G.__.establecerUsuario_('olvido', 'claveVieja1', 'usuario', 'olvido@gmail.com'); G.correos.length = 0;
+  assert.equal(ok(G.llamar('restaurarClave', 'no-existe')), 'ok'); assert.equal(G.correos.length, 0);          // no delata quién tiene cuenta
+  assert.equal(ok(G.llamar('restaurarClave', 'Olvido')), 'ok'); assert.equal(G.correos.length, 1); assert.equal(G.correos[0].to, 'olvido@gmail.com');
+  falla(G.llamar('restaurarClave', 'olvido'), /Esperá/); falla(G.llamar('restaurarClave', ''), /usuario/);
+  const prov = /es: ([A-Z2-9]{10})\n/.exec(G.correos[0].body)[1];
+  assert.ok(!JSON.stringify(G.cache).includes(prov));                                                          // nunca queda en texto
+  assert.ok(ok(G.llamar('login', 'olvido', 'claveVieja1')).token);                                             // la de siempre sigue sirviendo
+  const r = ok(G.llamar('login', 'olvido', prov.toLowerCase())); assert.equal(r.cambiarClave, true); assert.ok(!r.token);
+  falla(G.llamar('cambiarConProvisoria', 'olvido', 'MALA', 'claveNueva1'), /provisoria/); falla(G.llamar('cambiarConProvisoria', 'olvido', prov, 'corta'), /8 caracteres/); falla(G.llamar('cambiarConProvisoria', 'olvido', prov, prov), /distinta/);
+  assert.ok(ok(G.llamar('cambiarConProvisoria', 'olvido', prov, 'claveNueva1', true)).dispositivo);
+  falla(G.llamar('login', 'olvido', 'claveVieja1'), /incorrectos/); falla(G.llamar('cambiarConProvisoria', 'olvido', prov, 'claveNueva2'), /provisoria/); assert.ok(ok(G.llamar('login', 'olvido', 'claveNueva1')).token);
+  // vencida, con la cuenta desactivada o si el correo no sale
+  const K = 'AUTH_PROV_olvido', pide = () => { Object.keys(G.cache).filter(k => /AUTH_(REST|INT)_/.test(k)).forEach(k => delete G.cache[k]); return G.llamar('restaurarClave', 'olvido'); };
+  ok(pide()); const p2 = /es: (\w{10})/.exec(G.correos[1].body)[1]; G.cache[K] = JSON.stringify(Object.assign(JSON.parse(G.cache[K]), { vence: Date.now() - 1 })); falla(G.llamar('login', 'olvido', p2), /incorrectos/);
+  G.sinCorreo = true; falla(pide(), /No se pudo enviar/); G.sinCorreo = false; assert.ok(!G.cache[K]);
+  ok(G.llamar('api', adm.token, 'adminEstado', ['olvido', false])); ok(pide()); assert.equal(G.correos.length, 2);
+  Object.keys(G.cache).filter(k => /AUTH_(REST|INT)_/.test(k)).forEach(k => delete G.cache[k]);
+});
 console.log(n + ' pruebas del servidor OK');

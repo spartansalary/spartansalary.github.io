@@ -738,6 +738,16 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     const q = ['va|true|Quedó|Guardar|false', 'rojo va|true||Guardar|false', 'va|false|falló|Guardar|false', '|false|falta un dato|Guardar|false']; r.forEach((x, i) => { if (i === 1 ? !x.startsWith('rojo va|true|') : x !== q[i]) throw new Error('loader ' + i + ': ' + x); });
   });
 
+  await paso('restaurar la contraseña: pide la provisoria, obliga a elegir una nueva y entra', async () => {
+    G.__.establecerUsuario_('olvido', 'claveVieja1', 'usuario', 'olvido@gmail.com'); const x = await nuevo(); await x.goto(B); await x.waitForSelector('#fIng');
+    await x.click('#aOlv'); if (!/Escribí tu usuario/.test(await x.textContent('#eIng'))) throw new Error('sin usuario');
+    await x.fill('[name=usuario]', 'olvido'); for (let i = 0; i < 3; i++) { await x.fill('[name=clave]', 'mala' + i); await x.click('.lg-btn'); await x.waitForFunction(() => /incorrectos/.test(document.querySelector('#eIng').textContent) && !document.querySelector('.lg-btn').disabled); }
+    await x.waitForSelector('.hoja'); await foto(x, '68-olvido-3-veces'); await x.click('[data-r="1"]'); await x.waitForSelector('#eIng.ok'); await foto(x, '69-olvido-enviada');
+    const prov = /es: (\w{10})/.exec(G.correos[G.correos.length - 1].body)[1]; await x.fill('[name=clave]', prov); await x.click('.lg-btn'); await x.waitForSelector('#fNue'); await foto(x, '70-olvido-nueva');
+    await x.fill('[name=clave]', 'claveNueva1'); await x.fill('[name=clave2]', 'claveNueva2'); await x.click('.lg-btn'); if (!/no coinciden/.test(await x.textContent('#eNue'))) throw new Error('no comparó'); await x.fill('[name=clave2]', 'claveNueva1'); await x.click('.lg-btn'); await x.waitForSelector('#pSi');
+    await x.context().close();
+  });
+
   await paso('sin conexión: tapa la app, no pierde la sesión y sigue sola al volver', async () => {
     await u.goto(B + '#inicio'); await u.waitForSelector('.tta'); const ses = () => u.evaluate(() => JSON.stringify([SS.sesion && SS.sesion.usuario, SS.tokenDispositivo()]));
     const antes = await ses(); await u.context().setOffline(true); await u.waitForSelector('#sinRed'); await u.click('.sr-b'); await u.waitForFunction(() => document.querySelector('.sr-b').textContent === 'Reintentar');
