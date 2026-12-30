@@ -123,7 +123,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   });
   await paso('inicio usuario', async () => { await u.goto(B + '#inicio'); await u.waitForSelector('#ini .grilla'); await u.waitForTimeout(1100); await foto(u, '13-inicio'); });
   await paso('menú lateral', async () => { await u.click('[data-cajon]'); await u.waitForTimeout(300); await foto(u, '14-menu'); await u.mouse.click(375, 420); await u.waitForTimeout(300); });
-  await paso('contador', async () => { await u.click('[data-ir=contador]'); await u.waitForSelector('.hoja'); await foto(u, '15-contador'); await u.click('.hoja [data-cerrar]'); });
+  await paso('contador', async () => { await u.click('[data-ir=contador]'); await u.waitForSelector('.hoja'); await foto(u, '15-contador'); await u.click('.hoja button[data-cerrar]'); });
   await paso('selector de mes', async () => { await u.click('[data-mespick]'); await u.waitForSelector('.mespick'); await foto(u, '16-mespick'); await u.click('.mespick [data-m="2026-11"]'); await u.waitForTimeout(300); });
   await paso('francos', async () => {
     await u.goto(B + '#francos?nuevo=1&f=2026-12-16'); await u.waitForSelector('.hoja [data-arr]'); await u.click('.hoja [data-arr=franco_compensatorio]'); await u.click('.hoja [data-ok]'); await u.waitForFunction(() => !document.querySelector('.hoja')); await u.waitForSelector('.frx-f.pend');
@@ -400,9 +400,9 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
       const rec = (periodo, monto) => SS.api('guardarRecibo', { periodo, bruto: 5e6, neto: 4e6, horas: {}, montos: {}, cantidades: {}, conceptos: [{ k: 'bonos', g: 'rem', nombre: 'Bono productividad (pp)', monto, cantidad: null }] }, {});
       await rec('2026-06', 1035000); await rec('2026-05', 850000);
     }, id);
-    await u.goto(B + '#bonos'); await u.waitForSelector('[data-mes="2026-06"]'); const j = await txt('[data-mes="2026-06"]'); if (!/45 etapas/.test(j) || !/Total de etapas/.test(j)) throw new Error('junio: ' + j);
-    await u.fill('[data-mes="2026-05"] [data-etv]', '20000'); await u.click('[data-mes="2026-05"] [data-etok]'); await foto(u, '51f-bonos-etapas'); if (!/42,5 etapas/.test(await txt('[data-mes="2026-05"]'))) throw new Error('mayo: ' + await txt('[data-mes="2026-05"]'));
-    await u.click('#bnc .bn-top [data-ok]'); await u.waitForFunction(() => /Todo guardado/.test(document.querySelector('#bnc').textContent));
+    await u.goto(B + '#bonos?m=2026-06'); await u.waitForSelector('[data-mes="2026-06"]'); const j = await txt('[data-mes="2026-06"]'); if (!/45 etapas/.test(j) || !/Total de etapas/.test(j)) throw new Error('junio: ' + j);
+    await u.click('#bnc [data-volver]'); await u.click('#bnc .bn-tj[data-ver="2026-05"]'); await u.waitForSelector('#bnc .bn-mes[data-mes="2026-05"]'); await u.fill('[data-mes="2026-05"] [data-etv]', '20000'); await u.click('[data-mes="2026-05"] [data-etok]'); await foto(u, '51f-bonos-etapas'); if (!/42,5 etapas/.test(await txt('[data-mes="2026-05"]'))) throw new Error('mayo: ' + await txt('[data-mes="2026-05"]'));
+    await u.click('#bnc [data-volver]'); await u.click('#bnc .bn-top [data-ok]'); await u.waitForFunction(() => /✓ (Todo g|G)uardado/.test(document.querySelector('#bnc').textContent));
     await u.evaluate(async a => { for (const m of ['2026-05', '2026-06']) await SS.api('borrarRecibo', m).catch(() => {}); SS.D().perfil = await SS.api('guardarPerfil', a); }, antes);
   });
   await paso('montaje por día según cuánto duró: charla, detalle y reemplazo del valor suelto', async () => {
@@ -415,13 +415,13 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await u.goto(B + '#inicio'); await u.goto(B + '#perfil?ver=bonos&nuevo=montaje'); await u.click('.hoja [data-op="clase|tabla"]'); const vs = await u.$$('.hoja .mb-tf [name=tv]'); for (const [i, x] of ['10000', '5000', '2000'].entries()) await vs[i].fill(x);
     await u.click('.hoja [data-sigue]'); await u.click('.hoja [data-sigue]'); await u.waitForSelector('.hoja .ch-da'); if (!/20\.000/.test(await txt('.hoja .ch-da'))) throw new Error('ejemplo: ' + await txt('.hoja .ch-pr'));
     await foto(u, '51g-charla-montaje'); await u.click('.hoja [data-guarda]'); await u.waitForFunction(() => !document.querySelector('.hoja'));
-    await u.goto(B + '#bonos'); await u.waitForSelector('[data-mes="2026-05"]'); if (!/duró 4 días, y a vos te pagaron 4 días/.test(await txt('[data-mes="2026-05"]'))) throw new Error('mayo: ' + await txt('[data-mes="2026-05"]'));
-    if (!/duró 3 días o menos, y a vos te pagaron 1 día/.test(await txt('[data-mes="2026-04"]'))) throw new Error('abril: ' + await txt('[data-mes="2026-04"]'));
+    await u.goto(B + '#bonos?m=2026-05'); await u.waitForSelector('[data-mes="2026-05"]'); if (!/duró 4 días, y a vos te pagaron 4 días/.test(await txt('[data-mes="2026-05"]'))) throw new Error('mayo: ' + await txt('[data-mes="2026-05"]'));
+    await u.click('#bnc [data-volver]'); await u.click('#bnc .bn-tj[data-ver="2026-04"]'); await u.waitForSelector('#bnc .bn-mes[data-mes="2026-04"]'); if (!/duró 3 días o menos, y a vos te pagaron 1 día/.test(await txt('[data-mes="2026-04"]'))) throw new Error('abril: ' + await txt('[data-mes="2026-04"]'));
     await u.click('[data-mes="2026-04"] [data-mon$="|4"]'); if (!/duró 4 días, y a vos te pagaron 2 días/.test(await txt('[data-mes="2026-04"]'))) throw new Error('abril elegido: ' + await txt('[data-mes="2026-04"]'));
-    await foto(u, '51h-montaje'); await u.click('#bnc .bn-top [data-ok]'); await u.waitForFunction(() => /Todo guardado/.test(document.querySelector('#bnc').textContent));
+    await foto(u, '51h-montaje'); await u.click('#bnc [data-volver]'); await u.click('#bnc .bn-top [data-ok]'); await u.waitForFunction(() => /✓ (Todo g|G)uardado/.test(document.querySelector('#bnc').textContent));
     const g = await u.evaluate(() => [SS.D().perfil.misBonos.length, SS.bonosDeMes('2026-05', true)[0], SS.sueldoMes('2026-05').bonos.reduce((a, b) => a + b, 0), SS.sueldoMes('2026-04').bonos.reduce((a, b) => a + b, 0)].join(' | '));
     if (!/^1 \| 4 días × \$\s5\.000 · se tomó que duró 4 días \| 20000 \| 10000$/.test(g)) throw new Error('guardado: ' + g);
-    await u.goto(B + '#inicio'); await u.goto(B + '#bonos'); await u.waitForSelector('[data-mes="2026-04"]'); if (!/duró 4 días/.test(await txt('[data-mes="2026-04"]')) || await u.$('#bnc [data-ok]')) throw new Error('no quedó lo elegido');
+    await u.goto(B + '#inicio'); await u.goto(B + '#bonos?m=2026-04'); await u.waitForSelector('[data-mes="2026-04"]'); if (!/duró 4 días/.test(await txt('[data-mes="2026-04"]')) || await u.$('#bnc [data-ok]')) throw new Error('no quedó lo elegido');
     await u.evaluate(async a => { for (const m of ['2026-04', '2026-05']) await SS.api('borrarRecibo', m).catch(() => {}); SS.D().perfil = await SS.api('guardarPerfil', a); }, antes);
   });
   await paso('período de horas del 16 al 15', async () => {
@@ -645,11 +645,11 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     });
     const defs = [{ id: 901, nombre: 'Productividad (cuadrilla 16)', unidad: 'horas de bombeo', como: 'Mi turno cobra la mitad', criterio: 'Promedio', valor: 0, tramos: [{ desde: 10, hasta: 11.99, valor: 1517 }, { desde: 12, hasta: 13.99, valor: 2000 }, { desde: 14, hasta: 21.99, valor: 2100 }] }, { id: 902, nombre: 'Montaje / desmontaje', unidad: 'medios', valor: 2500, tramos: [] }];
     const cod = Buffer.from(JSON.stringify(defs)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    await u.goto(B + '#bonos?d=' + cod); await u.waitForSelector('#bnc .bn-mes'); // julio no sale justo: con 12,3 h bombeadas por día se deduce el tramo de 12 (98.437 ÷ 2.000 = 49,22 h; por dos turnos, 12,3 h por día)
+    await u.goto(B + '#bonos?d=' + cod); await u.waitForSelector('#bnc .bn-tj'); await foto(u, '61-bonos-tarjetas'); await u.click('#bnc .bn-tj[data-ver="2026-07"]'); await u.waitForSelector('#bnc .bn-mes[data-mes="2026-07"]'); // julio no sale justo: con 12,3 h bombeadas por día se deduce el tramo de 12 (98.437 ÷ 2.000 = 49,22 h; por dos turnos, 12,3 h por día)
     await u.fill('#bnc [data-prom]', '12,3'); await u.press('#bnc [data-prom]', 'Tab');
     const dd = await u.evaluate(() => document.querySelector('#bnc [data-mes="2026-07"]').textContent); if (!/49,2 h/.test(dd) || !/98,4 h/.test(dd) || !/12,3 h/.test(dd) || !/tramo 12 a/.test(dd) || !/Recibo/.test(dd) || !/Deducido/.test(dd)) throw new Error('deducción: ' + dd);
     await foto(u, '62-bonos-recibos');
-    await u.click('#bnc [data-ok]'); await u.waitForFunction(() => location.hash === '#bonos' && /Todo guardado/.test(document.querySelector('#bnc').textContent), null, { timeout: 20000 });
+    await u.click('#bnc [data-volver]'); await u.click('#bnc [data-ok]'); await u.waitForFunction(() => location.hash === '#bonos' && /✓ (Todo g|G)uardado/.test(document.querySelector('#bnc').textContent), null, { timeout: 20000 });
     if (await u.$('#bnc [data-ok]')) throw new Error('quedó un botón sin nada para guardar');
     const mn = await u.evaluate(() => [...document.querySelectorAll('.lado a')].map(a => a.getAttribute('href') + (a.classList.contains('on') ? '*' : ''))); if (mn[mn.findIndex(x => /^#diagrama/.test(x)) + 1] !== '#bonos*') throw new Error('menú: ' + mn);
     if (!await u.evaluate(() => !!document.querySelector('#bnc').firstElementChild.querySelector('a[href^="#perfil"]'))) throw new Error('las tablas no están arriba');
@@ -666,7 +666,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     // un mes ya guardado se puede corregir: se saca un lugar y cambian los días
     await u.evaluate(() => { location.hash = 'perfil'; }); await u.waitForTimeout(600);
     await u.evaluate(() => { SS.diasDeMeses = async () => SS.D().dias; const D = SS.D(), t = [{ desde: '06:00', hasta: '22:00', tipo: 'trabajo' }]; D.dias = D.dias.filter(d => d.fecha.slice(0, 7) !== '2026-07').concat(['01', '02', '03', '04', '05', '06', '07', '08', '20', '21'].map(x => ({ fecha: '2026-07-' + x, clase: 'pozo', lugar: x > '10' ? 'Pozo B' : 'Pozo A', alojamiento: 'hotel', turno: 'dia', tramos: t }))); });
-    await u.goto(B + '#bonos'); await u.waitForSelector('[data-cambiar]'); await u.click('[data-cambiar]'); await u.waitForSelector('[data-lug]');
+    await u.goto(B + '#bonos?m=2026-07'); await u.waitForSelector('[data-cambiar]'); await u.click('[data-cambiar]'); await u.waitForSelector('[data-lug]');
     // dos lugares en el mismo mes: se carga el promedio de uno y el del otro se deduce con lo que falta (98.437 − 4 × 10,5 × 1.517 = 34.723; ÷ 2.100 = 16,5 h)
     if (await u.$eval('[data-lug$="|1"]', x => x.getAttribute('aria-pressed')) !== 'true') await u.click('[data-lug$="|1"]');
     await u.fill('[data-prom$="|0"]', '10,5'); await u.press('[data-prom$="|0"]', 'Tab');
@@ -675,14 +675,14 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     if (await u.inputValue('[data-prom$="|1"]') !== '15,1') throw new Error('en vivo: ' + await u.inputValue('[data-prom$="|1"]'));
     await u.click('.bn-parte .bn-d.o-d'); if (!await u.$eval('.bn-info:not([hidden])', x => x.textContent.length > 10)) throw new Error('el cuadro no explica');
     await u.click('[data-foco="r"]'); if (!await u.$('.foco-r')) throw new Error('no resalta'); await u.click('[data-foco="r"]');
-    await foto(u, '65-bonos-dos-lugares'); await u.click('[data-mes="2026-07"] [data-ok="2026-07"]'); await u.waitForFunction(() => /Todo guardado/.test((document.querySelector('#bnc') || {}).textContent), null, { timeout: 20000 });
+    await foto(u, '65-bonos-dos-lugares'); await u.click('[data-mes="2026-07"] [data-ok="2026-07"]'); await u.waitForFunction(() => /✓ (Todo g|G)uardado/.test((document.querySelector('#bnc') || {}).textContent), null, { timeout: 20000 });
     const dl = await u.evaluate(() => SS.D().perfil.bonos.filter(b => b.mes === '2026-07').map(b => b.nota).join(' / ')); if (dl !== 'Elegido en Pozo A (1 al 8): 11 h por día, 8 días / Deducido en Pozo B (20 al 21): 15,1 h por día, 2 días') throw new Error('notas: ' + dl);
     if (Math.abs(await u.evaluate(() => SS.sueldoMes('2026-07').bonos.reduce((a, b) => a + b, 0)) - 98437) > 1) throw new Error('los dos lugares no suman el recibo');
     await u.click('[data-cambiar]'); await u.click('[data-lug$="|1"]');
     if (await u.inputValue('[data-prom$="|0"]') !== '12,3') throw new Error('horas por día con un solo lugar: ' + await u.inputValue('[data-prom$="|0"]'));
     await u.click('[data-cancelar]'); if (await u.$('#bnc [data-ok]') || await u.$('[data-lug]')) throw new Error('cancelar no volvió atrás');
     await u.click('[data-cambiar]'); await u.click('[data-lug$="|1"]');
-    await foto(u, '65-bonos-editar'); await u.click('[data-mes="2026-07"] [data-ok="2026-07"]'); await u.waitForFunction(() => /Todo guardado/.test((document.querySelector('#bnc') || {}).textContent), null, { timeout: 20000 });
+    await foto(u, '65-bonos-editar'); await u.click('[data-mes="2026-07"] [data-ok="2026-07"]'); await u.waitForFunction(() => /✓ (Todo g|G)uardado/.test((document.querySelector('#bnc') || {}).textContent), null, { timeout: 20000 });
     const nt = await u.evaluate(() => SS.D().perfil.bonos.find(b => b.mes === '2026-07').nota); if (nt !== 'Deducido en Pozo A (1 al 8): 12,3 h por día, 8 días') throw new Error('nota: ' + nt);
     // en el control del recibo, productividad y montaje van en renglones separados
     await u.goto(B + '#recibo?m=2026-08'); await u.waitForSelector('.cmp-t.tot');
@@ -700,7 +700,31 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await u.fill('.hoja [name=bdias]', '12,40 12.60 12,5'); await u.check('.hoja [name=bmitad]');
     const q = await u.evaluate(() => ['bcant', 'bprom'].map(n => document.querySelector('.hoja [name=' + n + ']').value).join(' ')); if (q !== '18,75 12,5') throw new Error('horas por día: ' + q);
     if (!/37\.500/.test(await u.evaluate(() => document.querySelector('.hoja .bval').textContent))) throw new Error('valor por día'); await foto(u, '63-bono-dias');
-    await u.click('.hoja [data-cerrar]');
+    await u.click('.hoja button[data-cerrar]');
+  });
+
+  await paso('bonos según las pantallas: torta, calendario angosto y avisos sin encimarse', async () => {
+    await u.keyboard.press('Escape'); await u.waitForFunction(() => !document.querySelector('.hoja'));
+    await u.goto(B + '#inicio'); await u.waitForSelector('.tta'); const vp = u.viewportSize();
+    const li = await u.$$eval('.tta li', x => x.map(y => y.textContent)); if (li.length && (li.length !== 3 || !/Normales/.test(li[0]))) throw new Error('torta: ' + li);
+    await u.setViewportSize({ width: 1912, height: 900 }); await u.goto(B + '#calendario'); await u.goto(B + '#inicio'); await u.waitForSelector('#graf-anio [data-tip]');
+    const m = await u.evaluate(() => { const c = document.querySelector('.hero-mes'), x = c.getBoundingClientRect(), y = c.querySelector('.mesbar').getBoundingClientRect(); return Math.abs((x.left + x.right) - (y.left + y.right)); }); if (m > 2) throw new Error('selector sin centrar: ' + m);
+    const ult = (await u.$$('#graf-anio [data-tip]')).pop(); await ult.scrollIntoViewIfNeeded(); await u.waitForTimeout(500); await ult.hover(); await u.waitForSelector('.tip'); const tp = await u.$eval('.tip', x => { const r = x.getBoundingClientRect(); return [r.right <= innerWidth, r.width >= 110, r.height < 130].join(); }); if (tp !== 'true,true,true') throw new Error('detalle de diciembre: ' + tp);
+    await foto(u, '68-inicio-web'); await u.mouse.move(5, 5);
+    for (const w of [320, 360, 390]) {
+      await u.setViewportSize({ width: w, height: 780 }); await u.goto(B + '#perfil');
+      for (const h of ['calendario', 'inicio', 'ajustes', 'bonos']) {
+        await u.goto(B + '#' + h); await u.waitForTimeout(350);
+        if (h === 'calendario') await u.evaluate(() => document.querySelectorAll('.cal button small').forEach(x => { x.textContent = 'Vacaciones largas'; }));
+        const sw = await u.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (sw > 0) throw new Error(h + ' se sale ' + sw + ' px en ' + w + ': ' + await u.evaluate(() => [...document.querySelectorAll('body *')].filter(x => x.getBoundingClientRect().right > innerWidth + 0.5).slice(0, 6).map(x => x.outerHTML.slice(0, 90)).join(' | ')));
+      }
+    }
+    for (const w of [390, 1500]) {
+      await u.setViewportSize({ width: w, height: 900 }); await u.goto(B + '#perfil'); await u.goto(B + '#ajustes'); await u.waitForSelector('#cfNotif .tag');
+      const enc = await u.evaluate(() => { const t = document.querySelector('#cfNotif .tag'); return t.getBoundingClientRect().top - t.closest('.cf-tx').querySelector('b').getBoundingClientRect().bottom; }); if (enc < 0) throw new Error('la etiqueta tapa el texto: ' + enc);
+    }
+    if (/ubicación/i.test(await u.$eval('#cfPriv', x => x.closest('section').textContent))) throw new Error('sigue la ubicación');
+    await u.setViewportSize(vp);
   });
 
   await paso('bonos según la cuadrilla elegida: se corrige aunque cierre justo, y falta la de menos gente', async () => {
@@ -711,12 +735,12 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
       for (const r of await SS.api('recibos')) await SS.api('borrarRecibo', r.periodo);
       SS.D().recibos = await SS.api('guardarRecibo', { periodo: '2026-07', bruto: 5e6, neto: 4e6, horas: {}, montos: {}, cantidades: {}, conceptos: [{ k: 'bonos', g: 'rem', nombre: 'Bono productividad (pp)', monto: 100000, cantidad: 40 }] }, {});
     });
-    await u.goto(B + '#bonos'); await u.waitForSelector('#bnc [data-cuad]');
+    await u.goto(B + '#bonos?m=2026-07'); await u.waitForSelector('#bnc [data-cuad]');
     const ch = await u.$$eval('#bnc [data-cuad]', x => x.map(y => y.textContent + (y.classList.contains('on') ? '*' : ''))); if (ch.join() !== '14,15,16*,17') throw new Error('cuadrillas: ' + ch);
     await u.click('#bnc [data-cuad$="|2601614"]'); const tx = await u.$eval('#bnc .bn-ojo', x => x.textContent); if (!/faltan/.test(tx) || !/estimados/.test(tx)) throw new Error(tx);
-    await u.click('#bnc [data-ok]'); await u.waitForFunction(() => /Todo guardado/.test(document.querySelector('#bnc').textContent), null, { timeout: 20000 });
+    await u.click('#bnc [data-ok]'); await u.waitForFunction(() => /✓ (Todo g|G)uardado/.test(document.querySelector('#bnc').textContent), null, { timeout: 20000 });
     const b = await u.evaluate(() => SS.D().perfil.bonos.concat(SS.D().perfil.misBonos.filter(x => x.id === 2601614).map(x => x.tramos[1].valor))); if (b.length !== 2 || b[0].tipo !== 'u:2601614' || b[0].cantidad !== 40 || !(b[1] > 2800)) throw new Error(JSON.stringify(b));
-    await u.goto(B + '#inicio'); await u.goto(B + '#bonos'); await u.waitForSelector('#bnc .chip.on'); if (await u.$('#bnc [data-ok]') || await u.$eval('#bnc .bn-cu .chip.on', x => x.textContent) !== '14') throw new Error('no quedó elegida');
+    await u.goto(B + '#inicio'); await u.goto(B + '#bonos?m=2026-07'); await u.waitForSelector('#bnc .chip.on'); if (await u.$('#bnc [data-ok]') || await u.$eval('#bnc .bn-cu .chip.on', x => x.textContent) !== '14') throw new Error('no quedó elegida');
     await u.goto(B + '#cargar?f=2026-07-10'); await u.waitForSelector('[data-bono]'); await u.click('[data-bono]'); await u.waitForSelector('.hoja [data-bt]');
     const op = await u.$$eval('.hoja [data-bt] b', x => x.map(y => y.textContent).slice(0, 4)); if (op.join() !== 'Cuadrilla de 13,Cuadrilla de 14,Cuadrilla de 15,Cuadrilla de 16') throw new Error('cargar día: ' + op);
     await u.keyboard.press('Escape'); await u.waitForFunction(() => !document.querySelector('.hoja'));
@@ -728,12 +752,12 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
       const rec = (periodo, monto, cantidad) => SS.api('guardarRecibo', { periodo, bruto: 5e6, neto: 4e6, horas: {}, montos: {}, cantidades: {}, conceptos: [{ k: 'bonos', g: 'rem', nombre: 'Bono productividad (pp)', monto, cantidad }] }, {});
       await rec('2026-07', 99600, 41); D.recibos = await rec('2026-08', 40722, 33);
     });
-    await u.goto(B + '#bonos'); await u.waitForSelector('#bnc [data-mes="2026-08"]'); const tj = s => u.$eval(s, x => x.textContent.replace(/\s+/g, ' '));
+    await u.goto(B + '#bonos?m=2026-07'); await u.waitForSelector('#bnc [data-mes="2026-07"]'); const tj = s => u.$eval(s, x => x.textContent.replace(/\s+/g, ' '));
     const jl = await tj('#bnc [data-mes="2026-07"]'); if (!/Cierra justo/.test(jl) || !/1 al 3/.test(jl) || !/22 h × \$ 2\.800/.test(jl) || !/19 h × \$ 2\.000/.test(jl) || !/14,7 h/.test(jl) || !/12,7 h/.test(jl)) throw new Error('dos tandas: ' + jl);
-    const ag = await tj('#bnc [data-mes="2026-08"]'); if (!/13,2 h/.test(ag) || !/¿Cuántos eran\?/.test(ag) || !/no se puede deducir/.test(ag)) throw new Error('valor suelto: ' + ag);
+    await u.click('#bnc .bn-nav2 .sig'); await u.waitForSelector('#bnc [data-mes="2026-08"]'); const ag = await tj('#bnc [data-mes="2026-08"]'); if (!/13,2 h/.test(ag) || !/¿Cuántos eran\?/.test(ag) || !/no se puede deducir/.test(ag)) throw new Error('valor suelto: ' + ag);
     await u.click('#bnc [data-mes="2026-08"] [data-cuad$="|9016"]'); const tt = await tj('#bnc [data-mes="2026-08"]'); if (!/16personas/.test(tt) || !/33 h × \$ 1\.234/.test(tt) || !/No se cuenta como diferencia/.test(tt)) throw new Error('elegir con valor suelto: ' + tt);
-    await foto(u, '67-bonos-tandas'); await u.click('#bnc .bn-top [data-ok]'); await u.waitForFunction(() => /Todo guardado/.test(document.querySelector('#bnc').textContent), null, { timeout: 20000 });
-    await u.goto(B + '#inicio'); await u.goto(B + '#bonos'); await u.waitForSelector('#bnc [data-mes="2026-08"] .chip.on'); if (await u.$('#bnc [data-ok]') || await u.$eval('#bnc [data-mes="2026-08"] .chip.on', x => x.textContent) !== '16') throw new Error('las tandas no quedaron guardadas');
+    await foto(u, '67-bonos-tandas'); await u.click('#bnc [data-volver]'); await u.click('#bnc .bn-top [data-ok]'); await u.waitForFunction(() => /✓ (Todo g|G)uardado/.test(document.querySelector('#bnc').textContent), null, { timeout: 20000 });
+    await u.goto(B + '#inicio'); await u.goto(B + '#bonos?m=2026-08'); await u.waitForSelector('#bnc [data-mes="2026-08"] .chip.on'); if (await u.$('#bnc [data-ok]') || await u.$eval('#bnc [data-mes="2026-08"] .chip.on', x => x.textContent) !== '16') throw new Error('las tandas no quedaron guardadas');
     if (await u.evaluate(() => SS.sueldoMes('2026-07').bonos.reduce((a, b) => a + b, 0)) !== 99600) throw new Error('las tandas no suman el recibo');
     if (Math.abs(await u.evaluate(() => SS.sueldoMes('2026-08').bonos.reduce((a, b) => a + b, 0)) - 40722) > 0.01) throw new Error('la cuadrilla elegida cambió la cuenta del recibo');
     await u.click('#bnc [data-mes="2026-08"] [data-cuad$="|x|0"]'); if (!/no se puede deducir/.test(await tj('#bnc [data-mes="2026-08"]'))) throw new Error('volver a No sé');

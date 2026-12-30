@@ -582,6 +582,19 @@
     });
     return s + '</svg>';
   };
+  /** Gráfico de torta con sus referencias al lado: partes = [{ n, v, c (color), d (detalle) }]. */
+  SS.torta = (partes, opt) => {
+    opt = opt || {}; const f = opt.fmt || fmtN, tot = partes.reduce((a, p) => a + (p.v || 0), 0), R = 48, C = 50;
+    const pc = p => tot ? Math.round(p.v / tot * 100) : 0, tip = p => esc(`<b>${esc(p.n)}</b>${f(p.v)} · ${pc(p)}%`);
+    let ang = -Math.PI / 2, s = '';
+    partes.filter(p => p.v > 0).forEach(p => {
+      if (p.v >= tot) { s += `<circle cx="${C}" cy="${C}" r="${R}" fill="${p.c}" data-tip="${tip(p)}"/>`; return; }
+      const b = ang + p.v / tot * 2 * Math.PI, xy = a => (C + R * Math.cos(a)).toFixed(2) + ' ' + (C + R * Math.sin(a)).toFixed(2);
+      s += `<path d="M${C} ${C} L${xy(ang)} A${R} ${R} 0 ${b - ang > Math.PI ? 1 : 0} 1 ${xy(b)} Z" fill="${p.c}" data-tip="${tip(p)}"/>`; ang = b;
+    });
+    return `<div class="tta"><div class="tta-g"><svg viewBox="0 0 100 100" role="img" aria-label="${esc((opt.titulo || 'Gráfico') + ': ' + partes.map(p => p.n + ' ' + f(p.v) + ', ' + pc(p) + '%').join('; '))}">${tot ? s : `<circle cx="${C}" cy="${C}" r="${R}" class="tta-no"/>`}</svg>${tot ? `<span><b class="num">${f(tot)}</b> en total</span>` : ''}</div>
+      ${tot ? `<ul>${partes.map(p => `<li><i style="background:${p.c}"></i><span><b>${esc(p.n)}</b><small>${esc(p.d || '')}</small></span><span class="tta-v"><b class="num">${f(p.v)}</b><small>${pc(p)}%</small></span></li>`).join('')}</ul>` : `<p class="sub">${esc(opt.vacio || 'Sin datos.')}</p>`}</div>`;
+  };
   // tooltip de los gráficos
   let tipEl = null;
   const tipMover = e => {
@@ -590,7 +603,7 @@
     if (!tipEl) { tipEl = document.createElement('div'); tipEl.className = 'tip'; document.body.appendChild(tipEl); }
     tipEl.innerHTML = t.getAttribute('data-tip');
     const x = (e.touches ? e.touches[0].clientX : e.clientX), yy = (e.touches ? e.touches[0].clientY : e.clientY);
-    tipEl.style.left = Math.min(innerWidth - tipEl.offsetWidth - 8, x + 12) + 'px'; tipEl.style.top = Math.max(8, yy - tipEl.offsetHeight - 12) + 'px';
+    const an = tipEl.offsetWidth; tipEl.style.left = Math.max(8, x + 12 + an + 8 > innerWidth ? x - an - 12 : x + 12) + 'px'; tipEl.style.top = Math.max(8, yy - tipEl.offsetHeight - 12) + 'px';
   };
   document.addEventListener('mousemove', tipMover); document.addEventListener('touchstart', tipMover, { passive: true });
   document.addEventListener('scroll', () => { if (tipEl) { tipEl.remove(); tipEl = null; } }, { passive: true });

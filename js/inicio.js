@@ -51,11 +51,8 @@
 
     const dm = f => Number(f.slice(8)) + ' ' + MES_C[Number(f.slice(5, 7)) - 1].toLowerCase();
     const dmd = f => SS.DIAS[new Date(f + 'T12:00:00').getDay()].slice(0, 3) + ' ' + dm(f);
-    const pct = (a, b) => b ? Math.min(100, Math.round(a / b * 100)) : 0;
     const fc = fechaCobroDe(mes), mesL = nombreMes(mes).toLowerCase();
-    const maxH = Math.max(1, H.normales, ext50, ext100, H.e50n + H.e100n, H.viaje);
     const vh = L.valorHora, C = SSMotor.COEF;
-    const barra = (n, h, extra, color) => `<div class="hb"><div class="hb-t"><span>${n}</span><span><b>${fmtH(h)}</b> <span class="sub">· ${extra}</span></span></div><div class="hb-p"><i style="width:${pct(h, maxH)}%;background:${color}"></i></div></div>`;
 
     // anillo del bloque actual (día X de Y)
     const anillo = t && !vac ? (() => { const r = 18, cir = 2 * Math.PI * r, fr = t.diaDelBloque / t.largo; const col = fr < 0.5 ? 'var(--av-ok)' : fr < 0.8 ? 'var(--av-mid)' : 'var(--av-fin)';
@@ -119,13 +116,8 @@
     </section>
     <section class="c g4 col" aria-labelledby="tHor">
       <div class="tit"><span class="k" id="tHor">Horas del mes</span><a href="#calendario" class="sub">Ver días</a></div>
-      <div class="hbs">
-        ${barra('Normales', H.normales, 'en el básico', 'var(--norm)')}
-        ${barra('Al 50%', ext50, fmtPesos((H.e50 * C.e50 + H.e50n * C.e50n) * vh), 'var(--ok)')}
-        ${barra('Al 100%', ext100, fmtPesos((H.e100 * C.e100 + H.e100n * C.e100n) * vh), 'var(--c100)')}
-        ${barra('Nocturnas', H.e50n + H.e100n, 'incluidas arriba', 'var(--vac)')}
-        ${barra('Viaje', H.viaje, 'cuenta como extra', 'var(--franco)')}
-      </div>
+      ${SS.torta([{ n: 'Normales', v: H.normales, c: 'var(--norm)', d: 'en el básico' }, { n: 'Al 50%', v: ext50, c: 'var(--ok)', d: fmtPesos((H.e50 * C.e50 + H.e50n * C.e50n) * vh) }, { n: 'Al 100%', v: ext100, c: 'var(--c100)', d: fmtPesos((H.e100 * C.e100 + H.e100n * C.e100n) * vh) }], { titulo: 'Horas del mes', fmt: fmtH, vacio: 'Todavía no hay horas cargadas este mes.' })}
+      <div class="tta-inc"><span>De esas horas:</span><span><b>${fmtH(H.e50n + H.e100n)}</b> nocturnas</span><span><b>${fmtH(H.viaje)}</b> de viaje</span></div>
       <p class="sub al-pie reparto" style="margin:10px 0 0"><span>${L.diasTrabajados} ${L.diasTrabajados === 1 ? 'día cargado' : 'días cargados'}</span><i></i><span>valor hora ${fmtPesos(vh, true)}</span></p>
     </section>
     <section class="c g4 col estado ${t && t.tipo === 'franco' ? 'es-franco' : ''}" aria-labelledby="tHoy">
@@ -174,7 +166,7 @@
       if (!document.getElementById('graf-anio')) return;
       const tot = M.reduce((s, m) => s + m.normales + m.e50 + m.e100, 0), mejor = M.slice().sort((a, b) => (b.normales + b.e50 + b.e100) - (a.normales + a.e50 + a.e100))[0];
       el.innerHTML = SS.barras(M, [{ k: 'normales', n: 'Normales', c: 'var(--norm)' }, { k: 'e50', n: 'Al 50%', c: 'var(--ok)' }, { k: 'e100', n: 'Al 100%', c: 'var(--c100)' }], { ancho: innerWidth < 700 ? 400 : 760, alto: innerWidth < 700 ? 280 : 300, titulo: 'Horas por mes', fmt: v => SS.fmtN(v, 0) + ' h' })
-        + `<p class="sub reparto" style="margin:6px 0 0"><span>${SS.fmtN(tot, 0)} h en 12 meses</span>${mejor && tot ? '<i></i><span>Mejor mes: ' + esc(mejor.etiqueta.slice(0, 3).toLowerCase() + '. ' + mejor.etiqueta.slice(-4)) + '</span><i class="solo-web"></i><span class="solo-web">' + SS.fmtN(mejor.normales + mejor.e50 + mejor.e100, 0) + ' h ese mes</span>' : ''}</p>`;
+        + `<p class="sub reparto junto" style="margin:6px 0 0"><span>${SS.fmtN(tot, 0)} h en 12 meses</span>${mejor && tot ? '<i></i><span>Mejor mes: ' + esc(mejor.etiqueta.slice(0, 3).toLowerCase() + '. ' + mejor.etiqueta.slice(-4)) + '</span><i class="solo-web"></i><span class="solo-web">' + SS.fmtN(mejor.normales + mejor.e50 + mejor.e100, 0) + ' h ese mes</span>' : ''}</p>`;
     } catch (e) { el.innerHTML = '<p class="sub">No se pudo cargar el gráfico.</p>'; }
   }
   const fila = (n, v) => `<div class="fila"><span>${n}</span><b class="num">${fmtPesos(v)}</b></div>`;

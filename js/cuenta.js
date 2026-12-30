@@ -74,7 +74,7 @@
         ${acceso('diagrama', 'diagrama', 'Mi diagrama', esc(diagTxt))}
         ${acceso('aumentos', 'aumento', 'Aumentos', (cfg.paritarias || []).length ? SS.fmtN(totPar) + '% de paritaria' + (nProp ? ' · ' + nProp + (nProp === 1 ? ' aumento propio' : ' aumentos propios') : '') : 'Sin paritarias cargadas')}
         ${acceso('vacaciones', 'vac', 'Vacaciones', 'Te corresponden ' + (ant0 ? [14, 21, 28, 35][ant0.a < 5 ? 0 : ant0.a < 10 ? 1 : ant0.a < 20 ? 2 : 3] : 14) + ' días por año')}
-        ${acceso('ajustes', 'ajustes', 'Configuraciones', 'Tema, avisos, ubicación y contador de cobro')}</section>
+        ${acceso('ajustes', 'ajustes', 'Configuraciones', 'Tema, avisos y contador de cobro')}</section>
       <section class="c g12 mb-card"><div class="tit"><span class="k">Mis bonos</span><span class="sub">Cómo te pagan los bonos en tu empresa</span></div><div class="mb-lista"></div>
         <button class="btn sec chico" data-mb-nuevo style="margin-top:12px">+ Agregar bono</button> <a class="btn sec chico" href="#bonos" style="margin-top:12px">Completar con mis recibos</a></section>
     </div>`);
@@ -82,11 +82,14 @@
     // ----- bonos propios: cada usuario explica cómo se paga y carga sus valores -----
     const misBonos = () => (SS.D().perfil || {}).misBonos || [];
     const pintarBonos = () => {
-      const ls = misBonos();
+      // los valores que salieron solos de un recibo no son tablas: van aparte, y no se borran mientras los use algún mes
+      const auto = b => /^Deducido de tus recibos/.test(b.como || ''), ls = misBonos().filter(b => !auto(b)), sueltos = misBonos().filter(auto);
+      const usan = b => [...new Set(((SS.D().perfil || {}).bonos || []).filter(x => x.tipo === 'u:' + b.id).map(x => x.mes))].sort().map(m => SS.nombreMes(m).toLowerCase());
       v.querySelector('.mb-lista').innerHTML = ls.length ? ls.map(b => `<div class="mb-f"><div><b>${esc(b.nombre)}</b><small>${esc(b.como || '')}</small>
           ${b.tramos && b.tramos.length ? `<div class="mb-tr">${b.tramos.map(t => `<span><small>${SS.fmtN(t.desde)}${t.hasta !== '' && t.hasta != null ? ' a ' + SS.fmtN(t.hasta) : ' o más'}</small><b class="num">${SS.fmtPesos(t.valor)}</b></span>`).join('')}</div>` : `<small>${SS.fmtPesos(b.valor)} por ${esc(b.unidad || 'unidad')}</small>`}</div>
           <button class="btn-ic" data-mb-ed="${b.id}" aria-label="Editar">${SS.ic.lapiz}</button><button class="btn-ic borrar-r" data-mb-del="${b.id}" aria-label="Eliminar">${SS.ic.basura}</button></div>`).join('')
         : '<p class="sub" style="margin:0">¿Te pagan por horas de bombeo, por etapas de fractura o de otra manera? Tocá Agregar bono y contámelo: te hago unas preguntas y lo probamos con un ejemplo.</p>';
+      if (sueltos.length) v.querySelector('.mb-lista').innerHTML += `<div class="mb-auto"><b>Valores que salieron de tus recibos</b><p class="sub">No son tablas tuyas. La app los guarda para que esos meses den lo que te pagaron, así que no tenés que hacer nada.</p>${sueltos.map(b => { const ms = usan(b); return `<div class="mb-f"><div><b>${esc(b.nombre)}</b><small>${ms.length ? 'Lo usa ' + esc(ms.join(', ')) : 'No lo usa ningún mes: lo podés borrar'}</small></div>${ms.length ? '' : `<button class="btn-ic borrar-r" data-mb-del="${b.id}" aria-label="Eliminar">${SS.ic.basura}</button>`}</div>`; }).join('')}</div>`;
     };
     pintarBonos();
     const guardarMisBonos = async ls => { const pf = await SS.api('guardarPerfil', { misBonos: ls }); SS.D().perfil = Object.assign({}, SS.D().perfil, pf && pf.misBonos ? pf : { misBonos: ls }); pintarBonos(); };
@@ -208,7 +211,7 @@
       <section class="c g6 cf-card cf-fix">${cab('Alertas', 'Vista previa y personalización')}<div class="cf-box" id="cfAlertas"></div></section>
       <section class="c g6 cf-card cf-fix">${cab('Sonidos', 'Volumen y cada sonido de la app', '<b class="cf-val" id="cfSndVal"></b>')}<div class="cf-box"><div id="cfSndTop"></div><div id="cfSndLista"></div></div></section>
       <section class="c g6 cf-card">${cab('Notificaciones', 'Recordatorios y avisos de tu trabajo', '<a class="cf-link" href="#avisos">Ver mis avisos ›</a>')}<div class="cf-box" id="cfNotif"></div></section>
-      <section class="c g6 cf-card">${cab('Privacidad y cuenta', 'Tu ubicación y este dispositivo')}<div class="cf-box" id="cfPriv"></div><p class="sub cf-ver">Spartan Salary · ${esc((window.SS_CFG || {}).VERSION || '')}</p></section>
+      <section class="c g6 cf-card">${cab('Privacidad y cuenta', 'Este dispositivo y tus datos')}<div class="cf-box" id="cfPriv"></div><p class="sub cf-ver">Spartan Salary · ${esc((window.SS_CFG || {}).VERSION || '')}</p></section>
 </div>`);
 
     const marcar = () => {
@@ -237,7 +240,6 @@
         fila('📱', 'Notificaciones en este dispositivo', `<span class="tag ${perm[0]}">${perm[1]}</span>`, '<button type="button" class="cf-mini" data-push>Activar</button><button type="button" class="cf-mini" data-probar>Probar</button>') +
         `<a class="cf-row cf-a" href="#contador"><span class="cf-ic">💰</span><span class="cf-tx"><b>${esc((P.contador && P.contador.nombre) || 'Próximo cobro')}</b><small>${P.contador && P.contador.activo ? 'Contador de cobro arriba en Inicio · tocá para configurarlo' : 'Contador oculto · tocá para configurarlo'}</small></span><i class="cf-go">›</i></a>`;
       v.querySelector('#cfPriv').innerHTML =
-        fila('📍', 'Compartir ubicación aproximada', 'Solo al abrir la app · la ve el administrador', sw('ubicacion', !P.sinUbicacion)) +
         fila('🔐', 'Recordar este dispositivo', 'Entrás sin contraseña por 30 días', sw('recordar', recordado())) +
         `<a class="cf-row cf-a" href="#perfil"><span class="cf-ic">🪪</span><span class="cf-tx"><b>Mis datos</b><small>Nombre, categoría y fecha de ingreso</small></span><i class="cf-go">›</i></a>`;
     };
@@ -269,11 +271,7 @@
         else if (id === '__zumb') SS.guardarPref({ zumb: !c.zumb });
         else if (id === 'rec') return guardarPerfil({ recordatorio: t.classList.contains('on') ? '' : (v.querySelector('[data-rec]').value || '21:00') });
         else if (id === 'subida') return guardarPerfil({ avisoSubida: !t.classList.contains('on') });
-        else if (id === 'ubicacion') {
-          const on = SS.pref.sinUbicacion; SS.guardarPref({ sinUbicacion: !on });
-          if (on) { if (SS.ubicacionAlAbrir) SS.ubicacionAlAbrir(); SS.toast('Ubicación activada'); }
-          else { try { await SS.api('ubicacionBorrar'); } catch (_) { } SS.toast('Dejamos de registrar tu ubicación'); }
-        } else if (id === 'recordar') {
+        else if (id === 'recordar') {
           try { if (!recordado()) { SS.guardarSesion(SS.sesion, true); SS.toast('Este dispositivo queda recordado'); } else { localStorage.removeItem('ss_ses'); localStorage.removeItem('ss_disp'); SS.olvidarCuenta(yo.usuario); SS.toast('La próxima vez te va a pedir la contraseña'); } } catch (_) { }
         } else { const off = Object.assign({}, c.off); off[id] ? delete off[id] : off[id] = 1; SS.guardarPref({ sndOff: off }); }
         return marcar();
