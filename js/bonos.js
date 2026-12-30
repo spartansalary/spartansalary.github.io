@@ -337,8 +337,10 @@
     const parecida = (f, o) => {
       const b = tablaDe(f);
       if (b) {
-        const v = f.ops[0].def.valor, ts = b.tramos.filter(t => t.valor > 0).sort((a, c) => a.valor - c.valor), abajo = ts.filter(t => t.valor <= v).pop(), arriba = ts.find(t => t.valor > v), tr = t => `${fmtPesos(t.valor)} (${rango(t)} h por día)`;
-        return `<p class="bn-dice">Pagaron ${fmtPesos(v)} la hora. En la tabla de ${f.cu} personas${estimada(b) ? ', que es estimada,' : ''} ${abajo && arriba ? `queda entre ${tr(abajo)} y ${tr(arriba)}` : abajo ? `pasa el valor más alto: ${tr(abajo)}` : `no llega al valor más bajo: ${tr(arriba)}`}. No es de ningún tramo, así que ese mes usaron otro valor. No se cuenta como diferencia.</p>`;
+        const v = f.ops[0].def.valor, ts = b.tramos.filter(t => t.valor > 0).sort((a, c) => a.valor - c.valor), abajo = ts.filter(t => t.valor <= v).pop(), arriba = ts.find(t => t.valor > v);
+        // los dos tramos vecinos y, entre medio, la flecha hacia lo que pagaron
+        const caja = t => t ? `<div class="bn-ref-t"><small>${rango(t)} h</small><b class="num">${fmtPesos(t.valor)}</b></div>` : '';
+        return `<div class="bn-ref"><div class="bn-ref-f">${caja(abajo)}<div class="bn-ref-m"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17M5 13.5l7 7 7-7"/></svg><b class="num">${fmtPesos(v)}</b></div>${caja(arriba)}</div><p>No es de ningún tramo, usaron otra referencia.</p></div>`;
       }
       const val = f.ops[0].def.valor, m = o.prom ? tablasCuad().map(b => ({ b, t: nivel(b, o.prom) })).filter(x => x.t).sort((a, b) => Math.abs(a.t.valor - val) - Math.abs(b.t.valor - val))[0] : null;
       return `<p class="bn-dice">La cuadrilla no se puede deducir: ${fmtPesos(val)} la hora no es de ninguna de tus tablas.${m ? ` Con ${n1(o.prom)} h por día, el valor más parecido es el de ${esc(nCuad(m.b))} personas (${fmtPesos(m.t.valor)}${estimada(m.b) ? ', estimado' : ''}).` : ''} Elegí cuántos eran y te muestro la diferencia.</p>`;
