@@ -24,6 +24,9 @@ t('registro queda pendiente hasta que el admin aprueba', () => {
   assert.equal(ok(G.llamar('api', adm.token, 'adminResolverRegistro', ['mati', true])), 'aprobado');
   mati = ok(G.llamar('login', 'mati', 'claveSegura2', true));
   assert.equal(mati.categoria, 'VI'); assert.equal(mati.imagen, 'av7');
+  // la categoría que eligió no se habilita sola: falta el recibo o el administrador
+  assert.deepEqual(mati.categoriasVistas, []); assert.deepEqual(ok(G.llamar('api', mati.token, 'inicio', [])).config.escala, []);
+  ok(G.llamar('api', adm.token, 'adminVistas', ['mati', ['VI']]));
   falla(G.llamar('api', mati.token, 'adminListar', []), /administrador/);
 });
 t('el administrador carga escala, valores, paritaria y lugar', () => {
@@ -162,5 +165,49 @@ t('restaurar la contraseña con una provisoria por correo', () => {
   G.sinCorreo = true; falla(pide(), /No se pudo enviar/); G.sinCorreo = false; assert.ok(!G.cache[K]);
   ok(G.llamar('api', adm.token, 'adminEstado', ['olvido', false])); ok(pide()); assert.equal(G.correos.length, 2);
   Object.keys(G.cache).filter(k => /AUTH_(REST|INT)_/.test(k)).forEach(k => delete G.cache[k]);
+});
+const PDF = Buffer.from('%PDF-1.4 recibo inventado').toString('base64');
+const recibo = o => Object.assign({ empresa: 'Ejemplo Servicios S.A.', categoria: 'IX', periodo: '2026-11', basico: 1272000, ingreso: '2020-03-01', pdf: PDF }, o);
+t('registro con empresa y recibo: el administrador verifica, elige la categoría y le pasa sus tablas', () => {
+  Object.keys(G.cache).filter(k => /AUTH_REG|AUTH_INT/.test(k)).forEach(k => delete G.cache[k]);
+  falla(G.llamar('registrar', 'nuevo', 'claveNuevo12', 'nuevo@gmail.com', true, 'Nuevo Ejemplo', 'av2', 'IX', ' '), /empresa/);
+  falla(G.llamar('registrar', 'nuevo', 'claveNuevo12', 'nuevo@gmail.com', true, 'Nuevo Ejemplo', 'av2', 'IX', 'Ejemplo', recibo({ pdf: 'aG9sYQ==' })), /no es un PDF/);
+  ok(G.llamar('registrar', 'nuevo', 'claveNuevo12', 'nuevo@gmail.com', true, 'Nuevo Ejemplo', 'av2', 'IX', 'Ejemplo Servicios S.A.', recibo()));
+  const L = ok(G.llamar('api', adm.token, 'adminListar', [])), p = L.pedidos.find(x => x.usuario === 'nuevo');
+  assert.equal(L.usuarios.find(x => x.usuario === 'nuevo').empresa, 'Ejemplo Servicios S.A.');
+  assert.equal(p.control.estado, 'coincide'); assert.equal(p.periodo, '2026-11'); assert.equal(p.ingreso, '2020-03-01'); assert.match(p.pdf, /^https:\/\/drive/);
+  assert.match(ok(G.llamar('api', adm.token, 'avisos', []))[0].texto, /recibo para verificar/);
+  // las tablas del administrador: se copian las de la empresa, no las deducidas de sus propios recibos
+  const tabla = (id, nombre, como) => ({ id, nombre, unidad: 'horas de bombeo', como, criterio: '', valor: 1000, tramos: [] });
+  ok(G.llamar('api', adm.token, 'guardarPerfil', [{ misBonos: [tabla(1, 'Tabla ejemplo', 'Por hora'), tabla(2, 'Suelta', 'Deducido de tus recibos')], pago: 'vencido', corte: 16 }]));
+  falla(G.llamar('api', mati.token, 'adminResolverPedido', [p.id, true, { categoria: 'IX' }]), /administrador/);
+  assert.deepEqual(ok(G.llamar('api', adm.token, 'adminResolverPedido', [p.id, true, { categoria: 'IX', tablas: true }])), { categoria: 'IX', bonos: 1 });
+  falla(G.llamar('api', adm.token, 'adminResolverPedido', [p.id, true, {}]), /ya fue resuelto/);
+  const s = ok(G.llamar('login', 'nuevo', 'claveNuevo12')), r = ok(G.llamar('api', s.token, 'inicio', []));
+  assert.deepEqual(s.categoriasVistas, ['IX']); assert.equal(s.ingreso, '2020-03-01'); assert.deepEqual(r.config.escala.map(x => x.cat), ['IX']);
+  assert.deepEqual(r.perfil.misBonos.map(b => b.nombre), ['Tabla ejemplo']); assert.equal(Number(r.perfil.corte), 16);
+  const mio = ok(G.llamar('api', adm.token, 'inicio', [])).perfil; assert.equal(mio.misBonos.length, 2);   // las del administrador quedan igual
+});
+t('pedido desde la app: el básico manda sobre el número de categoría, se rechaza con motivo y el PDF no se borra', () => {
+  Object.keys(G.cache).filter(k => /AUTH_REG|AUTH_INT/.test(k)).forEach(k => delete G.cache[k]);
+  ok(G.llamar('registrar', 'vivo', 'claveVivo123', 'vivo@gmail.com', true, 'Vivo Ejemplo', 'av2', 'IX', 'Ejemplo'));
+  ok(G.llamar('api', adm.token, 'adminResolverRegistro', ['vivo', true]));
+  const s = ok(G.llamar('login', 'vivo', 'claveVivo123')), pend = () => ok(G.llamar('api', adm.token, 'adminListar', [])).pedidos.filter(x => x.usuario === 'vivo');
+  assert.deepEqual(s.categoriasVistas, []); assert.equal(ok(G.llamar('api', s.token, 'miPedido', [])), null);
+  // recibo que dice IX con el básico de la VI
+  ok(G.llamar('api', s.token, 'pedirHabilitacion', [recibo({ basico: 1060000 })]));
+  assert.equal(pend()[0].control.estado, 'otra'); assert.equal(pend()[0].control.categoria, 'VI');
+  assert.equal(ok(G.llamar('api', s.token, 'desbloquearCategoria', ['IX', '2026-11', 1060000])).ok, false);
+  const m = ok(G.llamar('api', s.token, 'pedirHabilitacion', [recibo({ basico: 5 })]));
+  assert.equal(m.estado, 'pendiente'); assert.ok(!('pdf' in m) && !('control' in m));
+  assert.equal(pend().length, 1); assert.equal(pend()[0].control.estado, 'no');   // vale el último
+  ok(G.llamar('api', adm.token, 'adminResolverPedido', [pend()[0].id, false, { nota: 'Mandá el último' }]));
+  assert.equal(pend().length, 0); assert.equal(ok(G.llamar('api', s.token, 'miPedido', [])).nota, 'Mandá el último');
+  assert.match(ok(G.llamar('api', s.token, 'avisos', []))[0].texto, /Mandá el último/);
+  assert.deepEqual(ok(G.llamar('api', s.token, 'inicio', [])).config.escala, []);
+  for (let i = 0; i < 3; i++) ok(G.llamar('api', s.token, 'pedirHabilitacion', [recibo()]));
+  falla(G.llamar('api', s.token, 'pedirHabilitacion', [recibo()]), /varios recibos/);
+  assert.equal(Object.values(G.DriveApp.cs)[0].archivos.length, 6);   // todos los PDF siguen en la carpeta
+  assert.equal(ok(G.llamar('api', s.token, 'miEmpresa', ['Otra SRL'])).empresa, 'Otra SRL');
 });
 console.log(n + ' pruebas del servidor OK');

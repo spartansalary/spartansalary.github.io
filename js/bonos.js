@@ -216,7 +216,12 @@
     });
     const volver = '<a class="btn sec" href="#perfil?ver=bonos">Mis tablas de bonos</a>';
     if (!filas.length || !defs.length) {
-      cont.innerHTML = `<section class="c"><h3>${defs.length ? 'No hay bonos en tus recibos' : '¿Cómo te pagan los bonos?'}</h3><p class="sub">${defs.length ? 'Ningún recibo cargado trae un renglón de bono.' : 'Elegí la que se parezca. Te hago unas preguntas y con eso la app explica lo que te pagaron cada mes.'}</p>${defs.length ? volver : `<div class="ch-ops">${[['horas', '⏱ Por horas de bombeo'], ['etapas', '💥 Por etapas de fractura'], ['otro', '💬 De otra manera']].map(([k, t]) => `<a class="ch-op" href="#perfil?ver=bonos&nuevo=${k}"><b>${t}</b></a>`).join('')}</div>`}</section>`;
+      cont.innerHTML = `<div class="${defs.length ? '' : 'bn-ini'}"><section class="c"><h3>${defs.length ? 'No hay bonos en tus recibos' : '¿Cómo te pagan los bonos?'}</h3><p class="sub">${defs.length ? 'Ningún recibo cargado trae un renglón de bono.' : 'Elegí la que se parezca. Te hago unas preguntas y con eso la app explica lo que te pagaron cada mes.'}</p>${defs.length ? volver : `<div class="ch-ops">${[['horas', '⏱ Por horas de bombeo'], ['etapas', '💥 Por etapas de fractura'], ['otro', '💬 De otra manera']].map(([k, t]) => `<a class="ch-op" href="#perfil?ver=bonos&nuevo=${k}"><b>${t}</b></a>`).join('')}</div>`}</section>${defs.length || SS.esAdmin() ? '' : `<section class="c"><h3>Pedir mi tabla de bono según mi categoría al administrador</h3><p class="sub">Mandás un recibo en PDF. Se verifican tu categoría y tu empresa, y te cargan la tabla, los básicos y los horarios.</p><p class="sub hb-est" hidden></p><button type="button" class="btn ancho" data-pedir>Solicitar</button></section>`}</div>`;
+      const pb = cont.querySelector('[data-pedir]');
+      if (pb) {
+        const est = x => { const e = cont.querySelector('.hb-est'); if (!e) return; e.innerHTML = SS.pedidoTxt(x); e.hidden = !e.innerHTML; pb.textContent = x && x.estado === 'pendiente' ? 'Cambiar el recibo enviado' : 'Solicitar'; };
+        est(SS.estado.pedido); SS.miPedido(true).then(est); pb.onclick = () => SS.pedirTablas();
+      }
       return;
     }
     const conDias = [...new Set(filas.filter(f => !f.tipo).map(f => f.mes))];

@@ -17,9 +17,10 @@
     try { L = await SS.api('adminListar'); } catch (e) { SS.toast(e.message, true); return; }
     const cont = document.getElementById('au'); if (!cont) return;
     const yo = (SS.sesion || {}).usuario;
+    const pedidoDe = u => (L.pedidos || []).find(p => p.usuario === u.usuario);
     const pintar = () => {
       const T = L.usuarios;
-      const us = T.slice().sort((a, b) => (a.usuario === yo ? -1 : b.usuario === yo ? 1 : 0) || (a.estado === 'pendiente' ? -1 : 0) - (b.estado === 'pendiente' ? -1 : 0) || (b.online - a.online) || a.usuario.localeCompare(b.usuario));
+      const us = T.slice().sort((a, b) => (a.usuario === yo ? -1 : b.usuario === yo ? 1 : 0) || (a.estado === 'pendiente' || pedidoDe(a) ? -1 : 0) - (b.estado === 'pendiente' || pedidoDe(b) ? -1 : 0) || (b.online - a.online) || a.usuario.localeCompare(b.usuario));
       const pend = T.filter(u => u.estado === 'pendiente'), act = T.filter(u => u.activo && u.estado !== 'pendiente');
       const rev = T.filter(u => u.cobro && u.cobro.estado === 'revision');
       const ingreso = T.reduce((t, u) => t + (u.cobro && u.cobro.estado === 'pagado' ? Number(u.cobro.monto) || 0 : 0), 0);
@@ -28,17 +29,17 @@
       const card = (u, i) => {
         const pe = u.estado === 'pendiente', esYo = u.usuario === yo, re = u.cobro && u.cobro.estado === 'revision';
         const st = pe ? ['Pendiente', 'am'] : !u.activo ? ['Desactivado', 'ro'] : re ? ['Pago a confirmar', 'vi'] : ['Activo', 've'];
-        const vistas = u.categoriasVistas && u.categoriasVistas.length ? u.categoriasVistas : [u.categoria].filter(Boolean);
+        const vistas = u.categoriasVistas || [u.categoria].filter(Boolean), ped = pedidoDe(u);
         const ant = u.ingreso && SS.antiguedadDe ? SS.antiguedadDe(u.ingreso) : null;
         const cob = u.cobro && u.cobro.monto > 0 ? `<span class="us-m">Cobro mensual <b>${fmtPesos(u.cobro.monto)}</b> · ${u.cobro.estado === 'pagado' ? '<u class="ve">Pagado este mes</u>' : re ? '<u class="vi">Transferencia en revisión</u>' : '<u class="am">Pendiente de pago</u>'}</span>` : '';
         const bt = (a, t, cl) => `<button type="button" class="us-b ${cl || ''}" data-ua="${a}" data-i="${i}">${t}</button>`;
-        const acc = pe ? bt('aprobar', 'Aprobar', 've') + bt('rechazar', 'Rechazar', 'ro')
-          : (u.rol !== 'admin' && u.cobro && (u.cobro.estado === 'pendiente' || re) ? bt('confirmar', 'Confirmar pago', 've') : '') + bt('clave', 'Cambiar clave') + (u.rol !== 'admin' ? bt('cobrar', 'Cobrar', 've') : '') + (esYo ? '' : bt('estado', u.activo ? 'Desactivar' : 'Activar', u.activo ? 'ro' : 've'));
+        const acc = (ped ? bt('revisar', '📄 Revisar recibo', 've') : '') + (pe ? (ped ? '' : bt('aprobar', 'Aprobar', 've')) + bt('rechazar', 'Rechazar', 'ro')
+          : (u.rol !== 'admin' && u.cobro && (u.cobro.estado === 'pendiente' || re) ? bt('confirmar', 'Confirmar pago', 've') : '') + bt('clave', 'Cambiar clave') + (u.rol !== 'admin' ? bt('cobrar', 'Cobrar', 've') : '') + (esYo ? '' : bt('estado', u.activo ? 'Desactivar' : 'Activar', u.activo ? 'ro' : 've')));
         return `<section class="c g6 us-c${u.activo || pe ? '' : ' off'}">
           <div class="us-h"><span class="us-av">${SS.avatar(u.imagen, 44)}<i class="${u.online ? 'on' : ''}" title="${u.online ? 'En línea' : 'Sin conexión'}"></i></span>
             <span class="us-n"><b>${esc(u.usuario)}${esYo ? ' <small>(vos)</small>' : ''}</b><small>${u.nombre ? esc(u.nombre) + ' · ' : ''}${u.rol === 'admin' ? 'Administrador' : 'Usuario'} · ${u.online ? 'en línea ahora' : 'último acceso ' + relDia(u.visto || u.ultimo)}</small></span>
             <em class="us-bdg ${st[1]}">${st[0]}</em></div>
-          <div class="us-tags">${u.rol === 'admin' ? '<span class="us-t">Ve todas las categorías</span>' : `<span class="us-t">Cat. ${esc(u.categoria || '—')}</span><span class="us-t">${SS.ic.candado} Ve: ${vistas.map(esc).join(', ') || '—'}</span>`}${ant ? `<span class="us-t">Ingreso ${fCorta(u.ingreso)} · ${ant.a} ${ant.a === 1 ? 'año' : 'años'}</span>` : ''}</div>
+          <div class="us-tags">${u.empresa ? `<span class="us-t">🏢 ${esc(u.empresa)}</span>` : ''}${ped ? `<span class="us-t hb-tag">Pide cat. ${esc(ped.categoria)}</span>` : ''}${u.rol === 'admin' ? '<span class="us-t">Ve todas las categorías</span>' : `<span class="us-t">Cat. ${esc(u.categoria || '—')}</span><span class="us-t">${SS.ic.candado} Ve: ${vistas.map(esc).join(', ') || 'ninguna'}</span>`}${ant ? `<span class="us-t">Ingreso ${fCorta(u.ingreso)} · ${ant.a} ${ant.a === 1 ? 'año' : 'años'}</span>` : ''}</div>
           <div class="us-meta">${u.email ? `<span class="us-m">✉️ ${esc(u.email)}</span>` : '<span class="us-m sub">Sin Gmail</span>'}${cob}${u.planilla ? `<a href="${esc(u.planilla)}" target="_blank" rel="noopener">Abrir su planilla ↗</a>` : ''}</div>
           <div class="us-a">${acc}</div>
           <button type="button" class="us-mas" data-ua="editar" data-i="${i}" title="Gmail, categoría y categorías que ve" aria-label="Editar">+</button></section>`;
@@ -64,6 +65,7 @@
       const b = e.target.closest('button'); if (!b) return;
       if ('crear' in b.dataset) return nuevoUsuario(recargar);
       const u = (cont._us || [])[+b.dataset.i], a = b.dataset.ua; if (!u || !a) return;
+      if (a === 'revisar') return SS.revisarPedido(pedidoDe(u), u, L.usuarios.find(x => x.usuario === yo) || {}, recargar);
       if (a === 'aprobar') return SS.conBoton(b, async () => { await SS.api('adminResolverRegistro', u.usuario, true); SS.toast('Cuenta aprobada'); await recargar(); });
       if (a === 'rechazar') { if (await SS.confirmar('Rechazar solicitud', 'Se borra la solicitud de @' + u.usuario + '.', 'Rechazar', true)) await SS.conBoton(b, async () => { await SS.api('adminResolverRegistro', u.usuario, false); await recargar(); }); return; }
       if (a === 'estado') {
@@ -94,9 +96,10 @@
         return;
       }
       if (a === 'editar') {
-        const vistas = u.categoriasVistas && u.categoriasVistas.length ? u.categoriasVistas : [u.categoria];
+        const vistas = u.categoriasVistas || [u.categoria];
         const { h, cerrar } = SS.hoja(`<h2>${esc(u.nombre || u.usuario)}</h2><p class="sub" style="margin-top:-6px">@${esc(u.usuario)}</p>
           <label class="campo"><span>Gmail (se le comparte su planilla)</span><input class="in" type="email" name="mail" value="${esc(u.email || '')}"></label>
+          <label class="campo"><span>Empresa</span><input class="in" name="emp" maxlength="60" value="${esc(u.empresa || '')}"></label>
           <label class="campo"><span>Categoría</span><select class="in" name="cat">${CATS.map(c => `<option ${c === u.categoria ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
           <div class="campo"><span>Categorías que puede ver (sus valores y escalas)</span>${catsHTML(vistas, 'vis')}</div>
           <p class="sub" style="font-size:12px;margin-top:-4px">Si cambia de categoría por su cuenta, no ve los valores nuevos hasta subir un recibo de esa categoría. Acá se las podés habilitar vos.</p>
@@ -104,8 +107,9 @@
         h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => {
           const q = n => h.querySelector(`[name=${n}]`).value, vis = [...h.querySelectorAll('[name=vis]:checked')].map(x => x.value);
           if (q('mail') !== (u.email || '')) await SS.api('adminEmail', u.usuario, q('mail'));
+          if (q('emp').trim() !== (u.empresa || '')) await SS.api('adminEmpresa', u.usuario, q('emp'));
           if (q('cat') !== u.categoria) await SS.api('adminCategoria', u.usuario, q('cat'));
-          const fin = vis.indexOf(q('cat')) < 0 ? vis.concat([q('cat')]) : vis;
+          const fin = q('cat') !== u.categoria && vis.indexOf(q('cat')) < 0 ? vis.concat([q('cat')]) : vis;
           if (fin.slice().sort().join() !== vistas.slice().sort().join()) await SS.api('adminVistas', u.usuario, fin);
           cerrar(); SS.toast('Guardado'); await recargar();
         });

@@ -1895,3 +1895,23 @@ html:not([data-acento]) #bnc .bn-cancelar { background: transparent; color: var(
   .cal.eligiendo .eleg > .cn::after { position: absolute; top: -5px; right: -5px; margin: 0; z-index: 2; } .cal.eligiendo .eleg .ci { visibility: hidden; } }
 /* el aviso de abajo aparece ya centrado (la animación común lo corría a la derecha un instante) */
 .toast { animation-name: subeCentro; } @keyframes subeCentro { from { transform: translate(-50%, 30px); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
+
+/* pedir la categoría y las tablas con un recibo */
+.hb-pdf, .lg-pdf { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 14px; border: 1.5px dashed var(--line2); background: var(--s1); cursor: pointer; margin-bottom: 12px; text-align: left; }
+.hb-pdf:hover, .hb-pdf:focus-within { border-color: var(--acc); } .hb-pdf i, .lg-pdf i { flex: none; width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--acc) 14%, transparent); color: var(--acc); }
+.hb-pdf i svg, .lg-pdf i svg { width: 20px; height: 20px; } .hb-pdf span, .lg-pdf span { flex: 1; min-width: 0; } .hb-pdf b, .lg-pdf b { display: block; font-size: 14.5px; } .hb-pdf small, .lg-pdf small { display: block; font-size: 12.5px; line-height: 1.4; color: var(--tx3); overflow-wrap: anywhere; }
+.hb-pdf.listo, .lg-pdf.listo { border-style: solid; border-color: var(--ok); } .hb-pdf.listo i, .lg-pdf.listo i { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+.lg-pdf { width: 100%; margin: 0; border-color: rgba(148, 163, 184, .45); background: rgba(148, 163, 184, .08); color: #e2e8f0; } .lg-pdf small { color: #94a3b8; } .lg-pdf.mal { border-color: var(--bad); } .lg-in:disabled { opacity: .75; }
+.hb-datos { border: 1px solid var(--line2); border-radius: 14px; padding: 2px 14px; margin-bottom: 12px; } .hb-datos div { display: flex; justify-content: space-between; gap: 14px; padding: 10px 0; font-size: 14px; } .hb-datos div + div { border-top: 1px solid var(--line3); }
+.hb-datos span { color: var(--tx3); } .hb-datos b { text-align: right; } .hb-datos .ve { color: var(--ok); } .hb-datos .am { color: var(--fer); }
+.hb-priv { font-size: 12.5px; margin: 0 0 4px; }
+.hb-ops { display: grid; gap: 10px; margin-bottom: 14px; } .hb-ops button { position: relative; display: flex; align-items: flex-start; gap: 12px; text-align: left; padding: 16px 14px; border-radius: 16px; border: 1px solid var(--line2); background: var(--s1); color: var(--tx); font: inherit; cursor: pointer; }
+.hb-ops button:first-child { border-color: var(--acc); padding-top: 30px; } .hb-ops button:hover { border-color: var(--acc); } .hb-ops i { font-style: normal; font-size: 22px; line-height: 1.2; } .hb-ops b { display: block; font-size: 15px; margin-bottom: 3px; } .hb-ops small { font-size: 13px; line-height: 1.45; color: var(--tx3); }
+.hb-ops em { position: absolute; top: 10px; left: 14px; font-style: normal; font-size: 11px; font-weight: 700; color: var(--acc); }
+.hb-res { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 14px; margin-bottom: 12px; --t: var(--fer); border: 1px solid color-mix(in srgb, var(--t) 45%, transparent); background: color-mix(in srgb, var(--t) 10%, transparent); } .hb-res.ve { --t: var(--ok); } .hb-res.ro { --t: var(--bad); }
+.hb-res i { flex: none; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-style: normal; font-weight: 800; background: var(--t); color: #fff; } .hb-res b { display: block; font-size: 14.5px; line-height: 1.35; } .hb-res small { font-size: 12.5px; color: var(--tx3); }
+.hb-chk { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1px solid var(--line2); border-radius: 14px; cursor: pointer; margin-bottom: 8px; } .hb-chk input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--acc); } .hb-chk b { display: block; font-size: 14.5px; } .hb-chk small { font-size: 12.5px; line-height: 1.4; color: var(--tx3); }
+.hb-tag { color: var(--fer); border-color: color-mix(in srgb, var(--fer) 50%, transparent); }
+.mb-card .hb-est { text-align: center; margin: 12px 0 0; }
+.pf-emp { display: inline-flex; align-items: center; gap: 7px; border: 0; background: none; color: var(--tx); font: inherit; font-weight: 700; text-align: right; cursor: pointer; padding: 6px 0; } .pf-emp svg { flex: none; width: 14px; height: 14px; color: var(--acc); }
+.bn-ini { display: grid; gap: 14px; } .bn-ini .c { margin: 0; } @media (min-width: 1024px) { .bn-ini { width: calc(50% - 8px); } }

@@ -37,6 +37,7 @@ function crearEntorno() {
   const pad = n => String(n).padStart(2, '0');
   const correos = [];
   const ctx = {
+    DriveApp: (() => { const cs = {}, hacer = n => { const id = 'car' + Object.keys(cs).length, c = cs[id] = { nombre: n, archivos: [], getId: () => id, getUrl: () => 'https://drive.google.com/drive/folders/' + id, isTrashed: () => false, createFile: bl => { c.archivos.push(bl); return { getUrl: () => 'https://drive.google.com/file/d/f' + c.archivos.length + '/view' }; } }; return c; }; return { cs, createFolder: hacer, getFolderById: id => { if (!cs[id]) throw new Error('no'); return cs[id]; } }; })(),
     MailApp: { sendEmail: m => { if (ctx.sinCorreo) throw new Error('cuota'); correos.push(m); } }, correos,
     console, JSON, Math, Date, Number, String, Array, Object, Set, Map, RegExp, Error, isFinite, parseInt, parseFloat, Buffer,
     SpreadsheetApp: { getActiveSpreadsheet: () => maestra, create: n => new Libro(n), openById: id => { if (!libros[id]) throw new Error('no'); return libros[id]; }, getUi: () => ({}) },
@@ -46,10 +47,11 @@ function crearEntorno() {
     Session: { getActiveUser: () => ({ getEmail: () => '' }), getEffectiveUser: () => ({ getEmail: () => '' }), getScriptTimeZone: () => 'America/Argentina/Buenos_Aires' },
     Utilities: {
       getUuid: () => crypto.randomUUID(), sleep() {},
-      newBlob: x => ({ getBytes: () => [...b(x)], getDataAsString: () => b(x).toString() }),
+      newBlob: (x, tipo, nombre) => ({ tipo, nombre, getBytes: () => [...b(x)], getDataAsString: () => b(x).toString() }),
       computeHmacSha256Signature: (v, k) => [...crypto.createHmac('sha256', b(k)).update(b(v)).digest()],
       computeDigest: (alg, v) => [...crypto.createHash('md5').update(b(v)).digest()],
       DigestAlgorithm: { MD5: 'md5' },
+      base64Decode: s => [...Buffer.from(String(s), 'base64')],
       base64Encode: x => b(x).toString('base64'),
       base64EncodeWebSafe: x => b(x).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'),
       base64DecodeWebSafe: s => [...Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '/'), 'base64')],

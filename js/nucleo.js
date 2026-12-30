@@ -103,7 +103,7 @@
   });
   SS.olvidarSesion = todo => {
     try { sessionStorage.setItem(SALIO, '1'); } catch (_) { }
-    SS.sesion = null; SS.estado.datos = null;
+    SS.sesion = null; SS.estado.datos = null; delete SS.estado.pedido;
     try { sessionStorage.removeItem(SES); localStorage.removeItem(SES); sessionStorage.removeItem('ss_datos'); localStorage.removeItem('ss_datos'); if (todo) localStorage.removeItem(DISP); } catch (_) { }
   };
   SS.tokenDispositivo = () => { try { return localStorage.getItem(DISP) || ''; } catch (_) { return ''; } };

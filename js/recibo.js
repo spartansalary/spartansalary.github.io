@@ -143,6 +143,11 @@
   function interpretar(lineas) {
     const r = { conceptos: [], horas: {}, montos: {}, cantidades: {}, periodo: '' };
     const txt = norm(lineas.join('\n'));
+    // empresa y fecha de ingreso: para la cuenta y para pedir la categoría (están en el encabezado, en el renglón de abajo del título)
+    const bajo = re => { const i = lineas.findIndex(l => re.test(norm(l))); return i < 0 ? [] : [lineas[i].replace(/^.*?:/, ''), lineas[i + 1] || '']; };
+    r.empresa = bajo(/RAZON SOCIAL/).map(l => (l.trim().match(/^(.{2,}?\s(?:S\.? ?A\.?(?:[SU]\.?)?|S\.? ?R\.? ?L\.?))(?=\s|$)/i) || [])[1] || '').filter(Boolean).join('').slice(0, 60);
+    const ing = bajo(/FECHA DE INGRESO/).map(l => l.match(/\b(\d{2})\/(\d{2})\/((?:19|20)\d{2})\b/)).find(Boolean);
+    r.ingreso = ing ? ing[3] + '-' + ing[2] + '-' + ing[1] : '';
     // período: primero "FEBRERO 2026" (la primera vez que aparece es el período del recibo), después "Período 02/2026".
     // Las fechas sueltas (dd/mm/aaaa) se usan solo como último recurso y se descarta la de ingreso: antes un recibo de 2026 se iba a 2022.
     const MESES_N = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
@@ -353,7 +358,7 @@
         const lineas = await lineasPDF(f);
         if (!lineas.length) throw new Error('El PDF no tiene texto (puede ser una foto escaneada). Cargá los números a mano.');
         const r = interpretar(lineas); r.archivo = f.name.slice(0, 60);
-        await habilitarCategoria(r);
+        SS.completarEmpresa(r); await habilitarCategoria(r);
         if (r.periodo && r.periodo !== mesRec) {
           const mt = SS.masMeses(r.periodo, -SS.desfasePago());
           if (await SS.confirmar('Otro período', 'El PDF dice ' + nombreMes(r.periodo) + '. Con tu configuración (' + (SS.desfasePago() ? 'te pagan a mes vencido' : 'te pagan el mismo mes') + '), ese recibo trae las horas ' + (SS.rangoTxt(mt) || 'de ' + nombreMes(mt).toLowerCase()) + '. ¿Lo cargo ahí? Si no es así, cambiá en Mi perfil con qué horas te pagan.', 'Sí, cambiar')) { SS.estado.reciboPendiente = r; location.hash = 'recibo?m=' + mt; return; }

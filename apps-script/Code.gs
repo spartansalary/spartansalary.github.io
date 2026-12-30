@@ -45,7 +45,7 @@ function doPost(e) {
 // ================= AUTENTICACIÓN =================
 const AUTH = {
   HOJA: 'Usuarios',
-  HEADERS: ['Usuario', 'Rol', 'Hash', 'Sal', 'Activo', 'Versión', 'Creado', 'Último acceso', 'Planilla', 'Email', 'Avisos leídos', 'Nombre y apellido', 'Imagen', 'Categoría', 'Ingreso', 'Categorías vistas'],
+  HEADERS: ['Usuario', 'Rol', 'Hash', 'Sal', 'Activo', 'Versión', 'Creado', 'Último acceso', 'Planilla', 'Email', 'Avisos leídos', 'Nombre y apellido', 'Imagen', 'Categoría', 'Ingreso', 'Categorías vistas', 'Empresa'],
   HOJA_AVISOS: 'Avisos',
   MAX_AVISOS: 500,
   DISPOSITIVO_D: 90,
@@ -90,6 +90,9 @@ const API_ = {
   cambiarMiClave: { fn: cambiarMiClave_, ctx: true, sinPlanilla: true },
   cambiarMiUsuario: { fn: cambiarMiUsuario_, ctx: true, sinPlanilla: true },
   cambiarMiCategoria: { fn: cambiarMiCategoria_, ctx: true, sinPlanilla: true },
+  miEmpresa: { fn: miEmpresa_, ctx: true, sinPlanilla: true },
+  pedirHabilitacion: { fn: pedirHabilitacion_, ctx: true, sinPlanilla: true },
+  miPedido: { fn: miPedido_, ctx: true, sinPlanilla: true },
   desbloquearCategoria: { fn: desbloquearCategoria_, ctx: true, sinPlanilla: true },
   // avisos
   avisos: { fn: avisosListar_, ctx: true, sinPlanilla: true },
@@ -119,6 +122,8 @@ const API_ = {
   avisosEnviados: { fn: avisosEnviados_, admin: true, ctx: true, sinPlanilla: true },
   adminEmail: { fn: adminEmail_, admin: true, sinPlanilla: true },
   adminCategoria: { fn: adminCategoria_, admin: true, sinPlanilla: true },
+  adminResolverPedido: { fn: adminResolverPedido_, admin: true, ctx: true, sinPlanilla: true },
+  adminEmpresa: { fn: adminEmpresa_, admin: true, sinPlanilla: true },
   adminVistas: { fn: adminVistas_, admin: true, sinPlanilla: true },
   adminUso: { fn: adminUso_, admin: true, sinPlanilla: true },
   adminUbicaciones: { fn: adminUbicaciones_, admin: true, sinPlanilla: true },
@@ -291,7 +296,7 @@ function hojaUsuarios_(crear) {
   } else if (sh && crear && !sh.getRange(1, 11).getValue()) {
     sh.getRange(1, 9, 1, 3).setValues([['Planilla', 'Email', 'Avisos leídos']]).setFontWeight('bold');   // hoja de una versión anterior
   }
-  if (sh && crear && !sh.getRange(1, 16).getValue()) sh.getRange(1, 1, 1, AUTH.HEADERS.length).setValues([AUTH.HEADERS]).setFontWeight('bold');
+  if (sh && crear && !sh.getRange(1, AUTH.HEADERS.length).getValue()) sh.getRange(1, 1, 1, AUTH.HEADERS.length).setValues([AUTH.HEADERS]).setFontWeight('bold');
   return sh;
 }
 
@@ -319,9 +324,11 @@ function leerUsuarios_() {
         imagen: String(r[12] || '').trim(),
         categoria: CATEGORIAS.indexOf(String(r[13] || '').trim().toUpperCase()) >= 0 ? String(r[13]).trim().toUpperCase() : '',
         ingreso: r[14] instanceof Date ? Utilities.formatDate(r[14], TZ_AR, 'yyyy-MM-dd') : String(r[14] || ''),
-        vistas: String(r[15] || '').split(',').map(x => x.trim().toUpperCase()).filter(x => CATEGORIAS.indexOf(x) >= 0)
+        vistas: String(r[15] || '').split(',').map(x => x.trim().toUpperCase()).filter(x => CATEGORIAS.indexOf(x) >= 0),
+        empresa: String(r[16] || '').trim()
       });
-      const ul = out[out.length - 1]; if (!ul.vistas.length && ul.categoria) ul.vistas = [ul.categoria];   // antes de esta columna: solo la suya
+      // vacío = usuario de antes de esta columna: ve la suya. "-" = todavía no se le habilitó ninguna (cuenta nueva sin verificar)
+      const ul = out[out.length - 1]; if (!ul.vistas.length && ul.categoria && !String(r[15] || '').trim()) ul.vistas = [ul.categoria];
     });
   }
   cache.put('AUTH_USR', JSON.stringify(out), 120);
@@ -400,7 +407,7 @@ function requerirSesion_(token, tipoEsperado) {
 
 function infoUsuario_(u) {
   const maestra = u.ssId && u.ssId === ssMaestra_().getId();
-  return { usuario: u.usuario, rol: u.rol, planilla: urlPlanilla_(u.ssId), esMaestra: !!maestra, email: u.email || '', nombre: u.nombre || '', imagen: u.imagen || '', categoria: u.categoria || '', ingreso: u.ingreso || '', categoriasVistas: u.vistas || [] };
+  return { usuario: u.usuario, rol: u.rol, planilla: urlPlanilla_(u.ssId), esMaestra: !!maestra, email: u.email || '', nombre: u.nombre || '', imagen: u.imagen || '', categoria: u.categoria || '', ingreso: u.ingreso || '', categoriasVistas: u.vistas || [], empresa: u.empresa || '' };
 }
 
 /** ¿Ya hay un administrador creado? ¿Se puede registrar gente nueva? (para la pantalla de inicio) */
@@ -533,7 +540,8 @@ function cambiarConProvisoria(usuario, provisoria, nueva, recordar) {
 }
 
 /** Registro abierto: cualquiera puede pedir una cuenta; queda pendiente hasta que la apruebe el administrador. */
-function registrar(usuario, clave, email, recordar, nombre, imagen, categoria) {
+/** pedido (opcional) = lo leído de un recibo en el celular, con el PDF: ver validarPedido_. */
+function registrar(usuario, clave, email, recordar, nombre, imagen, categoria, empresa, pedido) {
   if (!registroAbierto_()) throw new Error('El registro de usuarios nuevos está cerrado');
   usuario = normUsuario_(usuario);
   validarNombre_(usuario);
@@ -544,6 +552,9 @@ function registrar(usuario, clave, email, recordar, nombre, imagen, categoria) {
   nombre = validarNombreApellido_(nombre);
   imagen = validarImagen_(imagen);
   categoria = validarCategoria_(categoria);
+  if (empresa !== undefined && !texto_(empresa, 60)) throw new Error('Escribí el nombre de tu empresa');   // una versión vieja de la app no la manda
+  empresa = texto_(empresa, 60);
+  const ped = pedido ? validarPedido_(pedido) : null;
 
   const lista = leerUsuarios_();
   if (!lista.some(u => u.rol === 'admin' && u.activo)) throw new Error('Todavía no hay administrador. Pedile que cree su cuenta primero.');
@@ -556,9 +567,18 @@ function registrar(usuario, clave, email, recordar, nombre, imagen, categoria) {
 
   establecerUsuario_(usuario, clave, 'usuario', email, true, 'Pendiente');
   perfilEscribir_(usuario, nombre, imagen);
-  categoriaEscribir_(usuario, categoria, true);
+  // la categoría que eligió no le muestra ningún valor hasta que se verifique con un recibo o la habilite el administrador
+  conLock_(() => {
+    invalidarUsuarios_();
+    const n = leerUsuarios_().find(x => x.usuario === usuario);
+    hojaUsuarios_(true).getRange(n.fila, 14).setValue(categoria);
+    hojaUsuarios_(true).getRange(n.fila, 16, 1, 2).setValues([['-', seguro_(empresa)]]);
+    invalidarUsuarios_();
+  });
+  let conRecibo = false;
+  if (ped) try { pedidoGuardar_(usuario, ped); conRecibo = true; } catch (e) { console.error('Recibo del registro: ' + ((e && e.message) || e)); }   // la cuenta queda pedida igual
   agregarAviso_('@admins', usuario, 'Nueva solicitud de registro',
-    '"' + usuario + '"' + ' (' + nombre + ', cat. ' + categoria + ')' + (email ? ' (' + email + ')' : '') + ' quiere crear una cuenta.', 'registro', { usuario: usuario, email: email });
+    '"' + usuario + '"' + ' (' + nombre + ', cat. ' + categoria + (empresa ? ', ' + empresa : '') + ')' + (email ? ' (' + email + ')' : '') + ' quiere crear una cuenta.' + (conRecibo ? ' Mandó un recibo para verificar.' : ''), 'registro', { usuario: usuario, email: email, recibo: conRecibo });
   return { pendiente: true };
 }
 
@@ -651,7 +671,7 @@ function cambiarMiUsuario_(u, nuevo, clave, recordar) {
     renombrarJson_(AUTH.HOJA_AVISOS, 10, u.usuario, nuevo); renombrarJson_(AUTH.HOJA_AVISOS, 11, u.usuario, nuevo);
     renombrarCol_(PUSH_HOJA, 1, u.usuario, nuevo); renombrarCol_(UBI_HOJA, 1, u.usuario, nuevo);
     renombrarCol_('Resumenes', 1, u.usuario, nuevo); renombrarCol_('Feriados', 3, u.usuario, nuevo);
-    renombrarCol_(HOJA_USO, 1, u.usuario, nuevo);
+    renombrarCol_(HOJA_USO, 1, u.usuario, nuevo); renombrarCol_('Pedidos', 3, u.usuario, nuevo);
     invalidarUsuarios_();
   });
   return respuestaSesion_(leerUsuarios_().find(x => x.usuario === nuevo), !!recordar);
@@ -754,12 +774,13 @@ function adminListar_() {
       return {
         usuario: u.usuario, rol: u.rol, activo: u.activo, estado: u.estado, ultimo: u.ultimo,
         planilla: urlPlanilla_(u.ssId), email: u.email, nombre: u.nombre, imagen: u.imagen,
-        categoria: u.categoria, ingreso: u.ingreso, categoriasVistas: u.vistas || [],
+        categoria: u.categoria, ingreso: u.ingreso, categoriasVistas: u.vistas || [], empresa: u.empresa || '',
         visto: visto, online: visto > 0 && Date.now() - visto <= LATIDO_MS,
         cobro: u.rol === 'admin' ? null : estadoCobro_(u.usuario)
       };
     }),
-    destinoCobro: destinoCobro_()
+    destinoCobro: destinoCobro_(),
+    pedidos: pedidosLeer_().filter(p => p.estado === 'pendiente')
   };
 }
 
@@ -974,7 +995,7 @@ var PUSH_ACUM_ = { ok: 0, mal: 0, det: '' };
 /** A qué pantalla lleva el toque en la notificación (claves de las pantallas de la app). */
 function irDeAviso_(tipo, titulo, datos) {
   if (datos && datos.ir) return datos.ir;
-  const m = { registro: 'usuarios', paritaria: 'aumentos', recordatorio: 'cargar', recibo: 'recibo', feriado: 'calendario', deuda: 'deuda', cobro: 'recibo' };
+  const m = { registro: 'usuarios', pedido: 'usuarios', habilitado: 'perfil', paritaria: 'aumentos', recordatorio: 'cargar', recibo: 'recibo', feriado: 'calendario', deuda: 'deuda', cobro: 'recibo' };
   if (m[tipo]) return m[tipo];
   return 'notificaciones';
 }
@@ -1209,6 +1230,7 @@ function adminResolverRegistro_(yo, usuario, aprobar) {
     hojaUsuarios_(false).deleteRow(u.fila);
     invalidarUsuarios_();
     marcarRegistroResuelto_(usuario, 'rechazado');
+    pedidosCerrar_(usuario, 'rechazado');
   }
   return aprobar ? 'aprobado' : 'rechazado';
 }
@@ -1468,7 +1490,8 @@ const HOJAS_CFG = {
   'Paritarias': ['Id', 'Nombre', 'Mes (AAAA-MM)', 'Porcentaje', 'Remunerativo', 'Pasa al básico (AAAA-MM)', 'Nota', 'Creado', 'Cargado por', 'Paritaria (grupo de tramos)'],
   'Feriados': ['Fecha', 'Nombre', 'Cargado por', 'Creado'],
   'Lugares': ['Nombre', 'Alojamiento', 'Lat', 'Lon', 'Activo'],
-  'Resumenes': ['Usuario', 'Periodo', 'Categoría', 'Horas', 'Extras 50', 'Extras 100', 'Nocturnas', 'Bruto app', 'Bruto recibo', 'Neto recibo', 'Diferencia', 'Actualizado']
+  'Resumenes': ['Usuario', 'Periodo', 'Categoría', 'Horas', 'Extras 50', 'Extras 100', 'Nocturnas', 'Bruto app', 'Bruto recibo', 'Neto recibo', 'Diferencia', 'Actualizado'],
+  'Pedidos': ['Id', 'Fecha', 'Usuario', 'Empresa', 'Categoría', 'Mes del recibo', 'Básico', 'Ingreso', 'Recibo (PDF)', 'Estado', 'Resuelto', 'Nota']
 };
 
 /** Claves que acepta la hoja Valores (todas por periodo: rige el último "Desde" que no pase el mes pedido). */
@@ -1550,7 +1573,7 @@ function vistasEscribir_(usuario, lista) {
   conLock_(() => {
     invalidarUsuarios_();
     const u = leerUsuarios_().find(x => x.usuario === usuario); if (!u) return;
-    hojaUsuarios_(true).getRange(u.fila, 16).setValue(lista.filter(x => CATEGORIAS.indexOf(x) >= 0).join(','));
+    hojaUsuarios_(true).getRange(u.fila, 16).setValue(lista.filter(x => CATEGORIAS.indexOf(x) >= 0).join(',') || '-');
     invalidarUsuarios_();
   });
 }
@@ -1565,18 +1588,152 @@ function configPara_(u) {
   out.categoriasVistas = vistas;
   return out;
 }
-/** El recibo de otra categoría (leído en el celular) habilita sus valores si el básico coincide con la escala de ese mes. */
+/**
+ * ¿De qué categoría es este básico? Se compara con la escala de todas las categorías en el mes del recibo y gana la más cercana (hasta 2 % de diferencia).
+ * No alcanza con el número romano que diga el recibo: el básico tiene que ser el de esa categoría.
+ * estado: 'coincide' | 'otra' (el básico es de otra categoría) | 'no' (no es de ninguna) | 'sin' (no hay escala de esa categoría para ese mes)
+ */
+function compararBasico_(cat, periodo, basico) {
+  const c = config_(), esc = {};
+  CATEGORIAS.forEach(k => { const b = SSMotor.sueldoDe(periodo, k, c, {}).basico; if (b > 0) esc[k] = b; });
+  const dif = k => Math.abs(basico - esc[k]) / esc[k];
+  const cerca = Object.keys(esc).sort((a, b) => dif(a) - dif(b))[0];
+  if (cerca && dif(cerca) <= 0.02) return { estado: cerca === cat ? 'coincide' : 'otra', categoria: cerca, esperado: esc[cat] || 0 };
+  return { estado: esc[cat] ? 'no' : 'sin', categoria: '', esperado: esc[cat] || 0 };
+}
+/** El recibo de otra categoría (leído en el celular) habilita sus valores si el básico es el de esa categoría en la escala de ese mes. */
 function desbloquearCategoria_(u, cat, periodo, basico) {
   cat = validarCategoria_(cat);
   if ((u.vistas || []).indexOf(cat) >= 0) return { ok: true, categoria: cat, ya: true };
   if (!/^\d{4}-\d{2}$/.test(String(periodo))) throw new Error('Falta el período del recibo');
-  basico = num_(basico, 1, 1e10);
-  const c = config_();
-  const esperado = SSMotor.sueldoDe(periodo, cat, c, {}).basico;
-  if (!esperado) return { ok: false, motivo: 'Todavía no hay valores cargados para la categoría ' + cat + '. Avisale al administrador.' };
-  if (Math.abs(basico - esperado) / esperado > 0.02) return { ok: false, motivo: 'El básico del recibo no coincide con la escala de la categoría ' + cat + ' para ese mes. Si es correcto, pedile al administrador que te la habilite.' };
+  const r = compararBasico_(cat, periodo, num_(basico, 1, 1e10));
+  if (r.estado === 'sin') return { ok: false, motivo: 'Todavía no hay valores cargados para la categoría ' + cat + '. Avisale al administrador.' };
+  if (r.estado !== 'coincide') return { ok: false, motivo: 'El básico del recibo no coincide con la escala de la categoría ' + cat + ' para ese mes. Si es correcto, pedile al administrador que te la habilite.' };
   vistasEscribir_(u.usuario, (u.vistas || []).concat([cat]));
   return { ok: true, categoria: cat };
+}
+
+// ---------- empresa y pedidos para habilitar categoría y tablas (el usuario manda un recibo, el administrador lo verifica) ----------
+const PDF_MAX = 6e6;
+function empresaEscribir_(usuario, empresa) {
+  conLock_(() => {
+    invalidarUsuarios_();
+    const u = leerUsuarios_().find(x => x.usuario === usuario); if (!u) return;
+    hojaUsuarios_(true).getRange(u.fila, 17).setValue(seguro_(empresa));
+    invalidarUsuarios_();
+  });
+}
+function miEmpresa_(u, empresa) {
+  empresa = texto_(empresa, 60);
+  if (empresa.length < 2) throw new Error('Escribí el nombre de tu empresa');
+  empresaEscribir_(u.usuario, empresa);
+  return { empresa: empresa };
+}
+function adminEmpresa_(usuario, empresa) {
+  usuario = normUsuario_(usuario);
+  if (!leerUsuarios_().some(x => x.usuario === usuario)) throw new Error('El usuario no existe');
+  empresaEscribir_(usuario, texto_(empresa, 60));
+  return 'ok';
+}
+/** p = { empresa, categoria, periodo, basico, ingreso, pdf (base64) }: lo que la app leyó del recibo, más el PDF para que el administrador lo compruebe. */
+function validarPedido_(p) {
+  if (!p || typeof p !== 'object') throw new Error('Falta el recibo');
+  const empresa = texto_(p.empresa, 60), pdf = String(p.pdf || '');
+  if (empresa.length < 2) throw new Error('Escribí el nombre de tu empresa');
+  if (!pdf) throw new Error('Falta el PDF del recibo');
+  if (pdf.length > PDF_MAX * 4 / 3 + 8) throw new Error('El PDF es muy grande (máximo 6 MB)');
+  if (pdf.slice(0, 5) !== 'JVBER') throw new Error('El archivo no es un PDF');   // "%PDF" en base64
+  return { empresa: empresa, categoria: validarCategoria_(p.categoria), periodo: ym_(p.periodo), basico: num_(p.basico || 0, 0, 1e10), ingreso: ymd_(p.ingreso), pdf: pdf };
+}
+/** Carpeta privada en el Drive del dueño: los recibos quedan guardados y no se comparten con nadie. */
+function carpetaRecibos_() {
+  const props = PropertiesService.getScriptProperties(), id = props.getProperty('CARPETA_RECIBOS');
+  if (id) try { const c = DriveApp.getFolderById(id); if (!c.isTrashed()) return c; } catch (e) { /* se borró: se crea de nuevo */ }
+  const c = DriveApp.createFolder(APP_NOMBRE + ' - Recibos para verificar');
+  props.setProperty('CARPETA_RECIBOS', c.getId());
+  return c;
+}
+/** Ejecutala una vez desde el editor: crea la carpeta y hace que Google pida el permiso de Drive si falta. */
+function probarCarpetaRecibos() {
+  soloEditor_();
+  Logger.log('Los recibos se guardan en: ' + carpetaRecibos_().getUrl());
+}
+function pedidoGuardar_(usuario, p) {
+  const id = nuevoId_(), nombre = (usuario + ' - cat ' + p.categoria + ' - ' + (p.periodo || 'sin mes') + '.pdf').replace(/[\\\/:*?"<>|]/g, '_');
+  const archivo = carpetaRecibos_().createFile(Utilities.newBlob(Utilities.base64Decode(p.pdf), 'application/pdf', nombre));
+  pedidosCerrar_(usuario, 'reemplazado');        // uno pendiente por usuario: vale el último
+  conLock_(() => {
+    const sh = hojaCfg_('Pedidos'), n = sh.getLastRow() + 1;
+    sh.getRange(n, 6).setNumberFormat('@'); sh.getRange(n, 8).setNumberFormat('@');
+    sh.getRange(n, 1, 1, 12).setValues([[id, new Date(), usuario, seguro_(p.empresa), p.categoria, p.periodo, p.basico, p.ingreso, archivo.getUrl(), 'pendiente', '', '']]);
+  });
+  return id;
+}
+function pedidosLeer_() {
+  return filas_(hojaCfg_('Pedidos'), 12).map((r, i) => {
+    const p = { fila: i + 2, id: Number(r[0]) || 0, fecha: r[1] instanceof Date ? r[1].getTime() : 0, usuario: String(r[2]), empresa: String(r[3] || ''), categoria: String(r[4] || ''),
+      periodo: ym_(r[5]), basico: Number(r[6]) || 0, ingreso: ymd_(r[7]), pdf: String(r[8] || ''), estado: String(r[9] || ''), nota: String(r[11] || '') };
+    if (p.estado === 'pendiente') p.control = p.periodo && p.basico ? compararBasico_(p.categoria, p.periodo, p.basico) : { estado: 'nada', categoria: '', esperado: 0 };
+    return p;
+  }).filter(p => p.id);
+}
+function pedidosCerrar_(usuario, estado, nota) {
+  conLock_(() => {
+    const sh = hojaCfg_('Pedidos');
+    filas_(sh, 10).forEach((r, i) => { if (String(r[2]) === usuario && String(r[9]) === 'pendiente') sh.getRange(i + 2, 10, 1, 3).setValues([[estado, new Date(), seguro_(nota || '')]]); });
+  });
+}
+function pedirHabilitacion_(u, p) {
+  if (u.rol === 'admin') throw new Error('El administrador ya ve todas las categorías');
+  p = validarPedido_(p);
+  const cache = CacheService.getScriptCache(), k = 'pedido_' + u.usuario, n = Number(cache.get(k)) || 0;
+  if (n >= 5) throw new Error('Mandaste varios recibos seguidos. Esperá un rato y probá de nuevo.');
+  cache.put(k, String(n + 1), 21600);
+  pedidoGuardar_(u.usuario, p);
+  empresaEscribir_(u.usuario, p.empresa);
+  agregarAviso_('@admins', u.usuario, 'Pedido para habilitar', (u.nombre || u.usuario) + ' pide la categoría ' + p.categoria + ' y las tablas de bonos (' + p.empresa + '). Mandó su recibo.', 'pedido', { usuario: u.usuario });
+  return miPedido_(u);
+}
+/** El último pedido propio (sin el enlace al PDF ni los valores de la escala). */
+function miPedido_(u) {
+  const p = pedidosLeer_().filter(x => x.usuario === u.usuario && x.estado !== 'reemplazado').pop();
+  return p ? { fecha: p.fecha, categoria: p.categoria, empresa: p.empresa, estado: p.estado, nota: p.nota } : null;
+}
+/**
+ * o = { categoria, tablas, nota }. Aprobar habilita la categoría (básicos y valores) y, si tablas es true, le copia las tablas de bonos,
+ * los horarios y la forma de pago del administrador que aprueba. Si la cuenta estaba pendiente, también la aprueba.
+ */
+function adminResolverPedido_(yo, id, aprobar, o) {
+  o = o || {};
+  const p = pedidosLeer_().find(x => x.id === Number(id));
+  if (!p || p.estado !== 'pendiente') throw new Error('Ese pedido ya fue resuelto');
+  let u = leerUsuarios_().find(x => x.usuario === p.usuario);
+  if (!u) { pedidosCerrar_(p.usuario, 'rechazado'); throw new Error('Ese usuario ya no existe'); }
+  if (!aprobar) {
+    const nota = texto_(o.nota, 200);
+    pedidosCerrar_(p.usuario, 'rechazado', nota);
+    if (u.estado !== 'pendiente') agregarAviso_(p.usuario, yo.usuario, 'No pudimos habilitar tu categoría', (nota || 'El recibo no alcanzó para verificar tus datos.') + ' Podés mandar otro desde Mi perfil.', 'habilitado', { ir: 'perfil' });
+    return 'rechazado';
+  }
+  const cat = validarCategoria_(o.categoria || p.categoria);
+  if (u.estado === 'pendiente') { adminResolverRegistro_(yo, p.usuario, true); u = leerUsuarios_().find(x => x.usuario === p.usuario); }
+  categoriaEscribir_(p.usuario, cat, true);
+  if (p.ingreso && !u.ingreso) conLock_(() => { hojaUsuarios_(true).getRange(u.fila, 15).setNumberFormat('@').setValue(p.ingreso); invalidarUsuarios_(); });
+  let bonos = 0;
+  if (o.tablas) {
+    usarPlanillaDe_(leerUsuarios_().find(x => x.usuario === yo.usuario));
+    const mio = perfilLeer_(), auto = b => /^Deducido de tus recibos/.test(b.como || '');   // los valores que salieron de los recibos del administrador son suyos: no se copian
+    const tablas = (Array.isArray(mio.misBonos) ? mio.misBonos : []).filter(b => !auto(b));
+    usarPlanillaDe_(leerUsuarios_().find(x => x.usuario === p.usuario));
+    const suyo = perfilLeer_(), propios = Array.isArray(suyo.misBonos) ? suyo.misBonos : [], clave = b => String(b.nombre || '').trim().toLowerCase();
+    const nuevas = tablas.filter(b => !propios.some(x => clave(x) === clave(b) || x.id === b.id)).slice(0, Math.max(0, 10 - propios.length)), cambios = {};
+    if (nuevas.length) cambios.misBonos = propios.concat(nuevas);
+    ['horarios', 'pago', 'corte'].forEach(k => { if (mio[k] !== undefined && mio[k] !== '' && (suyo[k] === undefined || suyo[k] === '')) cambios[k] = mio[k]; });
+    guardarPerfil_(u, cambios); bonos = nuevas.length;
+  }
+  pedidosCerrar_(p.usuario, 'aprobado');
+  agregarAviso_(p.usuario, yo.usuario, 'Ya tenés tu categoría habilitada', 'Ves los básicos y valores de la categoría ' + cat + (bonos ? ' y ' + (bonos === 1 ? 'una tabla' : bonos + ' tablas') + ' de bonos de tu empresa' : '') + '.', 'habilitado', { ir: 'perfil' });
+  return { categoria: cat, bonos: bonos };
 }
 function adminVistas_(usuario, lista) {
   usuario = normUsuario_(usuario);

@@ -20,7 +20,7 @@
   // ================= MIS DATOS =================
   SS.pantallas.perfil = p => {
     const u = SS.sesion || {}, D = SS.D(), cfg = D.config || {}, adm = SS.esAdmin();
-    const vistas = adm ? CATS : (u.categoriasVistas && u.categoriasVistas.length ? u.categoriasVistas : [u.categoria]);
+    const vistas = adm ? CATS : (u.categoriasVistas || [u.categoria]);
     let cat = u.categoria, pago = SS.desfasePago() ? 'vencido' : 'mismo', corte = SS.cortePago(), ingreso = u.ingreso || '';
     const hoy = SS.hoyISO(), hist = (D.diagrama || []).filter(h => h.desde <= hoy).sort((a, b) => a.desde.localeCompare(b.desde)).pop();
     const diagTxt = hist ? hist.bloques.map(b => b.dias + ' ' + (b.tipo === 'franco' ? 'franco' : b.turno === 'noche' ? 'noche' : b.turno === 'base' ? 'base' : 'día')).join(' · ') : 'Sin cargar';
@@ -39,7 +39,8 @@
           <div><span>Nombre y apellido</span><b>${esc(u.nombre || '—')}</b></div>
           <div><span>Usuario</span><b>@${esc(u.usuario)}</b></div>
           ${u.email ? `<div><span>Gmail</span><b>${esc(u.email)}</b></div>` : ''}
-          <div><span>Categorías habilitadas</span><b>${adm ? 'Todas' : esc(vistas.join(', '))}</b></div>
+          <div><span>Empresa</span><button type="button" class="pf-emp" data-empresa>${u.empresa ? esc(u.empresa) : 'Agregar'} ${SS.ic.lapiz}</button></div>
+          <div><span>Categorías habilitadas</span><b>${adm ? 'Todas' : esc(vistas.join(', ')) || 'Ninguna todavía'}</b></div>
         </div>
         <p class="sub" style="margin:10px 0 0;font-size:12px">El nombre lo cambia el administrador. La imagen se cambia tocándola o desde tu usuario en el menú.</p>
         <div class="acciones al-pie" style="margin-top:14px"><button class="btn sec chico" data-clave>Cambiar contraseña</button><button class="btn sec chico" data-usuario>Cambiar usuario</button></div></section>
@@ -60,7 +61,7 @@
         <div class="pf-usa"></div>
         <button class="btn ancho al-pie" data-guardar style="margin-top:16px">Guardar</button></section>
       <section class="c g6 col"><div class="tit"><span class="k">Tu sueldo fijo hoy, sin viandas y sin horas</span><span class="sub">${esc(SS.nombreMes(SS.mesISO()))}</span></div>
-        ${S.sinEscala ? `<p class="vacio">${vistas.includes(u.categoria) ? 'Todavía no hay escala cargada para tu categoría.' : 'Los valores de la categoría ' + esc(u.categoria) + ' se habilitan cuando subís un recibo de esa categoría en Control del recibo.'}</p>` : `
+        ${S.sinEscala ? `<p class="vacio">${vistas.includes(u.categoria) ? 'Todavía no hay escala cargada para tu categoría.' : 'Los valores de la categoría ' + esc(u.categoria) + ' se habilitan cuando subís un recibo de esa categoría en Control del recibo, o cuando el administrador aprueba tu pedido.'}</p>` : `
         <div class="pf-fijo">
           <span>Básico</span><b class="num">${SS.fmtPesos(S.basico)}</b>
           <span>Antigüedad${ant0 ? ' · ' + ant0.a + ' × ' + SS.fmtN(val('antiguedadPct')) + '%' : ''}</span><b class="num">${SS.fmtPesos(S.antiguedad)}</b>
@@ -74,8 +75,12 @@
         ${acceso('vacaciones', 'vac', 'Vacaciones', 'Te corresponden ' + (ant0 ? [14, 21, 28, 35][ant0.a < 5 ? 0 : ant0.a < 10 ? 1 : ant0.a < 20 ? 2 : 3] : 14) + ' días por año')}
         ${acceso('ajustes', 'ajustes', 'Configuraciones', 'Tema, avisos y contador de cobro')}</section>
       <section class="c g12 mb-card"><div class="tit"><span class="k">Mis bonos</span><span class="sub">Cómo te pagan los bonos en tu empresa</span></div><div class="mb-lista"></div>
-        <div class="mb-pie"><button class="btn sec chico" data-mb-nuevo>+ Agregar bono</button><a class="btn sec chico" href="#bonos">Completar con mis recibos</a></div></section>
+        <div class="mb-pie"><button class="btn sec chico" data-mb-nuevo>+ Agregar bono</button><a class="btn sec chico" href="#bonos">Completar con mis recibos</a>${adm ? '' : '<button class="btn sec chico" data-pedir>Pedir mi tabla al administrador</button>'}</div><p class="sub hb-est" hidden></p></section>
     </div>`);
+    if (!adm) {
+      const est = x => { const e = v.querySelector('.hb-est'), b = v.querySelector('[data-pedir]'), t = SS.pedidoTxt(x); e.innerHTML = t; e.hidden = !t; b.textContent = x && x.estado === 'pendiente' ? 'Cambiar el recibo enviado' : 'Pedir mi tabla al administrador'; };
+      est(SS.estado.pedido); SS.miPedido(true).then(x => { if (v.isConnected) est(x); });
+    }
     if (p && p.ver === 'bonos') setTimeout(() => { const c = v.querySelector('.mb-card'); if (c) c.scrollIntoView({ block: 'center' }); }, 60);
     // ----- bonos propios: cada usuario explica cómo se paga y carga sus valores -----
     const misBonos = () => (SS.D().perfil || {}).misBonos || [];
@@ -125,6 +130,8 @@
     v.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
       if ('imagen' in b.dataset) return SS.elegirImagen();
+      if ('empresa' in b.dataset) return SS.editarEmpresa();
+      if ('pedir' in b.dataset) return SS.pedirTablas();
       if (b.dataset.cat) { cat = b.dataset.cat; v.querySelectorAll('[data-cat]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }); pintarDinamico(); return; }
       if (b.dataset.corte) { corte = Number(b.dataset.corte); if (corte > 1) corte = Number(v.querySelector('[name=corte]').value) || 16; v.querySelectorAll('[data-corte]').forEach(x => x.classList.toggle('on', x === b)); v.querySelector('.pf-corte').style.display = corte > 1 ? '' : 'none'; pintarDinamico(); return; }
       if (b.dataset.pago) { pago = b.dataset.pago; v.querySelectorAll('[data-pago]').forEach(x => x.classList.toggle('on', x === b)); pintarDinamico(); return; }
@@ -297,7 +304,7 @@
     ['💰', 'Día de cobro', 'El día que cobrás, a la hora de tu contador de cobro'],
     ['📣', 'Mensajes del administrador', 'Novedades y avisos importantes para vos']
   ];
-  const ICO_AV = { registro: '🙋', paritaria: '📈', recordatorio: '⏰', feriado: '📅', bienvenida: '🎉', info: '📣', cobro: '💰' };
+  const ICO_AV = { registro: '🙋', paritaria: '📈', recordatorio: '⏰', feriado: '📅', bienvenida: '🎉', pedido: '📄', habilitado: '🔓', info: '📣', cobro: '💰' };
   const IC_SOBRE = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3.5 7.5l8.5 6 8.5-6"/></svg>';
   const IC_REC = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l2.6-7.2A2 2 0 017.5 4.5h9a2 2 0 011.9 1.3L21 13"/><path d="M3 13v5a2 2 0 002 2h14a2 2 0 002-2v-5h-5l-1.5 2.5h-5L8 13z"/></svg>';
   const IC_ENV = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2.5L10.5 13.5"/><path d="M21.5 2.5l-6.8 19-4.2-8-8-4.2z"/></svg>';
@@ -329,7 +336,7 @@
     const tarjeta = (a, enPap) => `<div class="nt-av${a.leido || enPap ? '' : ' nuevo'}"><span class="nt-ic">${ICO_AV[a.tipo] || '🔔'}</span>
       <div class="nt-txt"><b>${esc(a.titulo)}</b><p>${esc(a.texto)}</p><small>${esc(a.fecha)}${a.de ? ' · de ' + esc(a.de) : ''}</small>
         ${enPap ? `<div class="nt-pap"><small class="${(a.diasRestantes ?? 7) <= 2 ? 'neg' : ''}">Se elimina para siempre en ${a.diasRestantes ?? 7} ${(a.diasRestantes ?? 7) === 1 ? 'día' : 'días'}</small><button class="btn sec chico" data-restaurar="${a.id}">↩ Restaurar</button></div>` : ''}
-        ${a.tipo === 'registro' && a.estado === 'pendiente' && adm && !enPap ? `<div class="acciones" style="margin-top:8px"><button class="btn peligro chico" data-reg="${esc((a.datos || {}).usuario)}" data-ok="0">Rechazar</button><button class="btn chico" data-reg="${esc((a.datos || {}).usuario)}" data-ok="1">Aprobar</button></div>` : a.tipo === 'registro' && a.estado ? `<span class="pill">${esc(a.estado)}</span>` : ''}</div>
+        ${adm && !enPap && (a.tipo === 'pedido' || (a.tipo === 'registro' && a.estado === 'pendiente' && (a.datos || {}).recibo)) ? '<div class="acciones" style="margin-top:8px"><a class="btn chico" href="#admin-usuarios">Revisar recibo</a></div>' : a.tipo === 'registro' && a.estado === 'pendiente' && adm && !enPap ? `<div class="acciones" style="margin-top:8px"><button class="btn peligro chico" data-reg="${esc((a.datos || {}).usuario)}" data-ok="0">Rechazar</button><button class="btn chico" data-reg="${esc((a.datos || {}).usuario)}" data-ok="1">Aprobar</button></div>` : a.tipo === 'registro' && a.estado ? `<span class="pill">${esc(a.estado)}</span>` : ''}</div>
       <button class="btn-ic" data-${enPap ? 'borrar-def' : 'borrar'}="${a.id}" aria-label="${enPap ? 'Borrar para siempre' : 'Eliminar'}">${SS.ic.basura}</button></div>`;
     // cada cambio de pestaña es un turno: si una respuesta llega tarde, no pisa lo que la persona ya está mirando
     const falla = (e, k) => `<p class="err" style="text-align:center">${esc(e.message || e)}</p><button class="btn sec chico" data-reintentar="${k}" style="align-self:center">Reintentar</button>`;

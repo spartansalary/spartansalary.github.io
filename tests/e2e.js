@@ -65,10 +65,22 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     if (r.ene.length !== antes || r.ene.find(x => x.cat === 'XII').basico !== 5150000 || r.vi !== 3900000) throw new Error('escala importada: ' + JSON.stringify(r));
     if (!(r.xii >= 5500000)) throw new Error('escala mayo: ' + r.xii);
   });
+  // recibo inventado: se cambia solo el lector de PDF, el resto es lo que hace la app
+  const subirRecibo = async (p, sel, cat, dequien, ingreso) => {
+    const basico = await a.evaluate(c => SSMotor.sueldoDe('2026-11', c, SS.D().config, {}).basico, dequien);
+    await p.evaluate(([cat, basico, ing]) => { SS.reciboLineas = async () => ['CUIT: 30-00000000-0', 'Razon Social Domicilio', 'EJEMPLO SERVICIOS (ARGENTINA) SA CALLE FALSA 123', 'CUIL Fecha de Ingreso Fecha de Antigüedad', '20-00000000-0 ' + ing, 'Periodo de Pago Categoria', 'NOVIEMBRE 2026 ' + cat + ' TS 26/11/2026', '0001 SUELDO BASICO 30,00 ' + basico.toLocaleString('es-AR', { minimumFractionDigits: 2 })]; }, [cat, basico, ingreso || '']);
+    await p.setInputFiles(sel, { name: 'recibo.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 inventado') });
+  };
   await paso('registro', async () => {
     await u.goto(B); await u.waitForSelector('#aReg'); await u.click('#aReg');
     await u.fill('[name=nombre]', 'Juan'); await u.fill('[name=apellido]', 'Ejemplo'); await u.fill('[name=usuario]', 'juan'); await u.fill('[name=email]', 'juan@gmail.com');
-    await u.selectOption('[name=categoria]', 'VI'); await u.fill('[name=clave]', 'claveJuan123'); await u.fill('[name=clave2]', 'claveJuan123');
+    await u.fill('[name=clave]', 'claveJuan123'); await u.fill('[name=clave2]', 'claveJuan123');
+    await u.click('button[type=submit]'); await u.waitForFunction(() => /empresa/.test(document.querySelector('#eReg').textContent));
+    // el recibo completa empresa y categoría (la categoría queda fija)
+    await u.setInputFiles('[name=recibo]', { name: 'foto.png', mimeType: 'image/png', buffer: Buffer.from('x') }); await u.waitForFunction(() => /no una foto/.test(document.querySelector('.lg-pdf').textContent));
+    await subirRecibo(u, '[name=recibo]', 'VI', 'VI'); await u.waitForSelector('.lg-pdf.listo');
+    const leido = await u.evaluate(() => { const f = document.querySelector('#fReg'); return [f.empresa.value, f.categoria.value, f.categoria.disabled].join('|'); });
+    if (leido !== 'EJEMPLO SERVICIOS (ARGENTINA) SA|VI|true') throw new Error('recibo en el registro: ' + leido);
     await u.click('button[type=submit]'); await u.waitForFunction(() => /imagen/.test(document.querySelector('#eReg').textContent));
     await u.click('.lg-av-tg'); await u.click('[data-av=av3]'); await foto(u, '05-registro'); await u.click('button[type=submit]');
     await u.waitForSelector('#bVolver'); await u.click('#bVolver');
@@ -81,13 +93,17 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await a.evaluate(() => { const f = SS.api; window._api = f; SS.api = (n, ...x) => /^(avisos|adminListar|avisosEnviados)$/.test(n) ? new Promise(r => setTimeout(r, n === 'adminListar' ? 1500 : 900)).then(() => f(n, ...x)) : f(n, ...x); });
     await a.click('.cab a[href="#avisos"]'); await a.waitForSelector('#ntDer .cargando'); await a.click('[data-panel=enviar]', { timeout: 700 }); await a.click('[data-panel=recibidas]', { timeout: 700 });
     if (await a.$eval('[data-panel].on', x => x.dataset.panel) !== 'recibidas') throw new Error('Recibidas no respondió');
-    await a.waitForSelector('[data-reg]'); await a.waitForTimeout(1000); if (await a.$('[name=para]')) throw new Error('una respuesta tardía pisó Recibidas');
+    await a.waitForSelector('#ntDer a[href="#admin-usuarios"]'); await a.waitForTimeout(1000); if (await a.$('[name=para]')) throw new Error('una respuesta tardía pisó Recibidas');
     if (await a.$eval('#ntDer', x => x.getBoundingClientRect().top) > 400) throw new Error('las recibidas quedan fuera de la vista en el celular'); await a.evaluate(() => { SS.api = window._api; });
     // la campanita trae las recibidas aunque estuvieras en otra pestaña de la misma pantalla
-    await a.click('[data-panel=enviar]'); await a.waitForSelector('[name=para]'); await a.click('[data-env]'); await a.waitForFunction(() => /título/.test((document.querySelector('.toast') || {}).textContent)); await a.click('.cab a[href="#avisos"]'); await a.waitForSelector('[data-reg]'); await foto(a, '06-avisos-admin');
-    await a.click('[data-reg][data-ok="1"]'); await a.waitForFunction(() => /aprobado/.test(document.querySelector('#ntDer').textContent) && !document.querySelector('[data-reg]'));
+    await a.click('[data-panel=enviar]'); await a.waitForSelector('[name=para]'); await a.click('[data-env]'); await a.waitForFunction(() => /título/.test((document.querySelector('.toast') || {}).textContent)); await a.click('.cab a[href="#avisos"]'); await a.waitForSelector('#ntDer a[href="#admin-usuarios"]'); await foto(a, '06-avisos-admin');
+    // con un recibo adjunto se aprueba revisándolo: ahí se ve si el básico coincide y se elige la categoría
+    await a.click('#ntDer a[href="#admin-usuarios"]'); await a.click('[data-ua=revisar]'); await a.waitForSelector('.hb-res'); await a.waitForTimeout(300); await foto(a, '06b-revisar-recibo');
+    const rev = await a.evaluate(() => ({ t: document.querySelector('.hoja').textContent, c: document.querySelector('[name=cat]').value })); if (rev.c !== 'VI' || !/Coincide con la categoría VI/.test(rev.t)) throw new Error('revisión: ' + JSON.stringify(rev));
+    await a.click('.hoja [data-ok]'); await a.waitForFunction(() => !document.querySelector('.hoja') && !document.querySelector('[data-ua=revisar]'));
+    await a.goto(B + '#avisos'); await a.click('[data-filtro=leidas]'); await a.waitForFunction(() => /aprobado/.test((document.querySelector('#ntDer') || {}).textContent) && !document.querySelector('[data-reg]'));
     // eliminar todas, ver Eliminadas y restaurar
-    await a.click('[data-borrar-todas]'); await a.click('[data-r="1"]'); await a.waitForFunction(() => /sin leer/.test(document.querySelector('#ntDer').textContent));
+    await a.click('[data-borrar-todas]'); await a.click('[data-r="1"]'); await a.waitForFunction(() => !document.querySelector('#ntDer .nt-av') && document.querySelector('[data-filtro=papelera]'));
     await a.click('[data-filtro=papelera]'); await a.click('[data-restaurar]'); await a.waitForFunction(() => /No hay notificaciones/.test(document.querySelector('#ntDer').textContent) || document.querySelector('.toast')); await a.click('[data-filtro=leidas]'); await a.waitForSelector('.nt-av');
     // si falla la conexión se puede reintentar
     await a.evaluate(() => { SS.api = (n, ...x) => n === 'avisos' ? Promise.reject(new Error('Sin conexión')) : window._api(n, ...x); SS.ir(); }); await a.waitForSelector('[data-reintentar]'); await a.evaluate(() => { SS.api = window._api; }); await a.click('[data-reintentar]'); await a.waitForSelector('.nt-av');
@@ -100,6 +116,28 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   await paso('usuario entra', async () => {
     await u.fill('[name=clave]', 'claveJuan123'); await u.click('button[type=submit]');
     await u.waitForSelector('#pSi'); await u.click('#pSi'); await u.waitForSelector('#ini .grilla');
+  });
+  await paso('usuario nuevo sin recibo: elige cómo empezar y pide su tabla', async () => {
+    const cx = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ['geolocation', 'notifications', 'camera'] }), w = await cx.newPage(); w.on('pageerror', e => errores.push('nuevo: ' + e.message));
+    await w.goto(B); await w.waitForSelector('#aReg');
+    await w.evaluate(() => SS.llamar('registrar', ['ana', 'claveAna1234', 'ana@gmail.com', true, 'Ana Ejemplo', 'av4', 'IX', 'Ejemplo Servicios']));
+    await a.evaluate(() => SS.api('adminResolverRegistro', 'ana', true)); await a.evaluate(() => SS.api('miEmpresa', 'Ejemplo Servicios').then(r => { SS.sesion.empresa = r.empresa; }));
+    await w.fill('[name=usuario]', 'ana'); await w.fill('[name=clave]', 'claveAna1234'); await w.click('button[type=submit]');
+    await w.waitForSelector('#pSi, .hb-ops'); if (await w.$('#pSi')) await w.click('#pSi'); await w.waitForSelector('.hb-ops'); await w.waitForTimeout(400); await foto(w, '07b-como-empezar');
+    await w.click('[data-ir=admin]'); await w.waitForSelector('.hb-pdf'); if (!await w.$eval('[data-ok]', x => x.disabled)) throw new Error('se puede enviar sin recibo');
+    // el recibo dice IX pero el básico es de la VI
+    await subirRecibo(w, '.hoja [data-pdf]', 'IX', 'VI', '17/02/2021 17/02/2021'); await w.waitForSelector('.hb-pdf.listo'); await w.waitForTimeout(300); await foto(w, '07c-pedir-tabla');
+    if (!/17\/02\/2021/.test(await w.$eval('.hb-leido', x => x.textContent))) throw new Error('no leyó la fecha de ingreso');
+    await w.click('.hoja [data-ok]'); await w.waitForFunction(() => !document.querySelector('.hoja'));
+    await w.goto(B + '#perfil'); await w.waitForFunction(() => /revisando/.test((document.querySelector('.hb-est') || {}).textContent)); await (await w.$('.mb-card')).scrollIntoViewIfNeeded(); await w.waitForTimeout(1700); await foto(w, '07d-perfil-pedir');
+    await w.goto(B + '#bonos'); await w.waitForSelector('.bn-ini [data-pedir]'); await w.waitForTimeout(1700); await foto(w, '07e-bonos-pedir');
+    await w.setViewportSize({ width: 1400, height: 900 }); await w.waitForTimeout(200); const an = await w.$$eval('.bn-ini > .c', x => x.map(c => { const r = c.getBoundingClientRect(); return [r.width / c.parentNode.parentNode.getBoundingClientRect().width, r.top]; }));
+    if (an.length !== 2 || an.some(x => x[0] < .45 || x[0] > .51) || an[1][1] <= an[0][1]) throw new Error('tarjetas de bonos: ' + JSON.stringify(an)); await foto(w, '07f-bonos-pedir-compu');
+    await a.goto(B + '#inicio'); await a.goto(B + '#admin-usuarios'); await a.click('[data-ua=revisar]'); await a.waitForSelector('.hb-res.ro'); await a.waitForTimeout(300); await foto(a, '07g-revisar-otra');
+    const r = await a.evaluate(() => [document.querySelector('.hoja [name=cat]').value, /Es el básico de la categoría VI, no de la IX/.test(document.querySelector('.hoja').textContent)].join()); if (r !== 'VI,true') throw new Error('categoría sugerida: ' + r);
+    await a.click('.hoja [data-no]'); await a.fill('[name=nota]', 'Mandá el último recibo'); await a.click('.hoja-velo:last-child [data-ok]'); await a.waitForFunction(() => !document.querySelector('.hoja'));
+    await w.goto(B + '#perfil'); await w.waitForFunction(() => /Mandá el último recibo/.test((document.querySelector('.hb-est') || {}).textContent)); await w.reload(); await w.waitForSelector('.mb-card'); await w.waitForTimeout(500); if (await w.$('.hb-ops')) throw new Error('vuelve a preguntar cómo empezar');
+    await cx.close(); await a.evaluate(() => SS.api('adminEstado', 'ana', false));
   });
   await paso('diagrama', async () => {
     await u.goto(B + '#diagrama'); await u.waitForSelector('[data-guardar]');
