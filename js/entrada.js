@@ -230,8 +230,11 @@
       <img class="casco" src="img/casco-neon.webp" alt="" style="width:80px;filter:grayscale(.6) drop-shadow(0 0 12px rgba(255,77,94,.4));animation:none">
       <h1 style="font-size:23px">No podés continuar desde este dispositivo</h1>
       <p class="lema">Para ingresar a la app es necesario aceptar sus permisos.${f.length ? `<br>Falta: <b>${esc(f.join(', '))}</b>` : ''}</p>
-      <details class="c" style="background:#0B120E"><summary style="cursor:pointer;font-weight:700">¿Cómo lo soluciono?</summary>
-        <p class="sub" style="margin:10px 0 0;line-height:1.5">En Android: mantené apretado el ícono de la app → Información → Permisos → Permitir.<br>En iPhone: Ajustes → Notificaciones → Spartan Salary → Permitir. La ubicación y la cámara, en Ajustes → Safari.<br>En la compu: tocá el candado al lado de la dirección → Permisos → Permitir.</p></details>
+      <details class="bq"><summary>¿Cómo lo soluciono?</summary>
+        <div><b>📱 Android</b><ol><li>Mantené apretado el ícono de la app y tocá <em>Información</em>.</li><li>Entrá en <em>Permisos</em>.</li><li>Permití notificaciones, ubicación y cámara.</li></ol></div>
+        <div><b>🍏 iPhone</b><ol><li>Notificaciones: <em>Ajustes → Notificaciones → Spartan Salary</em>.</li><li>Ubicación y cámara: <em>Ajustes → Safari</em>.</li></ol></div>
+        <div><b>💻 Compu</b><ol><li>Tocá el candado al lado de la dirección.</li><li>En <em>Permisos</em>, poné <em>Permitir</em> en los que falten.</li></ol></div>
+        <div><b>🔄 Que la app vuelva a preguntar</b><ol><li>En Chrome: <em>⋮ → Configuración → Configuración de sitios</em>.</li><li>Buscá spartansalary.github.io y tocá <em>Restablecer permisos</em>.</li><li>Cerrá la app y volvé a abrirla.</li></ol></div></details>
       <p style="text-align:center;margin:18px 0 6px;font-weight:700">¿Querés continuar o cerrar?</p>
       <div class="acciones"><button class="btn sec" id="bCerrar">Cerrar</button><button class="btn" id="bSeguir">Continuar</button></div>
       <p class="sub" style="text-align:center;margin-top:12px">Código de error: SS-301</p></div></div>`;

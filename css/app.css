@@ -1875,3 +1875,10 @@ html:not([data-acento]) #bnc .bn-cancelar { background: transparent; color: var(
 .pf-yo .acciones.al-pie { margin-top: 18px !important; }
 @media (max-width: 560px) { .mb-card .mb-t .mb-tr span:last-child:nth-child(odd) { grid-column: 1 / -1; } }
 .mb-card > .mb-pie { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 14px; } .mb-pie .btn { margin: 0 !important; }
+
+/* sin permisos: cómo solucionarlo, un bloque por equipo */
+.bq { border: 1px solid #3A2023; border-radius: 16px; background: #150B0C; padding: 14px 16px; }
+.bq summary { cursor: pointer; font-weight: 700; } .bq[open] summary { margin-bottom: 6px; }
+.bq div { padding: 13px 0; border-top: 1px solid #2A1719; } .bq div:last-child { padding-bottom: 2px; }
+.bq b { display: block; font-size: 14.5px; margin-bottom: 7px; }
+.bq ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13.5px; line-height: 1.45; color: #CDB9BB; } .bq li::marker { color: #FF1F2E; font-weight: 700; } .bq em { font-style: normal; font-weight: 600; color: #F6ECEC; }
