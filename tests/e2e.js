@@ -761,6 +761,24 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     const q = ['va|true|Quedó|Guardar|false', 'rojo va|true||Guardar|false', 'va|false|falló|Guardar|false', '|false|falta un dato|Guardar|false']; r.forEach((x, i) => { if (i === 1 ? !x.startsWith('rojo va|true|') : x !== q[i]) throw new Error('loader ' + i + ': ' + x); });
   });
 
+  await paso('calendario: mantener presionado un día, elegir varios y borrarlos', async () => {
+    await u.setViewportSize({ width: 390, height: 844 }); await u.goto(B + '#inicio');
+    const antes = await u.evaluate(async () => { for (const d of ['04', '05', '06', '07']) await SS.api('guardarDia', { fecha: '2025-03-' + d, turno: 'dia', clase: 'normal', lugar: 'Base', alojamiento: 'casa', tramos: [{ desde: '08:00', hasta: '16:00', tipo: 'trabajo' }], nota: '' });
+      const D = SS.D(), r = await SS.api('mes', '2025-03'); D.dias = D.dias.filter(d => !/^2025-03/.test(d.fecha)).concat(r.dias); SS.estado.mes = '2025-03'; SS.estado.diaSel = ''; return r.dias.length; });
+    if (antes !== 4) throw new Error('no cargó los 4 días: ' + antes);
+    await u.goto(B + '#calendario'); const c = d => `.cal [data-f="2025-03-${d}"]`; await u.waitForSelector(c('04'));
+    const largo = async (d, ms, mv) => { const q = await (await u.$(c(d))).boundingBox(); await u.mouse.move(q.x + 15, q.y + 20); await u.mouse.down(); if (mv) await u.mouse.move(q.x + 15, q.y + 60); await u.waitForTimeout(ms); await u.mouse.up(); };
+    await largo('04', 600, true); if (await u.$('.cal.eligiendo')) throw new Error('arrastrar no es mantener presionado');
+    await largo('04', 600); if (!await u.$('.cal.eligiendo ' + c('04').slice(5) + '.eleg')) throw new Error('no entró a elegir'); if (await u.$('.cal .eleg.sel')) throw new Error('abrió el día');
+    await u.click(c('05')); await u.click(c('06')); await u.click(c('06')); await u.click(c('10')); await u.click(c('06'));
+    if (await u.textContent('.cal-sel b') !== '3 días elegidos') throw new Error('cuenta: ' + await u.textContent('.cal-sel b'));
+    await foto(u, '73-calendario-elegir'); await u.click('[data-sel-borrar]'); await u.waitForSelector('.hoja'); if (!/los días 4, 5 y 6 de marzo/.test(await u.textContent('.hoja'))) throw new Error('pregunta: ' + await u.textContent('.hoja'));
+    await foto(u, '74-calendario-confirmar'); await u.click('.hoja [data-r="1"]'); await u.waitForFunction(() => !SS.D().dias.some(d => /^2025-03-0[456]/.test(d.fecha)) && !document.querySelector('.cal.eligiendo'), null, { timeout: 15000 });
+    const q = await u.evaluate(async () => (await SS.api('mes', '2025-03')).dias.map(d => d.fecha).join()); if (q !== '2025-03-07') throw new Error('quedó: ' + q);
+    await u.waitForFunction(() => !document.querySelector('#centro')); await u.click('[data-elegir]'); await u.click('[data-sel-todos]'); if (await u.textContent('.cal-sel b') !== '1 día elegido') throw new Error('todos'); await u.keyboard.press('Escape'); if (await u.$('.cal.eligiendo')) throw new Error('Escape');
+    await u.click(c('07')); if (!await u.$(c('07') + '.sel')) throw new Error('después no abre el día'); await u.evaluate(async () => { await SS.api('borrarDia', '2025-03-07'); SS.D().dias = SS.D().dias.filter(d => !/^2025-03/.test(d.fecha)); SS.estado.mes = ''; SS.estado.diaSel = ''; });
+  });
+
   await paso('permisos obligatorios: sin el apartado de ubicación, y si falta uno la app no abre', async () => {
     G.__.establecerUsuario_('permisos', 'claveSegura1', 'usuario'); const x = await nuevo();
     await x.addInitScript(() => {

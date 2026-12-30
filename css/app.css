@@ -1882,3 +1882,16 @@ html:not([data-acento]) #bnc .bn-cancelar { background: transparent; color: var(
 .bq div { padding: 13px 0; border-top: 1px solid #2A1719; } .bq div:last-child { padding-bottom: 2px; }
 .bq b { display: block; font-size: 14.5px; margin-bottom: 7px; }
 .bq ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13.5px; line-height: 1.45; color: #CDB9BB; } .bq li::marker { color: #FF1F2E; font-weight: 700; } .bq em { font-style: normal; font-weight: 600; color: #F6ECEC; }
+
+/* calendario: elegir varios días para borrarlos */
+.cal [data-f] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+.cal-ay { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; font-size: 13px; line-height: 1.4; color: var(--tx3); } .cal-ay[hidden], .cal-sel[hidden] { display: none; } .cal-ay .btn { flex: none; margin: 0; }
+.cal-sel { position: sticky; bottom: 14px; z-index: 5; display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 10px 12px; border-radius: 16px; background: var(--s3); border: 1px solid var(--line2); box-shadow: 0 10px 28px rgba(0, 0, 0, .35); }
+.cal-sel b { flex: 1; min-width: 0; font-size: 14.5px; } .cal-sel .btn { flex: none; margin: 0; display: inline-flex; align-items: center; gap: 6px; } .cal-sel svg { width: 15px; height: 15px; } .cal-sel .btn:disabled { opacity: .45; }
+.cal.eligiendo .sin-carga { opacity: .35; } .cal.eligiendo .sel:not(.eleg) { box-shadow: none; }
+.cal.eligiendo .eleg, .cal.eligiendo .hoy.eleg { box-shadow: 0 0 0 2px var(--s2), 0 0 0 4px var(--bad); z-index: 1; }
+.cal.eligiendo .eleg > .cn::after { content: "✓"; display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; margin-left: 4px; border-radius: 50%; background: var(--bad); color: #fff; font-size: 11px; font-weight: 800; vertical-align: 1px; }
+@media (max-width: 1023px) { .cal-sel { bottom: calc(84px + env(safe-area-inset-bottom)); flex-wrap: wrap; } .cal-sel b { flex: 1 0 100%; text-align: center; } .cal-sel .btn { flex: 1; justify-content: center; }
+  .cal.eligiendo .eleg > .cn::after { position: absolute; top: -5px; right: -5px; margin: 0; z-index: 2; } .cal.eligiendo .eleg .ci { visibility: hidden; } }
+/* el aviso de abajo aparece ya centrado (la animación común lo corría a la derecha un instante) */
+.toast { animation-name: subeCentro; } @keyframes subeCentro { from { transform: translate(-50%, 30px); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }

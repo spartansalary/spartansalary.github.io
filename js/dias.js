@@ -106,6 +106,8 @@
     const pintarTodo = () => {
       cont.innerHTML = `${web ? `<div class="rc-barra cal-barra">${SS.mesbarHTML(mes)}${leyendaW}</div>` : ''}<div class="grilla par">
         <section class="c g6 cal-w${web ? '' : ' cal-m'}" aria-label="Calendario"><div class="cal" role="grid">${celdas()}</div>
+          ${haySel ? `<div class="cal-ay"><span>Mantené presionado un día para elegir varios y borrarlos</span><button type="button" class="btn sec chico" data-elegir>Elegir días</button></div>
+          <div class="cal-sel" role="toolbar" aria-label="Días elegidos" hidden><b aria-live="polite"></b><button type="button" class="btn sec chico" data-sel-todos>Todos</button><button type="button" class="btn sec chico" data-sel-no>Cancelar</button><button type="button" class="btn chico peligro" data-sel-borrar>${SS.ic.basura} Borrar</button></div>` : ''}
           ${conteoW}
           ${web ? '' : leyendaW.replace('class="ley-w"', 'class="ley-w ley-m"')}</section>
         <section class="c g6" aria-live="polite"><div class="segs pestanas" role="tablist">
@@ -113,15 +115,62 @@
             <button class="seg${vista === 'mes' ? ' on' : ''}" data-vista="mes" role="tab" aria-selected="${vista === 'mes'}">Resumen del mes</button></div>
           <div style="margin-top:14px">${vista === 'dia' && sel ? panelDia() : panelMes()}</div></section></div>`;
     };
+    // ----- elegir varios días (mantener presionado, o el botón) para borrar lo que tienen cargado -----
+    const cargados = Object.keys(reg).filter(f => f.slice(0, 7) === mes).sort(), haySel = cargados.length > 0, eleg = new Set();
+    let eligiendo = false, tLargo = 0, origen = null, comerClick = false;
+    const pintarSel = () => {
+      const c = cont.querySelector('.cal'), bar = cont.querySelector('.cal-sel'); if (!c || !bar) return;
+      c.classList.toggle('eligiendo', eligiendo); bar.hidden = !eligiendo; cont.querySelector('.cal-ay').hidden = eligiendo;
+      c.querySelectorAll('[data-f]').forEach(b => { const si = eleg.has(b.dataset.f); b.classList.toggle('eleg', si); b.classList.toggle('sin-carga', !reg[b.dataset.f]); b.setAttribute('aria-pressed', eligiendo ? si : b.dataset.f === sel); });
+      bar.querySelector('b').textContent = !eleg.size ? 'Tocá los días a borrar' : eleg.size === 1 ? '1 día elegido' : eleg.size + ' días elegidos';
+      bar.querySelector('[data-sel-borrar]').disabled = !eleg.size;
+      bar.querySelector('[data-sel-todos]').textContent = eleg.size === cargados.length ? 'Ninguno' : 'Todos';
+    };
+    const elegir = f => { if (!reg[f]) return SS.toast('El ' + fechaCorta(f).slice(0, 5) + ' no tiene nada cargado'); if (!eleg.delete(f)) eleg.add(f); pintarSel(); };
+    const dejar = () => { eligiendo = false; eleg.clear(); pintarSel(); };
+    const cortar = () => { clearTimeout(tLargo); origen = null; };
+    cont.onpointerdown = e => {
+      comerClick = false; cortar();
+      const b = e.target.closest('.cal [data-f]'); if (!b || !haySel || eligiendo || e.button) return;
+      origen = { x: e.clientX, y: e.clientY };
+      tLargo = setTimeout(() => { origen = null; comerClick = true; eligiendo = true; try { if (SS.pref.vibrar) navigator.vibrate(30); } catch (_) { } pintarSel(); elegir(b.dataset.f); }, 450);
+    };
+    cont.onpointermove = e => { if (origen && Math.hypot(e.clientX - origen.x, e.clientY - origen.y) > 10) cortar(); };
+    cont.onpointerup = cont.onpointercancel = cont.onpointerleave = cortar;
+    cont.oncontextmenu = e => { if (e.pointerType !== 'mouse' && e.target.closest('.cal [data-f]')) e.preventDefault(); };   // el menú del celular al mantener presionado
+    const tecla = e => { if (!cont.isConnected) return document.removeEventListener('keydown', tecla); if (e.key === 'Escape' && eligiendo && !document.querySelector('.hoja')) dejar(); };
+    if (SS.estado.teclaCal) document.removeEventListener('keydown', SS.estado.teclaCal);
+    SS.estado.teclaCal = tecla; document.addEventListener('keydown', tecla);
+    const borrarElegidos = async boton => {
+      const ls = [...eleg].sort(), num = ls.map(f => Number(f.slice(8))), uno = ls.length === 1;
+      const cuales = uno ? num[0] : num.slice(0, -1).join(', ') + ' y ' + num[num.length - 1];
+      if (!await SS.confirmar(uno ? 'Borrar 1 día' : 'Borrar ' + ls.length + ' días', `Se borra lo que cargaste ${uno ? 'el día' : 'los días'} ${cuales} de ${nombreMes(mes).toLowerCase()}. Tu diagrama no cambia.`, 'Borrar', true)) return;
+      const D2 = SS.D(); let n = 0;
+      await SS.conBoton(boton, async () => {
+        for (const f of ls) {
+          if (!uno) SS.avance('Borrando ' + (n + 1) + ' de ' + ls.length + '…');
+          try { await SS.api('borrarDia', f); } catch (x) { if (n) x.message = 'Se borraron ' + n + ' de ' + ls.length + ' días. ' + x.message; throw x; }
+          n++; D2.dias = (D2.dias || []).filter(d => d.fecha !== f); eleg.delete(f);
+        }
+        SS.toast(uno ? 'Día borrado' : ls.length + ' días borrados');
+      }, 'rojo');
+      if (cont.isConnected && n) pintarCal(cont, mes);
+    };
     pintarTodo();
     cont.onclick = async e => {
       const b = e.target.closest('[data-f]');
+      if (comerClick) { comerClick = false; if (b) return; }   // el toque con el que se mantuvo presionado
+      if (e.target.closest('[data-elegir]')) { eligiendo = true; return pintarSel(); }
+      if (e.target.closest('[data-sel-no]')) return dejar();
+      if (e.target.closest('[data-sel-todos]')) { if (eleg.size === cargados.length) eleg.clear(); else cargados.forEach(f => eleg.add(f)); return pintarSel(); }
+      const sb = e.target.closest('[data-sel-borrar]'); if (sb) return borrarElegidos(sb);
+      if (b && eligiendo) return elegir(b.dataset.f);
       if (b) {
         sel = b.dataset.f; SS.estado.diaSel = sel; vista = 'dia'; pintarTodo();
         if (!matchMedia('(min-width: 1024px)').matches) { const s = cont.querySelector('[aria-live]'); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
         return;
       }
-      const vb = e.target.closest('[data-vista]'); if (vb) { vista = vb.dataset.vista; pintarTodo(); return; }
+      const vb = e.target.closest('[data-vista]'); if (vb) { vista = vb.dataset.vista; pintarTodo(); if (eligiendo) pintarSel(); return; }
       if (e.target.closest('[data-nuevo-fer]')) return nuevoFeriado(mes);
       const mf = e.target.closest('[data-feriado]');
       if (mf) {
