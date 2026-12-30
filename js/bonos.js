@@ -417,6 +417,8 @@
           <div class="bn-ley" role="group" aria-label="Resaltar según de dónde sale el dato"><span>Tocá para resaltar:</span>${Object.keys(ORIGEN).map(k => `<button type="button" class="o-${k}${foco === k ? ' on' : ''}" data-foco="${k}" aria-pressed="${foco === k}"><i></i>${k === 'r' ? 'Figura en el recibo' : k === 'd' ? 'Deducido por la app' : 'Cargado por vos'}</button>`).join('')}</div>
           ${fs.map(f => f.tipo ? montaje(f) : productividad(f, filas.indexOf(f))).join('')}<div class="bn-pie">${fs.some(f => f.editar) ? `<button type="button" class="btn sec chico" data-cancelar="${m}">Cancelar</button>` : fs.some(f => f.est && f.ya) ? `<button type="button" class="btn sec chico" data-cambiar="${filas.indexOf(fs.find(f => f.est && f.ya))}">Cambiar</button>` : ''}${fs.some(pendiente) ? `<button type="button" class="btn chico" data-ok="${m}">Guardar ${esc(nombreMes(m).split(' ')[0].toLowerCase())}</button>` : fs.every(f => f.ya) ? '<span class="bn-listo">✓ Guardado</span>' : '<span class="sub">Sin explicar</span>'}</div></section></div>`;
     };
+    // el signo $ no se separa del número al cortar el renglón
+    const pegar = h => h.replace(/\$ (?=\d)/g, '$$\u00a0');
     const pintar = () => {
       const tt = abierto ? ['Bonos de ' + nombreMes(abierto).toLowerCase(), 'De dónde sale cada peso'] : ['Mis bonos cobrados', 'De qué salió cada bono de tus recibos'];
       document.querySelectorAll('.cab-t').forEach(x => { const a = x.querySelector('b'), b = x.querySelector('small'); if (a) a.textContent = tt[0]; if (b) b.textContent = tt[1]; });
@@ -425,14 +427,14 @@
       const tp = sum(pr, f => f.c.monto), tm = sum(mo, f => f.c.monto), hs = sum(pr, f => f.est ? sum(f.partes, x => x.on && x.r ? x.r.cantidad : 0) : (f.ops[0] || (f.guardado || [])[0] || { cantidad: 0 }).cantidad);
       const meses = [...new Set(filas.map(f => f.mes))], max = Math.max(...meses.map(m => sum(filas.filter(f => f.mes === m), f => f.c.monto)));
       const kpi = (k, val, s) => `<section class="c kpi"><span class="k">${k}</span><div class="kv num">${val}</div><div class="ks">${s}</div></section>`;
-      if (abierto) { cont.innerHTML = detalle(abierto, meses); return; }
+      if (abierto) { cont.innerHTML = pegar(detalle(abierto, meses)); return; }
       const conPend = new Set(pend.map(f => f.mes)).size;
-      cont.innerHTML = `<div class="bn-top">${volver}${sin ? `<span class="sub">${sin} sin explicar: no se ${sin === 1 ? 'guarda' : 'guardan'}.</span>` : ''}${conPend || agregar.length ? `<button class="btn chico" data-ok>${conPend > 1 ? 'Guardar los ' + conPend + ' meses' : conPend ? 'Guardar el mes que falta' : 'Guardar las tablas'}</button>` : '<span class="sub bn-listo">✓ Todo guardado</span>'}</div>
+      cont.innerHTML = pegar(`<div class="bn-top">${volver}${sin ? `<span class="sub">${sin} sin explicar: no se ${sin === 1 ? 'guarda' : 'guardan'}.</span>` : ''}${conPend || agregar.length ? `<button class="btn chico" data-ok>${conPend > 1 ? 'Guardar los ' + conPend + ' meses' : conPend ? 'Guardar el mes que falta' : 'Guardar las tablas'}</button>` : '<span class="sub bn-listo">✓ Todo guardado</span>'}</div>
         <div class="bn-kpis">${kpi('Total en bonos', fmtPesos(tp + tm), 'En ' + meses.length + (meses.length === 1 ? ' mes' : ' meses') + ' · bruto')}${kpi('Productividad', fmtPesos(tp), pr.length + (pr.length === 1 ? ' bono' : ' bonos'))}${kpi('Montaje / desmontaje', fmtPesos(tm), mo.length + (mo.length === 1 ? ' bono' : ' bonos'))}${porEtapa ? kpi('Etapas cobradas', n1(hs), hs ? 'A ' + fmtPesos(tp / hs) + ' cada una en promedio' : 'Sin etapas') : kpi('Horas de bombeo', n1(hs) + ' h', hs ? 'A ' + fmtPesos(tp / hs) + ' por hora en promedio' : 'Sin horas')}</div>
         <div class="bn-lista">${meses.map(m => { const fs = filas.filter(f => f.mes === m), t = sum(fs, f => f.c.monto), falta = fs.some(pendiente); return `<section class="c bn-tj" data-ver="${m}"><div class="bn-cab"><div><h3>${esc(nombreMes(m))}</h3><span class="sub">Cobrado en ${cobradoEn(m)}</span></div><b class="num bn-tt">${fmtPesos(t)}</b></div>
           <div class="bn-bar"><i style="width:${Math.max(1, Math.round(t / max * 100))}%"></i></div>
           ${fs.map(f => `<div class="bn-tb"><div class="bn-st"><b>${f.tipo ? 'Montaje / desmontaje' : 'Productividad'}</b>${f.tipo ? estadoMontaje(f) : estadoDe(f)}<b class="num bn-m">${fmtPesos(f.c.monto)}</b></div>${(ds => ds.length ? `<div class="bn-ds">${ds.map(([k, x]) => `<div><small>${k}</small><b class="num">${esc(x)}</b></div>`).join('')}</div>` : '')(datosDe(f))}</div>`).join('')}
-          <div class="bn-pie">${falta ? '<span class="bn-falta">Falta guardar</span>' : ''}<button type="button" class="btn sec chico" data-ver="${m}" aria-label="Ver detalle de ${esc(nombreMes(m).toLowerCase())}">Ver detalle ›</button></div></section>`; }).join('')}</div>`;
+          <div class="bn-pie">${falta ? '<span class="bn-falta">Falta guardar</span>' : ''}<button type="button" class="btn sec chico" data-ver="${m}" aria-label="Ver detalle de ${esc(nombreMes(m).toLowerCase())}">Ver detalle ›</button></div></section>`; }).join('')}</div>`);
     };
     pintar();
     const repintar = () => {
@@ -445,7 +447,7 @@
     const tocar = f => f.partes.forEach(y => { if (y.suave) { y.prom = 0; y.suave = false; } });
     // mientras se mueve la barra solo cambian los resultados, así no se corta el arrastre
     const enVivo = (f, i, activo) => {
-      const viva = cont.querySelector(`[data-sec="${i}"]`), t = document.createElement('div'); t.innerHTML = productividad(f, i);
+      const viva = cont.querySelector(`[data-sec="${i}"]`), t = document.createElement('div'); t.innerHTML = pegar(productividad(f, i));
       viva.querySelectorAll('[data-res]').forEach(x => { const n = t.querySelector(`[data-res="${x.dataset.res}"]`); if (n) x.innerHTML = n.innerHTML; });
       ['rg', 'prom'].forEach(k => viva.querySelectorAll(`[data-${k}]`).forEach(x => { const n = t.querySelector(`[data-${k}="${x.dataset[k]}"]`); if (n && x !== activo) x.value = n.getAttribute('value'); }));
     };

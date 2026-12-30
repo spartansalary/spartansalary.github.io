@@ -1707,3 +1707,28 @@ a.bn-d { text-decoration: none; } a.bn-d.vacio { cursor: pointer; }
 @media (min-width: 1250px) { .bn-dos { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 28px; align-items: start; } .bn-dos > div:last-child > .bn-tit { margin-top: 16px; } }
 @media (max-width: 340px) { .contador { zoom: .84; } }
 @media (max-width: 420px) { .ley-w.ley-rep { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); } }
+/* bonos: letra grande. Nada por debajo de 14 px */
+#bnc .kpi .k { font-size: 14px; letter-spacing: .02em; } #bnc .bn-kpis .kv { font-size: 28px; } #bnc .kpi .ks { font-size: 15px; } #bnc .bn-top { font-size: 16px; } #bnc .bn-top .btn, #bnc .btn.chico { font-size: 16px; min-height: 46px; padding: 0 18px; } #bnc .bn-top .sub, #bnc .bn-listo { font-size: 16px; }
+#bnc .bn-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; } #bnc .bn-tj { padding: 22px 24px; }
+#bnc .bn-tj h3 { font-size: 25px; } #bnc .bn-tj .bn-cab .sub { font-size: 16px; } #bnc .bn-tj .bn-tt { font-size: 29px; } #bnc .bn-bar { height: 8px; }
+#bnc .bn-tj .bn-st { font-size: 19px; } #bnc .bn-est { font-size: 14px; padding: 3px 11px; border-radius: 12px; } #bnc .bn-ds { gap: 12px; margin-top: 12px; } #bnc .bn-ds small { font-size: 15px; } #bnc .bn-ds b { font-size: 19px; } #bnc .bn-falta { font-size: 15px; }
+#bnc .bn-det .bn-cab h3 { font-size: 32px; } #bnc .bn-det .bn-cab .sub { font-size: 17px; } #bnc .bn-det .bn-tot b { font-size: 36px; } #bnc .bn-det .bn-tot a { font-size: 17px; }
+#bnc .bn-frase { font-size: 21px; } #bnc .bn-como { font-size: 18px; } #bnc .bn-ley { font-size: 16px; } #bnc .bn-ley button { min-height: 42px; padding: 0 16px; border-radius: 21px; }
+#bnc .bn-det .bn-st { font-size: 24px; } #bnc .bn-det .bn-est { font-size: 16px; } #bnc .bn-det .bn-tit { font-size: 20px; } #bnc .bn-det .bn-tit small { font-size: 16px; }
+#bnc .bn-pasos { font-size: 19px; } #bnc .bn-pasos li { grid-template-columns: 34px minmax(0, 1fr); gap: 13px; } #bnc .bn-pasos li::before { width: 34px; height: 34px; font-size: 17px; }
+#bnc .bn-d { padding: 14px 16px; } #bnc .bn-d em { font-size: 14px; } #bnc .bn-d span { font-size: 16px; } #bnc .bn-d b { font-size: 26px; } #bnc .bn-d small { font-size: 15px; } #bnc .bn-d.vacio b { font-size: 18px; }
+#bnc .bn-tr small { font-size: 15px; } #bnc .bn-tr b { font-size: 19px; } #bnc .bn-tr div, #bnc .bn-tr button { padding: 10px 4px; } #bnc .bn-det .bn-parte { padding: 20px; }
+#bnc .bn-lugs, #bnc .bn-ph, #bnc .bn-hs, #bnc .bn-cu { font-size: 18px; } #bnc .bn-lug small { font-size: 16px; } #bnc .bn-ph small { font-size: 16px; } #bnc .chip { font-size: 17px; min-height: 44px; min-width: 48px; padding: 0 15px; border-radius: 22px; justify-content: center; } #bnc .bn-hs .in { width: 104px; font-size: 19px; }
+#bnc .bn-cta { font-size: 21px; } #bnc .bn-dice, #bnc .bn-nota, #bnc .bn-ojo, #bnc .bn-info { font-size: 17px; line-height: 1.5; }
+@media (max-width: 1100px) { #bnc .bn-lista { grid-template-columns: 1fr; } }
+@media (min-width: 761px) and (max-width: 1500px) { #bnc .bn-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1250px) and (max-width: 1599px) { #bnc .bn-dos { grid-template-columns: 1fr; gap: 6px; } }
+@media (max-width: 760px) {
+  #bnc .bn-kpis .kv { font-size: 21px; } #bnc .kpi .ks { font-size: 14.5px; } #bnc .bn-tj { padding: 18px 16px; } #bnc .bn-tj h3 { font-size: 22px; } #bnc .bn-tj .bn-tt { font-size: 24px; } #bnc .bn-tj .bn-st { font-size: 18px; }
+  #bnc .bn-ds { grid-template-columns: repeat(2, minmax(0, 1fr)); } #bnc .bn-tj .bn-pie .btn { width: 100%; min-height: 50px; font-size: 17px; }
+  #bnc .bn-det .bn-mes { padding: 18px 14px; } #bnc .bn-det .bn-parte { padding: 14px 11px; } #bnc .bn-det .bn-cab h3 { font-size: 25px; } #bnc .bn-det .bn-tot b { font-size: 26px; } #bnc .bn-frase { font-size: 19px; } #bnc .bn-det .bn-st { font-size: 21px; }
+  #bnc .bn-pasos { font-size: 18px; } #bnc .bn-d { padding: 12px 12px; } #bnc .bn-d b { font-size: 22px; overflow-wrap: anywhere; } #bnc .bn-d span { font-size: 15.5px; } #bnc .bn-tr b { font-size: 17px; } #bnc .bn-tr small { font-size: 14px; } #bnc .bn-nav .btn { padding: 0 13px; }
+}
+/* Mi perfil · Mis bonos */
+.mb-card .mb-f > div > b, .mb-auto > b { font-size: 18px; } .mb-card .mb-f > div > small, .mb-auto > p { font-size: 15.5px; } .mb-card .mb-tr small { font-size: 14px; } .mb-card .mb-tr b { font-size: 17px; }
+@media (max-width: 400px) { #bnc .bn-tr div, #bnc .bn-tr button { padding: 10px 0; } #bnc .bn-tr:not(.mon) small { white-space: nowrap; letter-spacing: -.45px; } }
