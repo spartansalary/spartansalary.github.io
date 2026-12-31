@@ -76,6 +76,7 @@
       if (recordar && s.dispositivo) localStorage.setItem(DISP, s.dispositivo);
     } catch (_) { }
     if (recordar && s.dispositivo) SS.recordarCuenta(s, ant);
+    else { const l = SS.cuentas(), c = l.find(x => x.u === s.usuario); if (c && c.img !== (s.imagen || '')) { c.img = s.imagen || ''; guardarCuentas(l); } }   // cambió la foto: también en el ingreso
   };
   // cuentas guardadas en este dispositivo ("Tocá tu cuenta para entrar", como Finance)
   const CTAS = 'ss_cuentas';

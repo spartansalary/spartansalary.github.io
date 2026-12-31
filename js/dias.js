@@ -19,7 +19,9 @@
   function pintarCal(cont, mes) {
     const D = SS.D(), hoy = hoyISO();
     const calc = SS.calcularMes(mes), clas = calc.dias, L = calc.liquidacion;
-    const porFecha = {}; clas.forEach(d => porFecha[d.fecha] = d);
+    const porFecha = {}, sueldoDe = {}; clas.forEach(d => { porFecha[d.fecha] = d; sueldoDe[d.fecha] = calc.sueldo; });
+    // si el recibo va del 16 al 15, los días que siguen al corte entran en el recibo siguiente: se muestran igual, con los valores de ese recibo
+    if ((D.dias || []).some(d => d.fecha.slice(0, 7) === mes && !porFecha[d.fecha])) { const sg = SS.calcularMes(SS.masMeses(mes, 1)); sg.dias.forEach(d => { if (d.fecha.slice(0, 7) === mes && !porFecha[d.fecha]) { porFecha[d.fecha] = d; sueldoDe[d.fecha] = sg.sueldo; } }); }
     const reg = {}; (D.dias || []).forEach(d => reg[d.fecha] = d);
     let sel = SS.estado.diaSel && SS.estado.diaSel.slice(0, 7) === mes ? SS.estado.diaSel : '';
     let vista = sel ? 'dia' : 'mes';
@@ -91,7 +93,7 @@
     const panelDia = () => {
       const f = sel, r = reg[f], c = porFecha[f], t = SS.tipoDia(f), fer = SS.feriadoDe(f), vac = SS.vacacionesEn(f);
       const estado = vac ? 'De vacaciones' : t ? (t.tipo === 'franco' ? 'Franco según tu diagrama' : 'Turno ' + ({ dia: 'día', noche: 'noche', base: 'base' }[t.turno]) + ' · día ' + t.diaDelBloque + ' de ' + t.largo) : 'Sin diagrama';
-      const det = c && c.total ? detalleLiquidacion(c, calc.sueldo) : null;
+      const det = c && c.total ? detalleLiquidacion(c, sueldoDe[f]) : null;
       return `<div class="dia-cab"><div><b class="h" style="font-size:20px">${esc(fechaLarga(f))}</b><br><span class="sub">${esc(estado)}</span></div>
           <div class="dia-lugar">${r && r.lugar ? `<small class="k">${r.clase === 'licencia' ? 'Licencia' : 'Lugar'}</small><b class="h">${esc(r.lugar)}</b>` : ''}${fer ? `<span class="tag n">Feriado</span>` : ''}</div></div>
         ${fer ? `<p class="sub" style="margin:6px 0 0">📅 ${esc(fer.nombre)}</p>` : ''}
@@ -103,19 +105,9 @@
         ${r && r.nota ? `<p class="sub">📝 ${esc(r.nota)}</p>` : ''}
         <div class="acciones"><button class="btn sec" data-feriado="${f}">${fer ? 'Quitar feriado' : 'Marcar<span class="solo-web"> como</span> feriado'}</button><a class="btn" href="#cargar?f=${f}">${r ? 'Editar día' : 'Cargar día'}</a></div>`;
     };
-    /** En el celular, debajo del calendario: cuánto suma el día tocado, sin bajar ni entrar a editar. */
-    const fichaDia = () => {
-      if (web || !sel) return '';
-      const c = porFecha[sel], r = reg[sel], fer = SS.feriadoDe(sel);
-      return `<div class="cal-dia" aria-live="polite"><div class="cd-t"><b class="h">${esc(fechaLarga(sel))}</b>${fer ? '<span class="tag n">Feriado</span>' : ''}</div>
-        ${c && c.total ? `<div class="dia-total"><span class="k">Este día suma</span><b class="h num">${SS.fmtPesos(detalleLiquidacion(c, calc.sueldo, true))}</b><small class="sub">además del básico · valor hora ${SS.fmtPesos(SSMotor.valorHora(calc.sueldo), true)}</small></div>
-          <div class="mini mini-r">${[['', c.normales, 'normales'], ['m50', c.e50 + c.e50n, 'al 50%'], ['m100', c.e100 + c.e100n, 'al 100%'], ['mnoc', c.e50n + c.e100n, 'nocturnas']].map(([k, x, n]) => `<div class="${k}"><b class="num">${SS.fmtN(x)}</b><small>${n}</small></div>`).join('')}</div>`
-          : '<p class="sub" style="text-align:center;margin:10px 0">No cargaste horas este día.</p>'}
-        <div class="acciones">${c && c.total ? '<button type="button" class="btn sec" data-ver-det>Ver detalle</button>' : ''}<a class="btn" href="#cargar?f=${sel}">${r ? 'Editar día' : 'Cargar día'}</a></div></div>`;
-    };
     const pintarTodo = () => {
       cont.innerHTML = `${web ? `<div class="rc-barra cal-barra">${SS.mesbarHTML(mes)}${leyendaW}</div>` : ''}<div class="grilla par">
-        <section class="c g6 cal-w${web ? '' : ' cal-m'}" aria-label="Calendario"><div class="cal" role="grid">${celdas()}</div>${fichaDia()}
+        <section class="c g6 cal-w${web ? '' : ' cal-m'}" aria-label="Calendario"><div class="cal" role="grid">${celdas()}</div>
           ${haySel ? `<div class="cal-ay"><span>Mantené presionado un día para elegir varios y borrarlos</span><button type="button" class="btn sec chico" data-elegir>Elegir días</button></div>
           <div class="cal-sel" role="toolbar" aria-label="Días elegidos" hidden><b aria-live="polite"></b><button type="button" class="btn sec chico" data-sel-todos>Todos</button><button type="button" class="btn sec chico" data-sel-no>Cancelar</button><button type="button" class="btn chico peligro" data-sel-borrar>${SS.ic.basura} Borrar</button></div>` : ''}
           ${conteoW}
@@ -177,10 +169,9 @@
       if (b && eligiendo) return elegir(b.dataset.f);
       if (b) {
         sel = b.dataset.f; SS.estado.diaSel = sel; vista = 'dia'; pintarTodo();
-        if (!matchMedia('(min-width: 1024px)').matches) { const s = cont.querySelector('.cal-dia'); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+        if (!matchMedia('(min-width: 1024px)').matches) { const s = cont.querySelector('section[aria-live]'); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
         return;
       }
-      if (e.target.closest('[data-ver-det]')) { const s = cont.querySelector('section[aria-live]'); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
       const vb = e.target.closest('[data-vista]'); if (vb) { vista = vb.dataset.vista; pintarTodo(); if (eligiendo) pintarSel(); return; }
       if (e.target.closest('[data-nuevo-fer]')) return nuevoFeriado(mes);
       const mf = e.target.closest('[data-feriado]');
@@ -234,7 +225,7 @@
     return `<div class="lt" aria-hidden="true">${noche}${fin > 1440 ? `<i class="lt-24" style="left:${pos(1440)}"><em>00 h</em></i>` : ''}${bloques}</div><div class="lt-esc">${marcas}</div>`;
   }
   /** Tabla de lo que se cobra por un día clasificado, al valor hora del mes. */
-  function detalleLiquidacion(c, sueldo, solo) {
+  function detalleLiquidacion(c, sueldo) {
     const vh = SSMotor.valorHora(sueldo), C = SSMotor.COEF;
     const filas = [];
     const f = (n, h, coef, m, cls) => filas.push(`<tr${cls ? ` class="${cls}"` : ''}><td>${n}</td><td class="d">${h == null ? '' : SS.fmtN(h)}</td><td class="d">${coef || ''}</td><td class="d">${m == null ? '<span class="sub">en el básico</span>' : SS.fmtPesos(m)}</td></tr>`);
@@ -246,7 +237,6 @@
     let vi = 0; const viSinValor = [];
     Object.keys(VI_NOM).forEach(k => { if (c.viandas[k]) { const m = (sueldo.viandas || {})[k] || 0; vi += m; if (!m) viSinValor.push(VI_NOM[k]); f(VI_NOM[k], null, '', m || null); if (!m) filas[filas.length - 1] = filas[filas.length - 1].replace('<span class="sub">en el básico</span>', '<span class="tag r">sin valor</span>'); } });
     const tot = ext + des + vi;
-    if (solo) return tot;
     return `<div class="dia-total"><span class="k">Este día suma</span><b class="h num">${SS.fmtPesos(tot)}</b><small class="sub">además del básico · valor hora ${SS.fmtPesos(vh, true)}</small></div>
       <div class="scrollx"><table class="tabla"><thead><tr><th>Concepto</th><th class="d">Horas</th><th class="d">Coef.</th><th class="d">Importe</th></tr></thead><tbody>${filas.join('')}
       <tr class="tot"><td><b>Total del día</b></td><td class="d"><b>${SS.fmtN(c.total + (c.descanso50 || 0))}</b></td><td></td><td class="d"><b>${SS.fmtPesos(tot)}</b></td></tr></tbody></table></div>

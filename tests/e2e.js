@@ -495,9 +495,13 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await u.goto(B + '#calendario'); await u.waitForSelector('.cal-m .cal'); await u.waitForTimeout(300); await foto(u, '53-calendario-movil');
     // tocar un día muestra cuánto suma, debajo del calendario y a la vista, sin entrar a editar
     const f = await u.evaluate(() => { const d = SS.D().dias.filter(d => (d.tramos || []).some(t => t.tipo !== 'casa') && document.querySelector('.cal [data-f="' + d.fecha + '"]')); return d.length ? d[d.length - 1].fecha : ''; });
-    if (!f) throw new Error('no hay días con horas a la vista'); await u.click(`.cal [data-f="${f}"]`); await u.waitForSelector('.cal-dia .dia-total'); await u.waitForTimeout(700); await foto(u, '53a-calendario-dia');
-    const cd = await u.$eval('.cal-dia .dia-total', x => ({ t: x.textContent, y: x.getBoundingClientRect() })); if (!/Este día suma\s*\$/.test(cd.t)) throw new Error('valor del día: ' + cd.t); if (cd.y.top < 0 || cd.y.bottom > 844) throw new Error('no queda a la vista ' + JSON.stringify(cd.y));
-    await u.click('[data-ver-det]'); await u.waitForTimeout(500);
+    if (!f) throw new Error('no hay días con horas a la vista'); await u.click(`.cal [data-f="${f}"]`); await u.waitForSelector('.dia-total'); await u.waitForTimeout(900); await foto(u, '53a-calendario-dia');
+    const cd = await u.$$eval('.dia-total', x => x.map(e => ({ t: e.textContent, y: e.getBoundingClientRect() }))); if (cd.length !== 1 || !/Este día suma\s*\$/.test(cd[0].t)) throw new Error('valor del día: ' + JSON.stringify(cd)); if (cd[0].y.top < 0 || cd[0].y.bottom > 844) throw new Error('no queda a la vista ' + JSON.stringify(cd[0].y));
+    // con el recibo del 16 al 15, los días después del corte también muestran cuánto suman
+    const pAnt = await u.evaluate(() => { const p = SS.D().perfil; SS.D().perfil = Object.assign({}, p, { corte: 16 }); return p || null; });
+    await u.evaluate(async () => { const d = { fecha: '2026-10-20', turno: 'dia', clase: 'pozo', lugar: 'Pozo', alojamiento: 'hotel', tramos: [{ desde: '06:00', hasta: '22:00', tipo: 'trabajo' }] }; await SS.api('guardarDia', d); SS.D().dias = SS.D().dias.filter(x => x.fecha !== d.fecha).concat([d]); SS.estado.mes = '2026-10'; });
+    await u.goto(B + '#inicio'); await u.goto(B + '#calendario'); await u.waitForSelector('.cal [data-f="2026-10-20"]'); await u.click('.cal [data-f="2026-10-20"]'); await u.waitForSelector('.dia-total', { timeout: 4000 });
+    await u.evaluate(async p => { await SS.api('borrarDia', '2026-10-20'); SS.D().dias = SS.D().dias.filter(x => x.fecha !== '2026-10-20'); SS.estado.mes = ''; SS.D().perfil = p; SS.estado.diaSel = ''; }, pAnt);
     await u.goto(B + '#francos'); await u.waitForSelector('[data-eliminar]'); await foto(u, '53b-francos');
   });
 

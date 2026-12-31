@@ -31,7 +31,7 @@
     const ctas = SS.cuentas();
     marcoLogin('Iniciá sesión', 'Ingresá con tu usuario y contraseña', `
       ${ctas.length ? `<div class="lg-ctas"><p>Tocá tu cuenta para entrar</p>${ctas.map(c => `<div class="lg-cta">
-        <button type="button" class="lg-cta-b" data-cuenta="${esc(c.u)}">${c.img ? SS.avatar(c.img, 36) : `<span class="lg-ini">${esc(c.u.charAt(0))}</span>`}<span><b>${esc(c.u)}</b><small>Entrar sin escribir la contraseña</small></span></button>
+        <button type="button" class="lg-cta-b" data-cuenta="${esc(c.u)}">${SS.avatar(c.img, 36)}<span><b>${esc(c.u)}</b><small>Entrar sin escribir la contraseña</small></span></button>
         <button type="button" class="lg-cta-x" data-olvidar="${esc(c.u)}" aria-label="Quitar ${esc(c.u)}">×</button></div>`).join('')}</div>` : ''}
       <form id="fIng" autocomplete="on" novalidate>
         <label class="lg-f"><span>Usuario</span><input class="lg-in" name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Tu usuario" value="${esc(usuario || '')}"></label>
