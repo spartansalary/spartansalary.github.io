@@ -1963,3 +1963,7 @@ html:not([data-acento]) #bnc .bn-cancelar { background: transparent; color: var(
 .login .emp-ops button { background: #0B0607; border-color: rgb(255 255 255 / .12); color: #fff; } .login .emp-ops button.on { border-color: var(--marca); box-shadow: 0 0 0 3px rgba(var(--marca-rgb), .2); }
 .emp-l { border-radius: 6px; flex: none; display: block; box-shadow: 0 0 0 1px var(--line3); } .us-emp { padding: 3px 9px 3px 4px; gap: 7px; } .pf-emp .emp-l { border-radius: 8px; }
 .pf-emp > span { color: var(--tx); }
+/* Mis datos: título centrado en el celular, etiquetas más grandes y el logo de la empresa */
+.cab-t.centro { text-align: center; } .pf-yo .pf-tags { margin: 14px 0 16px; gap: 8px; } .pf-yo .pf-tags .pill { font-size: 14px; padding: 6px 14px; border-radius: 12px; }
+.pf-logo { align-self: center; width: 88px; height: 88px; border-radius: 18px; margin: 0 0 18px; box-shadow: 0 0 0 1px var(--line3); }
+@media (min-width: 1024px) { .c.col:has(> .pf-usa) { display: flex; flex-direction: column; } .c.col > .pf-2, .c.col > .pf-usa { margin-top: auto; } .pf-usa + .btn { margin-top: auto !important; } .pf-usa div { padding: 26px 12px; } .pf-usa b { font-size: 28px; } .pf-usa span { font-size: 13px; } }

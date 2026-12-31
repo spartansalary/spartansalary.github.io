@@ -28,18 +28,19 @@
     const acceso = (href, ic, t, d) => `<a class="pf-ac" href="#${href}"><i class="pf-ic">${SS.ic[ic]}</i><span><b>${t}</b><small>${d}</small></span>${SS.ic.der}</a>`;
     const S = SSMotor.sueldoDe(SS.mesISO(), u.categoria, cfg, SS.perfilCalc()), vh = SSMotor.valorHora(S);
     const val = k => { const x = (cfg.valores || []).filter(v => v.clave === k && v.desde <= SS.mesISO()).sort((a, b) => b.desde.localeCompare(a.desde))[0]; return x ? x.valor : (cfg.defecto || {})[k] || 0; };
-    const ant0 = SS.antiguedadDe(ingreso);
+    const ant0 = SS.antiguedadDe(ingreso), empU = SS.empresaDe(u.empresa);
     const v = SS.pintar('perfil', 'Mis datos', '@' + u.usuario + ' · ' + SS.CAT_LBL(u.categoria) + ' · Servicios especiales', `<div class="grilla">
       <section class="c g4 col pf-yo">
         <button class="pf-av" data-imagen aria-label="Cambiar imagen de seguridad">${SS.avatar(u.imagen, 92, true)}<i>${SS.ic.lapiz}</i></button>
         <b class="h pf-nom">${esc(u.nombre || u.usuario)}</b>
         <span class="sub pf-us">@${esc(u.usuario)}${adm ? ' · Administrador' : ''}</span>
         <div class="pf-tags"><span class="pill p-vig">${esc(SS.CAT_LBL(u.categoria))}</span>${ant0 ? `<span class="pill">${ant0.a} ${ant0.a === 1 ? 'año' : 'años'} en la empresa</span>` : ''}</div>
+        ${empU ? `<img class="pf-logo" src="img/emp-${empU.id}.webp" alt="${esc(empU.n)}">` : ''}
         <div class="pf-datos">
           <div><span>Nombre y apellido</span><b>${esc(u.nombre || '—')}</b></div>
           <div><span>Usuario</span><b>@${esc(u.usuario)}</b></div>
           ${u.email ? `<div><span>Gmail</span><b>${esc(u.email)}</b></div>` : ''}
-          <div><span>Empresa</span>${SS.empresaFija() ? `<b class="pf-emp">${SS.empresaHTML(u.empresa, 30)}</b>` : `<button type="button" class="pf-emp" data-empresa>${u.empresa ? SS.empresaHTML(u.empresa, 30) : 'Elegir'} ${SS.ic.lapiz}</button>`}</div>
+          <div><span>Empresa</span>${SS.empresaFija() ? `<b class="pf-emp">${esc(SS.empresaNom(u.empresa))}</b>` : `<button type="button" class="pf-emp" data-empresa>${u.empresa ? esc(SS.empresaNom(u.empresa)) : 'Elegir'} ${SS.ic.lapiz}</button>`}</div>
           <div><span>Categorías habilitadas</span><b>${adm ? 'Todas' : esc(vistas.join(', ')) || 'Ninguna todavía'}</b></div>
         </div>
         <p class="sub" style="margin:10px 0 0;font-size:12px">${SS.empresaFija() ? 'El nombre y la empresa los' : 'El nombre lo'} cambia el administrador. La imagen se cambia tocándola o desde tu usuario en el menú.</p>
@@ -77,6 +78,8 @@
       <section class="c g12 mb-card"><div class="tit"><span class="k">Mis bonos</span><span class="sub">Cómo te pagan los bonos en tu empresa</span></div><div class="mb-lista"></div>
         <div class="mb-pie"><button class="btn sec chico" data-mb-nuevo>+ Agregar bono</button><a class="btn sec chico" href="#bonos">Completar con mis recibos</a>${adm ? '' : '<button class="btn sec chico" data-pedir>Pedir mi tabla al administrador</button>'}</div><p class="sub hb-est" hidden></p></section>
     </div>`);
+    // en el celular, arriba: el título centrado y solo la categoría (el usuario ya está en la tarjeta)
+    const ct = document.querySelector('.cab-t.solo-cel'); if (ct) { ct.classList.add('centro'); ct.querySelector('small').textContent = SS.CAT_LBL(u.categoria) + ' · Servicios especiales'; }
     if (!adm) {
       const est = x => { const e = v.querySelector('.hb-est'), b = v.querySelector('[data-pedir]'), t = SS.pedidoTxt(x); e.innerHTML = t; e.hidden = !t; b.textContent = x && x.estado === 'pendiente' ? 'Cambiar el recibo enviado' : 'Pedir mi tabla al administrador'; };
       est(SS.estado.pedido); SS.miPedido(true).then(x => { if (v.isConnected) est(x); });

@@ -139,7 +139,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     if (!/17\/02\/2021/.test(await w.$eval('.hb-leido', x => x.textContent))) throw new Error('no leyó la fecha de ingreso');
     await w.click('.hoja [data-ok]'); await w.waitForFunction(() => !document.querySelector('.hoja'));
     await a.goto(B + '#perfil'); await a.waitForSelector('[data-empresa]');   // el administrador sí la cambia
-    await w.goto(B + '#perfil'); await w.waitForSelector('b.pf-emp img'); if (await w.$('[data-empresa]')) throw new Error('el usuario puede cambiar la empresa');
+    await w.goto(B + '#perfil'); await w.waitForSelector('b.pf-emp'); const md = await w.evaluate(() => [document.querySelector('.cab-t.solo-cel small').textContent, getComputedStyle(document.querySelector('.cab-t.solo-cel')).textAlign, document.querySelector('.pf-logo').getAttribute('src'), document.querySelector('.pf-emp').innerHTML].join('|')); if (!/^Categoría IX · Servicios especiales\|center\|img\/emp-tenaris\.webp\|Tenaris$/.test(md)) throw new Error('Mis datos: ' + md); if (await w.$('[data-empresa]')) throw new Error('el usuario puede cambiar la empresa');
     await w.waitForFunction(() => /revisando/.test((document.querySelector('.hb-est') || {}).textContent)); await (await w.$('.mb-card')).scrollIntoViewIfNeeded(); await w.waitForTimeout(1700); await foto(w, '07d-perfil-pedir');
     await w.goto(B + '#bonos'); await w.waitForSelector('.bn-ini [data-pedir]'); await w.waitForTimeout(1700); await foto(w, '07e-bonos-pedir');
     await w.setViewportSize({ width: 1400, height: 900 }); await w.waitForTimeout(200); const an = await w.$$eval('.bn-ini > .c', x => x.map(c => { const r = c.getBoundingClientRect(); return [r.width / c.parentNode.parentNode.getBoundingClientRect().width, r.top]; }));
