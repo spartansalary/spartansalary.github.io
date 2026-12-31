@@ -1957,3 +1957,8 @@ html:not([data-acento]) #bnc .bn-cancelar { background: transparent; color: var(
   /* usuarios: ícono a la izquierda y título al centro del recuadro */
   .grilla .us-ks > .c { padding: 14px 12px; } .us-ks .us-kh { position: relative; width: 100%; min-height: 32px; padding: 0 33px; } .us-ks .us-kh i { position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; } .us-ks .us-kh span { text-align: center; }
 }
+/* empresas con logo */
+.emp-ops { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .emp-ops button { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 8px 10px; border-radius: 14px; border: 1.5px solid var(--line2); background: var(--s1); color: var(--tx); font: inherit; font-size: 14px; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.emp-ops img { width: 72px; height: 72px; border-radius: 14px; display: block; box-shadow: 0 0 0 1px var(--line3); } .emp-ops button.on { border-color: var(--acc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 22%, transparent); } .emp-ops button:disabled { opacity: .35; cursor: default; } .emp-ops.fija button.on { cursor: default; }
+.login .emp-ops button { background: #0B0607; border-color: rgb(255 255 255 / .12); color: #fff; } .login .emp-ops button.on { border-color: var(--marca); box-shadow: 0 0 0 3px rgba(var(--marca-rgb), .2); }
+.emp-l { border-radius: 6px; flex: none; display: block; box-shadow: 0 0 0 1px var(--line3); } .us-emp { padding: 3px 9px 3px 4px; gap: 7px; } .pf-emp .emp-l { border-radius: 8px; }

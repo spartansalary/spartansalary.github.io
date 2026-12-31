@@ -1,8 +1,8 @@
 /* Spartan Salary · service worker: la app abre sin conexión y recibe notificaciones (Firebase, si está configurado). */
-const VERSION = 'ss-v1.16.3';
+const VERSION = 'ss-v1.17.0';
 const ARCHIVOS = ['./', 'index.html', 'config.js', 'motor.js', 'css/app.css', 'manifest.webmanifest',
-  'js/tema.js', 'js/nucleo.js', 'js/fechas.js', 'js/efectos.js', 'js/entrada.js', 'js/inicio.js', 'js/dias.js', 'js/recibo.js', 'js/analisis.js', 'js/habilitar.js', 'js/cuenta.js', 'js/admin.js', 'js/planilla.js', 'js/mibono.js', 'js/bonos.js', 'js/app.js',
-  'img/casco-neon.webp', 'icons/icon-192.png', 'icons/favicon-64.png', 'icons/badge-96.png',
+  'js/tema.js', 'js/nucleo.js', 'js/fechas.js', 'js/empresas.js', 'js/efectos.js', 'js/entrada.js', 'js/inicio.js', 'js/dias.js', 'js/recibo.js', 'js/analisis.js', 'js/habilitar.js', 'js/cuenta.js', 'js/admin.js', 'js/planilla.js', 'js/mibono.js', 'js/bonos.js', 'js/app.js',
+  'img/casco-neon.webp', 'img/emp-calfrac.webp', 'img/emp-calfrac-s.webp', 'img/emp-tenaris.webp', 'img/emp-tenaris-s.webp', 'icons/icon-192.png', 'icons/favicon-64.png', 'icons/badge-96.png',
   'img/av1.jpg', 'img/av2.jpg', 'img/av3.jpg', 'img/av4.jpg', 'img/av6.jpg', 'img/av7.jpg', 'img/av8.jpg', 'img/av9.jpg', 'img/av10.jpg', 'img/av11.jpg', 'img/av12.jpg'];
 const PROPIOS = new Set(ARCHIVOS.map(a => new URL(a, self.location).href));
 

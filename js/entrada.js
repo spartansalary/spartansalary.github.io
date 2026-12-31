@@ -126,7 +126,7 @@
         <label class="lg-f"><span>Apellido</span><input class="lg-in" name="apellido" autocomplete="family-name" maxlength="30" placeholder="Ej: Perez"></label>
         <label class="lg-pdf"><i>${SS.ic.subir}</i><span><b>Subí tu último recibo (PDF)</b><small>Opcional. Completa tu empresa y categoría, y te habilitan más rápido.</small></span><input type="file" accept="application/pdf" class="sr" name="recibo"></label>
         <p class="lg-nota lg-priv" hidden>El PDF queda guardado en el Drive privado del administrador, para verificar tus datos.</p>
-        <label class="lg-f"><span>Empresa</span><input class="lg-in" name="empresa" autocomplete="organization" maxlength="60" placeholder="Nombre de tu empresa"></label>
+        <div class="lg-f"><span>Empresa</span>${SS.campoEmpresa('empresa', '')}</div>
         <label class="lg-f"><span>Categoría</span><select class="lg-in" name="categoria"><option value="">Elegí tu categoría</option>${CATS.map(c => `<option value="${c}">Categoría ${c}</option>`).join('')}</select></label>
         <div class="lg-av"><button type="button" class="lg-av-tg" aria-expanded="false"><span class="lg-av-pv">${ESCUDO}</span><span class="lg-av-tx">Elegí tu imagen de seguridad</span><i aria-hidden="true">▾</i></button>
           <div class="lg-av-pn" hidden><p>La vas a ver cada vez que entres: si no es la tuya, no escribas tu contraseña.</p>
@@ -141,11 +141,11 @@
     $('#aIng').onclick = () => SS.pantallaIngreso();
     $('#fReg').recibo.onchange = async e => {
       const f = $('#fReg'), a = e.target.files[0], caja = $('.lg-pdf'), t = $('b', caja), s = $('small', caja), err = $('#eReg'); if (!a) return; e.target.value = '';
-      ped = null; err.textContent = ''; f.categoria.disabled = false; caja.classList.remove('listo'); $('.lg-priv').hidden = true; t.textContent = 'Leyendo…'; s.textContent = a.name;
+      ped = null; err.textContent = ''; f.categoria.disabled = false; SS.ponerEmpresa($('.emp-ops', f), f.empresa.value); caja.classList.remove('listo'); $('.lg-priv').hidden = true; t.textContent = 'Leyendo…'; s.textContent = a.name;
       try {
         const l = await SS.leerReciboPedido(a); if (!f.isConnected) return; ped = l;
         f.categoria.value = l.categoria; f.categoria.disabled = true;   // la categoría la dice el recibo
-        if (l.empresa) f.empresa.value = l.empresa;
+        if (l.empresa) SS.ponerEmpresa($('.emp-ops', f), l.empresa, true);   // y la empresa también
         caja.classList.remove('mal'); caja.classList.add('listo'); $('.lg-priv').hidden = false; t.textContent = 'Recibo de ' + SS.nombreMes(l.periodo).toLowerCase() + ' listo'; s.textContent = 'Categoría ' + l.categoria + ' · tocá para cambiarlo';
       } catch (x) { t.textContent = 'Subí tu último recibo (PDF)'; s.textContent = 'Opcional. ' + x.message; caja.classList.add('mal'); setTimeout(() => caja.classList.remove('mal'), 2500); SS.snd('error'); }
     };
@@ -166,7 +166,7 @@
       if (f.clave.value.length < 8) return mal('La contraseña debe tener al menos 8 caracteres');
       if (f.clave.value !== f.clave2.value) return mal('Las contraseñas no coinciden');
       if (!v('nombre') || !v('apellido')) return mal('Escribí tu nombre y apellido');
-      if (v('empresa').length < 2) return mal('Escribí el nombre de tu empresa');
+      if (!v('empresa')) return mal('Elegí tu empresa: ' + SS.empresasTxt());
       if (!f.categoria.value) return mal('Elegí tu categoría');
       if (!img) return mal('Elegí tu imagen de seguridad');
       if (!/@(gmail|googlemail)\.com$/i.test(v('email'))) return mal('Ingresá un Gmail válido (tunombre@gmail.com)');

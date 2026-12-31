@@ -68,7 +68,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   // recibo inventado: se cambia solo el lector de PDF, el resto es lo que hace la app
   const subirRecibo = async (p, sel, cat, dequien, ingreso) => {
     const basico = await a.evaluate(c => SSMotor.sueldoDe('2026-11', c, SS.D().config, {}).basico, dequien);
-    await p.evaluate(([cat, basico, ing]) => { SS.reciboLineas = async () => ['CUIT: 30-00000000-0', 'Razon Social Domicilio', 'EJEMPLO SERVICIOS (ARGENTINA) SA CALLE FALSA 123', 'CUIL Fecha de Ingreso Fecha de Antigüedad', '20-00000000-0 ' + ing, 'Periodo de Pago Categoria', 'NOVIEMBRE 2026 ' + cat + ' TS 26/11/2026', '0001 SUELDO BASICO 30,00 ' + basico.toLocaleString('es-AR', { minimumFractionDigits: 2 })]; }, [cat, basico, ingreso || '']);
+    await p.evaluate(([cat, basico, ing]) => { SS.reciboLineas = async () => ['CUIT: 30-00000000-0', 'Razon Social Domicilio', (window._emp || 'TENARIS EJEMPLO SA') + ' CALLE FALSA 123', 'CUIL Fecha de Ingreso Fecha de Antigüedad', '20-00000000-0 ' + ing, 'Periodo de Pago Categoria', 'NOVIEMBRE 2026 ' + cat + ' TS 26/11/2026', '0001 SUELDO BASICO 30,00 ' + basico.toLocaleString('es-AR', { minimumFractionDigits: 2 })]; }, [cat, basico, ingreso || '']);
     await p.setInputFiles(sel, { name: 'recibo.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 inventado') });
   };
   await paso('registro', async () => {
@@ -78,9 +78,13 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await u.click('button[type=submit]'); await u.waitForFunction(() => /empresa/.test(document.querySelector('#eReg').textContent));
     // el recibo completa empresa y categoría (la categoría queda fija)
     await u.setInputFiles('[name=recibo]', { name: 'foto.png', mimeType: 'image/png', buffer: Buffer.from('x') }); await u.waitForFunction(() => /no una foto/.test(document.querySelector('.lg-pdf').textContent));
-    await subirRecibo(u, '[name=recibo]', 'VI', 'VI'); await u.waitForSelector('.lg-pdf.listo');
+    // solo se eligen las empresas de la lista: un recibo de otra se rechaza y no queda nada marcado
+    if ((await u.$$eval('#fReg [data-emp]', x => x.map(b => b.dataset.emp).join())) !== 'Calfrac,Tenaris') throw new Error('empresas');
+    await u.evaluate(() => { window._emp = 'EJEMPLO SERVICIOS SA'; }); await subirRecibo(u, '[name=recibo]', 'VI', 'VI'); await u.waitForFunction(() => /es de EJEMPLO SERVICIOS SA/.test(document.querySelector('.lg-pdf').textContent) && !document.querySelector('.lg-pdf.listo') && !document.querySelector('#fReg').empresa.value);
+    await u.click('[data-emp=Calfrac]'); if (await u.$eval('#fReg', f => f.empresa.value) !== 'Calfrac') throw new Error('no eligió la empresa');
+    await u.evaluate(() => { window._emp = ''; }); await subirRecibo(u, '[name=recibo]', 'VI', 'VI'); await u.waitForSelector('.lg-pdf.listo');
     const leido = await u.evaluate(() => { const f = document.querySelector('#fReg'); return [f.empresa.value, f.categoria.value, f.categoria.disabled].join('|'); });
-    if (leido !== 'EJEMPLO SERVICIOS (ARGENTINA) SA|VI|true') throw new Error('recibo en el registro: ' + leido);
+    if (leido !== 'Tenaris|VI|true') throw new Error('recibo en el registro: ' + leido);
     await u.click('button[type=submit]'); await u.waitForFunction(() => /imagen/.test(document.querySelector('#eReg').textContent));
     await u.click('.lg-av-tg'); await u.click('[data-av=av3]'); await foto(u, '05-registro'); await u.click('button[type=submit]');
     await u.waitForSelector('#bVolver'); await u.click('#bVolver');
@@ -122,8 +126,8 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   await paso('usuario nuevo sin recibo: elige cómo empezar y pide su tabla', async () => {
     const cx = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ['geolocation', 'notifications', 'camera'] }), w = await cx.newPage(); w.on('pageerror', e => errores.push('nuevo: ' + e.message));
     await w.goto(B); await w.waitForSelector('#aReg');
-    await w.evaluate(() => SS.llamar('registrar', ['ana', 'claveAna1234', 'ana@gmail.com', true, 'Ana Ejemplo', 'av4', 'IX', 'Ejemplo Servicios']));
-    await a.evaluate(() => SS.api('adminResolverRegistro', 'ana', true)); await a.evaluate(() => SS.api('miEmpresa', 'Ejemplo Servicios').then(r => { SS.sesion.empresa = r.empresa; }));
+    await w.evaluate(() => SS.llamar('registrar', ['ana', 'claveAna1234', 'ana@gmail.com', true, 'Ana Ejemplo', 'av4', 'IX', 'Tenaris']));
+    await a.evaluate(() => SS.api('adminResolverRegistro', 'ana', true)); await a.evaluate(() => SS.api('miEmpresa', 'Calfrac').then(r => { SS.sesion.empresa = r.empresa; }));
     await w.fill('[name=usuario]', 'ana'); await w.fill('[name=clave]', 'claveAna1234'); await w.click('button[type=submit]');
     await w.waitForSelector('#pSi, .hb-ops'); if (await w.$('#pSi')) await w.click('#pSi'); await w.waitForSelector('.hb-ops'); await w.waitForTimeout(400); await foto(w, '07b-como-empezar');
     await w.click('[data-ir=admin]'); await w.waitForSelector('.hb-pdf'); if (!await w.$eval('[data-ok]', x => x.disabled)) throw new Error('se puede enviar sin recibo');
@@ -136,7 +140,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await w.setViewportSize({ width: 1400, height: 900 }); await w.waitForTimeout(200); const an = await w.$$eval('.bn-ini > .c', x => x.map(c => { const r = c.getBoundingClientRect(); return [r.width / c.parentNode.parentNode.getBoundingClientRect().width, r.top]; }));
     if (an.length !== 2 || an.some(x => x[0] < .45 || x[0] > .51) || an[1][1] <= an[0][1]) throw new Error('tarjetas de bonos: ' + JSON.stringify(an)); await foto(w, '07f-bonos-pedir-compu');
     await a.goto(B + '#inicio'); await a.goto(B + '#admin-usuarios'); await a.click('[data-ua=revisar]'); await a.waitForSelector('.hb-res.ro'); await a.waitForTimeout(300); await foto(a, '07g-revisar-otra');
-    const r = await a.evaluate(() => [document.querySelector('.hoja [name=cat]').value, /Es el básico de la categoría VI, no de la IX/.test(document.querySelector('.hoja').textContent)].join()); if (r !== 'VI,true') throw new Error('categoría sugerida: ' + r);
+    const r = await a.evaluate(() => [document.querySelector('.hoja [name=cat]').value, /Es el básico de la categoría VI, no de la IX/.test(document.querySelector('.hoja').textContent)].join()); if (r !== 'VI,true') throw new Error('categoría sugerida: ' + r); if (await a.$$eval('.us-emp img', x => x.map(i => i.naturalWidth > 0 && i.getAttribute('src')).sort().join()) !== 'img/emp-calfrac-s.webp,img/emp-tenaris-s.webp,img/emp-tenaris-s.webp') throw new Error('logos en Usuarios');
     await a.click('.hoja [data-no]'); await a.fill('[name=nota]', 'Mandá el último recibo'); await a.click('.hoja-velo:last-child [data-ok]'); await a.waitForFunction(() => !document.querySelector('.hoja'));
     await w.goto(B + '#perfil'); await w.waitForFunction(() => /Mandá el último recibo/.test((document.querySelector('.hb-est') || {}).textContent)); await w.reload(); await w.waitForSelector('.mb-card'); await w.waitForTimeout(500); if (await w.$('.hb-ops')) throw new Error('vuelve a preguntar cómo empezar');
     await cx.close(); await a.evaluate(() => SS.api('adminEstado', 'ana', false));

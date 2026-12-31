@@ -39,7 +39,7 @@
           <div><span>Nombre y apellido</span><b>${esc(u.nombre || '—')}</b></div>
           <div><span>Usuario</span><b>@${esc(u.usuario)}</b></div>
           ${u.email ? `<div><span>Gmail</span><b>${esc(u.email)}</b></div>` : ''}
-          <div><span>Empresa</span><button type="button" class="pf-emp" data-empresa>${u.empresa ? esc(u.empresa) : 'Agregar'} ${SS.ic.lapiz}</button></div>
+          <div><span>Empresa</span><button type="button" class="pf-emp" data-empresa>${u.empresa ? SS.empresaHTML(u.empresa, 30) : 'Agregar'} ${SS.ic.lapiz}</button></div>
           <div><span>Categorías habilitadas</span><b>${adm ? 'Todas' : esc(vistas.join(', ')) || 'Ninguna todavía'}</b></div>
         </div>
         <p class="sub" style="margin:10px 0 0;font-size:12px">El nombre lo cambia el administrador. La imagen se cambia tocándola o desde tu usuario en el menú.</p>

@@ -39,7 +39,7 @@
           <div class="us-h"><span class="us-av">${SS.avatar(u.imagen, 44)}<i class="${u.online ? 'on' : ''}" title="${u.online ? 'En línea' : 'Sin conexión'}"></i></span>
             <span class="us-n"><b>${esc(u.usuario)}${esYo ? ' <small>(vos)</small>' : ''}</b><small>${u.nombre ? esc(u.nombre) + ' · ' : ''}${u.rol === 'admin' ? 'Administrador' : 'Usuario'} · ${u.online ? 'en línea ahora' : 'último acceso ' + relDia(u.visto || u.ultimo)}</small></span>
             <em class="us-bdg ${st[1]}">${st[0]}</em></div>
-          <div class="us-tags">${u.empresa ? `<span class="us-t">🏢 ${esc(u.empresa)}</span>` : ''}${ped ? `<span class="us-t hb-tag">Pide cat. ${esc(ped.categoria)}</span>` : ''}${u.rol === 'admin' ? '<span class="us-t">Ve todas las categorías</span>' : `<span class="us-t">Cat. ${esc(u.categoria || '—')}</span><span class="us-t">${SS.ic.candado} Ve: ${vistas.map(esc).join(', ') || 'ninguna'}</span>`}${ant ? `<span class="us-t">Ingreso ${fCorta(u.ingreso)} · ${ant.a} ${ant.a === 1 ? 'año' : 'años'}</span>` : ''}</div>
+          <div class="us-tags">${u.empresa ? `<span class="us-t us-emp">${SS.empresaHTML(u.empresa, 22)}</span>` : ''}${ped ? `<span class="us-t hb-tag">Pide cat. ${esc(ped.categoria)}</span>` : ''}${u.rol === 'admin' ? '<span class="us-t">Ve todas las categorías</span>' : `<span class="us-t">Cat. ${esc(u.categoria || '—')}</span><span class="us-t">${SS.ic.candado} Ve: ${vistas.map(esc).join(', ') || 'ninguna'}</span>`}${ant ? `<span class="us-t">Ingreso ${fCorta(u.ingreso)} · ${ant.a} ${ant.a === 1 ? 'año' : 'años'}</span>` : ''}</div>
           <div class="us-meta">${u.email ? `<span class="us-m">✉️ ${esc(u.email)}</span>` : '<span class="us-m sub">Sin Gmail</span>'}${cob}${u.planilla ? `<a href="${esc(u.planilla)}" target="_blank" rel="noopener">Abrir su planilla ↗</a>` : ''}</div>
           <div class="us-a">${acc}</div>
           <button type="button" class="us-mas" data-ua="editar" data-i="${i}" title="Gmail, categoría y categorías que ve" aria-label="Editar">+</button></section>`;
@@ -99,7 +99,7 @@
         const vistas = u.categoriasVistas || [u.categoria];
         const { h, cerrar } = SS.hoja(`<h2>${esc(u.nombre || u.usuario)}</h2><p class="sub" style="margin-top:-6px">@${esc(u.usuario)}</p>
           <label class="campo"><span>Gmail (se le comparte su planilla)</span><input class="in" type="email" name="mail" value="${esc(u.email || '')}"></label>
-          <label class="campo"><span>Empresa</span><input class="in" name="emp" maxlength="60" value="${esc(u.empresa || '')}"></label>
+          <div class="campo"><span>Empresa</span>${SS.campoEmpresa('emp', u.empresa)}</div>
           <label class="campo"><span>Categoría</span><select class="in" name="cat">${CATS.map(c => `<option ${c === u.categoria ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
           <div class="campo"><span>Categorías que puede ver (sus valores y escalas)</span>${catsHTML(vistas, 'vis')}</div>
           <p class="sub" style="font-size:12px;margin-top:-4px">Si cambia de categoría por su cuenta, no ve los valores nuevos hasta subir un recibo de esa categoría. Acá se las podés habilitar vos.</p>
@@ -107,7 +107,7 @@
         h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => {
           const q = n => h.querySelector(`[name=${n}]`).value, vis = [...h.querySelectorAll('[name=vis]:checked')].map(x => x.value);
           if (q('mail') !== (u.email || '')) await SS.api('adminEmail', u.usuario, q('mail'));
-          if (q('emp').trim() !== (u.empresa || '')) await SS.api('adminEmpresa', u.usuario, q('emp'));
+          if (q('emp') && q('emp') !== (u.empresa || '')) await SS.api('adminEmpresa', u.usuario, q('emp'));
           if (q('cat') !== u.categoria) await SS.api('adminCategoria', u.usuario, q('cat'));
           const fin = q('cat') !== u.categoria && vis.indexOf(q('cat')) < 0 ? vis.concat([q('cat')]) : vis;
           if (fin.slice().sort().join() !== vistas.slice().sort().join()) await SS.api('adminVistas', u.usuario, fin);

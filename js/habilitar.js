@@ -12,11 +12,13 @@
     let r;
     try { r = SS.reciboInterpretar(await SS.reciboLineas(archivo)); } catch (e) { throw new Error(/conexi/i.test(e.message) ? e.message : 'No pude leer ese PDF. Probá con el que te manda la empresa, sin escanear.'); }
     if (!r.periodo || !r.categoria || !r.montos.basico) throw new Error('No encontré la categoría, el mes o el básico en ese PDF. Probá con un recibo mensual, sin escanear.');
+    if (r.empresa && !SS.empresaDe(r.empresa)) throw new Error('Ese recibo es de ' + r.empresa + '. Por ahora la app es para ' + SS.empresasTxt().replace(' o ', ' y ') + '. Avisale al administrador para sumarla.');
     const pdf = await new Promise((ok, ko) => { const f = new FileReader(); f.onload = () => ok(String(f.result).split(',')[1] || ''); f.onerror = () => ko(new Error('No se pudo abrir el archivo')); f.readAsDataURL(archivo); });
-    return { empresa: r.empresa || '', categoria: r.categoria, periodo: r.periodo, basico: r.montos.basico, ingreso: r.ingreso || '', pdf };
+    return { empresa: r.empresa ? SS.empresaNom(r.empresa) : '', categoria: r.categoria, periodo: r.periodo, basico: r.montos.basico, ingreso: r.ingreso || '', pdf };
   };
   /** ¿Es la misma empresa? Sin acentos, puntos ni S.A.; vale si una empieza como la otra ("Ejemplo" y "Ejemplo Servicios S.A."). */
   SS.mismaEmpresa = (a, b) => {
+    const x = SS.empresaDe(a), y = SS.empresaDe(b); if (x || y) return x === y;
     const n = s => String(s || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f.]/g, '').replace(/[^A-Z0-9]+/g, ' ').replace(/\b(SA|SAU|SRL|SAS)\b/g, '').replace(/\s+/g, ' ').trim();
     a = n(a); b = n(b); if (a.length < 3 || b.length < 3) return false;
     return a === b || (a + ' ').startsWith(b + ' ') || (b + ' ').startsWith(a + ' ');
@@ -32,7 +34,7 @@
       <p class="sub" style="margin-top:-6px">Mandá un recibo mensual en PDF. Con eso se verifica tu categoría y tu empresa, y te habilitan los básicos y las tablas de bonos ya cargadas.</p>
       <label class="hb-pdf"><i>${SS.ic.subir}</i><span><b>Elegir recibo en PDF</b><small>El más nuevo que tengas</small></span><input type="file" accept="application/pdf" class="sr" data-pdf></label>
       <div class="hb-leido"></div>
-      <label class="campo"><span>Empresa</span><input class="in" name="empresa" maxlength="60" value="${esc(s.empresa || '')}" placeholder="Nombre de tu empresa"></label>
+      <div class="campo"><span>Empresa</span>${SS.campoEmpresa('empresa', s.empresa)}</div>
       <p class="sub hb-priv">El PDF queda guardado en el Drive privado del administrador. Solo lo ve esa persona.</p>
       <p class="err" role="alert"></p>
       <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok disabled>Enviar pedido</button></div>`);
@@ -44,13 +46,13 @@
       try {
         const l = await SS.leerReciboPedido(f); if (!h.isConnected) return;
         ped = l; ok.disabled = false; caja.classList.add('listo'); t.textContent = 'Recibo listo · tocá para cambiarlo';
-        if (l.empresa) q('[name=empresa]').value = l.empresa;
+        if (l.empresa) SS.ponerEmpresa(q('.emp-ops'), l.empresa, true);
         q('.hb-leido').innerHTML = SS.pedidoDatos([['Categoría', l.categoria], ['Mes', nMes(l.periodo)], ['Básico', SS.fmtPesos(l.basico)], l.ingreso ? ['Ingreso', fCorta(l.ingreso)] : null]);
       } catch (x) { t.textContent = 'Elegir recibo en PDF'; sub.textContent = 'El más nuevo que tengas'; err.textContent = x.message; SS.snd('error'); }
     };
     ok.onclick = ev => {
       const empresa = q('[name=empresa]').value.trim(); err.textContent = '';
-      if (!ped) return; if (empresa.length < 2) { err.textContent = 'Escribí el nombre de tu empresa'; return; }
+      if (!ped) return; if (!empresa) { err.textContent = 'Elegí tu empresa: ' + SS.empresasTxt(); return; }
       return SS.conBoton(ev.currentTarget, async () => {
         try { SS.estado.pedido = await SS.api('pedirHabilitacion', Object.assign({}, ped, { empresa })); } catch (x) { err.textContent = viejo(x).message; SS.snd('error'); return; }
         SS.sesion.empresa = empresa; cerrar(); SS.snd('guardar'); SS.toast('Pedido enviado. Te avisamos cuando lo revisen.'); if (alEnviar) alEnviar(); else SS.ir();
@@ -91,17 +93,18 @@
 
   // ---------- empresa ----------
   SS.editarEmpresa = () => {
-    const { h, cerrar } = SS.hoja(`<h2>Tu empresa</h2><label class="campo"><span>Nombre de la empresa</span><input class="in" name="empresa" maxlength="60" value="${esc((SS.sesion || {}).empresa || '')}"></label>
+    const { h, cerrar } = SS.hoja(`<h2>Tu empresa</h2><p class="sub" style="margin-top:-6px">Elegí en cuál trabajás.</p>${SS.campoEmpresa('empresa', (SS.sesion || {}).empresa)}
       <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Guardar</button></div>`);
     h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => {
-      let r; try { r = await SS.api('miEmpresa', h.querySelector('[name=empresa]').value); } catch (x) { throw viejo(x); }
+      const em = h.querySelector('[name=empresa]').value; if (!em) throw new Error('Elegí tu empresa: ' + SS.empresasTxt());
+      let r; try { r = await SS.api('miEmpresa', em); } catch (x) { throw viejo(x); }
       SS.sesion.empresa = r.empresa; cerrar(); SS.toast('Guardado'); SS.ir();
     });
   };
   /** Al subir un recibo, si todavía no hay empresa cargada se completa sola. */
   SS.completarEmpresa = r => {
-    const s = SS.sesion; if (!s || !r || !r.empresa || s.empresa !== '') return;
-    SS.api('miEmpresa', r.empresa).then(x => { s.empresa = x.empresa; }).catch(() => { });
+    const s = SS.sesion; if (!s || !r || s.empresa !== '' || !SS.empresaDe(r.empresa)) return;
+    SS.api('miEmpresa', SS.empresaNom(r.empresa)).then(x => { s.empresa = x.empresa; }).catch(() => { });
   };
 
   // ---------- el administrador revisa ----------
@@ -112,7 +115,7 @@
     const tabla = cat => emp && cat === yo.categoria;
     const { h, cerrar } = SS.hoja(`<h2>Pedido de ${esc(u.nombre || u.usuario)}</h2>
       <div class="hb-res ${bas[1]}"><i>${bas[1] === 've' ? '✓' : '!'}</i><span><b>${esc(bas[0])}</b><small>Básico del recibo ${SS.fmtPesos(p.basico)}${c.esperado ? ' · escala ' + esc(p.categoria) + ' ' + SS.fmtPesos(c.esperado) : ''}</small></span></div>
-      ${SS.pedidoDatos([['Empresa', p.empresa || '—'], ['¿Es tu empresa?', !yo.empresa ? 'Cargá la tuya en Mi perfil' : emp ? 'Sí' : 'No coincide', emp ? 've' : 'am'], ['Categoría del recibo', p.categoria], ['Mes', p.periodo ? nMes(p.periodo) : '—'], p.ingreso ? ['Ingreso', fCorta(p.ingreso)] : null])}
+      ${SS.pedidoDatos([['Empresa', SS.empresaNom(p.empresa) || '—'], ['¿Es tu empresa?', !yo.empresa ? 'Cargá la tuya en Mi perfil' : emp ? 'Sí' : 'No coincide', emp ? 've' : 'am'], ['Categoría del recibo', p.categoria], ['Mes', p.periodo ? nMes(p.periodo) : '—'], p.ingreso ? ['Ingreso', fCorta(p.ingreso)] : null])}
       <a class="btn sec ancho" href="${esc(/^https:\/\//.test(p.pdf) ? p.pdf : '#')}" target="_blank" rel="noopener">Ver el recibo en Drive ↗</a>
       <label class="campo" style="margin-top:14px"><span>Categoría que le habilitás</span><select class="in" name="cat">${CATS.map(x => `<option${x === sug ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
       <label class="hb-chk"><input type="checkbox" name="tablas"${tabla(sug) ? ' checked' : ''}><span><b>Darle también mis tablas de bonos</b><small>Copia tus tablas, horarios y forma de pago. No copia tus horas, tus recibos ni lo que cobraste.</small></span></label>
