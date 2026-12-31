@@ -194,4 +194,15 @@ t('sin descanso suficiente, las horas normales también se pagan al 50%', () => 
   const b = M.calcularMes('2027-08', [D('24', base), D('25', [T('00:00', '00:00')], 'dia', 'feriado'), D('26', [T('07:00', '17:00')])], s, [{ fecha: '2027-08-25' }]).liquidacion;
   assert.equal(b.descansoCorto.total, 7); assert.equal(b.sinDescanso.total, 8); assert.deepEqual([b.horas.e50, b.horas.e50n], [11, 6]);
 });
+t('descansos de 7 h: cada hora va al día en que cae, al 100% si es feriado, y vale el que viene del mes anterior', () => {
+  const T = (d, h, tipo) => ({ desde: d, hasta: h, tipo: tipo || 'trabajo' }), s = { basico: 1800000, antiguedad: 0, pazSocial: 0, adicionalCampo: 0, viandas: {}, bonos: [] };
+  const D = (fecha, d, h) => ({ fecha, turno: 'dia', clase: 'pozo', tramos: [T(d, h)] });
+  const r = M.calcularMes('2027-08', [D('2027-07-31', '06:00', '22:00'), D('2027-08-01', '05:00', '22:00'), D('2027-08-08', '05:00', '22:00'), D('2027-08-09', '05:00', '22:00'), D('2027-08-10', '05:00', '22:00')], s, [{ fecha: '2027-08-09' }]), L = r.liquidacion;
+  assert.deepEqual(L.descansoCorto.lista.map(x => Number(x.fecha.slice(8)) + ':' + x.horas), ['1:5', '8:2', '9:7', '10:5']);
+  assert.equal(L.descansoCorto.e50n, 12); assert.equal(L.descansoCorto.e100n, 7); assert.deepEqual(L.sinDescanso.lista.map(x => x.fecha.slice(8)), ['01', '10']);
+  // un descanso que termina antes de que empiece el feriado sigue sin pagarse aparte
+  assert.equal(M.calcularMes('2027-08', [D('2027-08-08', '08:00', '17:00'), D('2027-08-09', '00:00', '00:00')], s, [{ fecha: '2027-08-09' }]).liquidacion.descansoCorto.total, 0);
+  // turno noche de 15 a 24: las 3 h de noche están adentro de las normales y se informan
+  const c = M.clasificarDia({ tramos: [{ a: 15, b: 24, tipo: 'trabajo' }], turno: 'noche', clase: 'normal' }); assert.deepEqual([c.normales, c.normN, c.e50, c.e50n], [4, 3, 5, 0]);
+});
 console.log(n + ' pruebas OK');

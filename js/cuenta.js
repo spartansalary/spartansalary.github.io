@@ -53,9 +53,9 @@
             <div class="segs"><button type="button" class="seg${pago === 'vencido' ? ' on' : ''}" data-pago="vencido">Mes vencido</button><button type="button" class="seg${pago === 'mismo' ? ' on' : ''}" data-pago="mismo">Mismo mes</button></div></div>
           <div><span class="k sub-k">¿Qué días entran en cada recibo?</span>
             <div class="segs"><button type="button" class="seg${corte === 1 ? ' on' : ''}" data-corte="1">Mes completo</button><button type="button" class="seg${corte > 1 ? ' on' : ''}" data-corte="${corte > 1 ? corte : 16}">Del día… al día…</button></div>
-            <label class="campo pf-corte" style="margin:8px 0 0${corte > 1 ? '' : ';display:none'}"><span>Empieza el día</span><select class="in" name="corte">${Array.from({ length: 27 }, (_, i) => i + 2).map(d => `<option value="${d}"${d === (corte > 1 ? corte : 16) ? ' selected' : ''}>${d} (hasta el ${d - 1} del mes siguiente)</option>`).join('')}</select></label></div>
+            <button type="button" class="in fp-in pf-corte" data-elegir-corte style="${corte > 1 ? '' : 'display:none'}"><span>${SS.corteTxt(corte > 1 ? corte : 16)}</span>${SS.ic.cal}</button></div>
           <p class="sub pf-pago"></p>
-          <div class="pf-ing"><label class="campo"><span>Fecha de ingreso a la empresa</span><input class="in" type="date" name="ingreso" value="${esc(ingreso)}" max="${hoy}"></label>
+          <div class="pf-ing"><div class="campo"><span>Fecha de ingreso a la empresa</span>${SS.campoFecha('ingreso', ingreso, { max: hoy, titulo: '¿Cuándo entraste a la empresa?' })}</div>
             <p class="sub pf-ant"></p></div>
         </div>
         <div class="pf-usa"></div>
@@ -126,14 +126,15 @@
     };
     pintarDinamico();
     v.querySelector('[name=ingreso]').addEventListener('input', e => { ingreso = e.target.value; pintarDinamico(); });
-    v.querySelector('[name=corte]').addEventListener('change', e => { corte = Number(e.target.value) || 16; pintarDinamico(); });
+    let corteEl = corte > 1 ? corte : 16;
+    v.querySelector('[data-elegir-corte]').onclick = () => SS.elegirCorte(corteEl, c => { corte = corteEl = c; v.querySelector('[data-elegir-corte] span').textContent = SS.corteTxt(c); pintarDinamico(); });
     v.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
       if ('imagen' in b.dataset) return SS.elegirImagen();
       if ('empresa' in b.dataset) return SS.editarEmpresa();
       if ('pedir' in b.dataset) return SS.pedirTablas();
       if (b.dataset.cat) { cat = b.dataset.cat; v.querySelectorAll('[data-cat]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }); pintarDinamico(); return; }
-      if (b.dataset.corte) { corte = Number(b.dataset.corte); if (corte > 1) corte = Number(v.querySelector('[name=corte]').value) || 16; v.querySelectorAll('[data-corte]').forEach(x => x.classList.toggle('on', x === b)); v.querySelector('.pf-corte').style.display = corte > 1 ? '' : 'none'; pintarDinamico(); return; }
+      if (b.dataset.corte) { corte = Number(b.dataset.corte); if (corte > 1) corte = corteEl; v.querySelectorAll('[data-corte]').forEach(x => x.classList.toggle('on', x === b)); v.querySelector('.pf-corte').style.display = corte > 1 ? '' : 'none'; pintarDinamico(); return; }
       if (b.dataset.pago) { pago = b.dataset.pago; v.querySelectorAll('[data-pago]').forEach(x => x.classList.toggle('on', x === b)); pintarDinamico(); return; }
       if ('guardar' in b.dataset) return SS.conBoton(b, async () => {
         await SS.api('cambiarMiCategoria', cat, ingreso);

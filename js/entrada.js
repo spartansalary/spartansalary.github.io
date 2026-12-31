@@ -22,6 +22,7 @@
         ${cuerpo}
       </div></div>`;
     app().querySelectorAll('[data-ojo]').forEach(b => b.onclick = () => { const i = $('#' + b.dataset.ojo); i.type = i.type === 'password' ? 'text' : 'password'; b.classList.toggle('on', i.type === 'text'); b.setAttribute('aria-label', i.type === 'text' ? 'Ocultar contraseña' : 'Mostrar contraseña'); });
+    SS.colorBarra();
   };
   const errLogin = (el, msg) => { el.textContent = msg; el.classList.remove('ok'); const c = $('.lg-caja'); if (c) { c.classList.remove('lg-shake'); void c.offsetWidth; c.classList.add('lg-shake'); } };
 

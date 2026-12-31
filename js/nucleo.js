@@ -56,8 +56,10 @@
     if (SS.pref.acento) h.dataset.acento = SS.pref.acento; else delete h.dataset.acento;
     const fu = ['poppins', 'lora', 'mono'].includes(SS.pref.fuente) ? SS.pref.fuente : '';
     if (fu) { h.dataset.fuente = fu; SS.cargarFuentes(); } else delete h.dataset.fuente;
-    const m = $('meta[name="theme-color"]'); if (m) m.content = t === 'dia' ? '#F6F4F4' : '#080506';
+    SS.colorBarra();
   };
+  /** Barra de arriba del celular: negra en el ingreso y la pantalla de carga (son siempre oscuras); adentro, la del tema. */
+  SS.colorBarra = () => { const m = $('meta[name="theme-color"]'), sp = $('#splash'), negra = $('.login') || (sp && !sp.hidden); if (m) m.content = negra ? '#000000' : document.documentElement.dataset.tema === 'dia' ? '#F6F4F4' : '#080506'; };
   try { matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (SS.pref.tema === 'auto') SS.aplicarTema(); }); } catch (_) { }
 
   // los sonidos, alertas y la pantalla de carga están en efectos.js
@@ -200,10 +202,15 @@
   };
 
   // hoja que sube desde abajo (en la compu, diálogo centrado)
-  SS.hoja = (html, alAbrir) => {
-    const v = document.createElement('div'); v.className = 'hoja-velo';
+  // plena: en el celular ocupa toda la pantalla, como una pantalla nueva, y se cierra también con "atrás"
+  SS.hoja = (html, alAbrir, plena) => {
+    plena = plena && !matchMedia('(min-width: 1024px)').matches;
+    const v = document.createElement('div'); v.className = 'hoja-velo' + (plena ? ' plena' : '');
     v.innerHTML = '<div class="hoja" role="dialog" aria-modal="true">' + html + '</div>';
-    const cerrar = () => { v.remove(); document.removeEventListener('keydown', tecla); };
+    let enHist = false;
+    const atras = () => { enHist = false; cerrar(); };
+    const cerrar = () => { v.remove(); document.removeEventListener('keydown', tecla); window.removeEventListener('popstate', atras); if (enHist) { enHist = false; history.back(); } };
+    if (plena) { history.pushState({ hoja: 1 }, '', location.href); enHist = true; window.addEventListener('popstate', atras); }
     const tecla = e => { if (e.key === 'Escape') cerrar(); };
     v.addEventListener('click', e => { if (e.target === v || e.target.closest('[data-cerrar]')) cerrar(); });
     document.addEventListener('keydown', tecla);
@@ -443,7 +450,7 @@
     // mientras la pantalla busca sus datos va el "Cargando" del centro; se va solo al pintar el contenido
     html = html.replace(/(<div id="\w+">)(?:<div class="esqueleto"[^>]*><\/div>)+/, '$1' + SS.cargandoHTML);
     $('#app').innerHTML = SS.marco(vista, titulo, subtitulo, html);
-    if (SS.splashFin) SS.splashFin();
+    SS.colorBarra(); if (SS.splashFin) SS.splashFin().then(SS.colorBarra);
     document.title = titulo + ' · Spartan Salary';
     ultVals = []; tic();
     return $('#vista');

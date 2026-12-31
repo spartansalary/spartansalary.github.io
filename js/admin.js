@@ -125,7 +125,7 @@
       <label class="campo"><span>Contraseña (mínimo 8 caracteres)</span><input class="in" name="clave" type="text" autocomplete="off"></label>
       <label class="campo"><span>Gmail para compartirle su planilla (opcional)</span><input class="in" type="email" name="email"></label>
       <div class="segs"><label class="campo" style="flex:1"><span>Categoría</span><select class="in" name="categoria">${CATS.map(c => `<option ${c === 'VI' ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
-        <label class="campo" style="flex:1"><span>Fecha de ingreso (opcional)</span><input class="in" type="date" name="ingreso"></label></div>
+        <div class="campo" style="flex:1"><span>Fecha de ingreso (opcional)</span>${SS.campoFecha('ingreso', '', { max: SS.hoyISO(), titulo: '¿Cuándo entró a la empresa?' })}</div></div>
       <label class="campo"><span>Rol</span><select class="in" name="rol"><option value="usuario">Usuario</option><option value="admin">Administrador</option></select></label>
       <div class="campo"><span>Imagen de seguridad</span><div class="img-grid">${SS.AVATARES.map(a => `<button type="button" data-av="${a}" class="${a === img ? 'on' : ''}"><img src="img/${a}.jpg" alt=""></button>`).join('')}</div></div>
       <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Crear usuario</button></div>`);

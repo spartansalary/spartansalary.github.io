@@ -53,7 +53,7 @@
     { k: 'nrSnr', n: 'SNR del acta', re: /\bSNR\b|ACTA\s*MTE|SUMA\s*NO\s*REM/ },
     { k: 'nrAsigVianda', n: 'Asignación vianda', re: /ASIG(NACION)?\.?\s*(DE\s*)?VIANDA/ }
   ];
-  const K_EXT = ['e50', 'e100', 'e50n', 'e100n'], K_VIA = ['v8', 'v10', 'v22', 'desayuno', 'merienda'];
+  const K_EXT = ['e50', 'e100', 'e50n', 'e100n'], K_VIA = ['v8', 'v10', 'v22', 'desayuno', 'merienda', 'vcomp'];
   // todo lo de desarraigo va junto (los días y las horas extras de desarraigo, "HE 50% DESARR/DFD 10%")
   const esDesarr = c => c.k === 'desarraigo' || /desarr/i.test(c.nombre || '');
   const GRUPOS_LEE = [
@@ -139,10 +139,51 @@
     lineas.cols = ok.map(o => o.col);
     return lineas;
   }
+  // ----- otro formato de recibo: "5000 - Concepto  unidad  base  monto", con títulos Remunerativo / No Remunerativo / Descuentos -----
+  const TABLA = /^\s*(\/?[0-9A-Z]{3,4})\s*-\s*(?=\S)/;
+  const TAB_K = [   // en orden: gana el primero que coincide
+    ['e100n', /EXTRA.*100.*NOC/], ['e50n', /EXTRA.*50.*NOC/], ['e100', /EXTRA.*100/], ['e50', /EXTRA.*50/], ['sac', /\bS\.?A\.?C\b|AGUINALDO/],
+    // en este formato el básico viene partido: básico + adicional por turno + zona desfavorable = el básico de la escala
+    ['basico', /S(UEL)?DO\.?\s*BASICO|ADIC.*POR\s*TURNO|ZONA\s*DESFAV/], ['antiguedad', /ANTIG/], ['pazSocial', /PAZ\s*SOCIAL/], ['presentismo', /PRESENTISMO/], ['adicionalCampo', /ADIC.*(TORRE|CAMPO|YACIM)/],
+    ['nrAsigVda', /VIANDA.*FIJA/], ['nrVacaMuerta', /VACA\s*MUERTA/], ['nrSnr', /\bSNR\b|SUMA\s*NO\s*REM/], ['vcomp', /VIANDA\s*COMPL/], ['v8', /^VIANDA\b/], ['desarraigo', /DESARR/], ['bonos', /\bBONO\b/]
+  ];
+  const TAB_D = [['d_jub', 'Jubilación', /SIJP|SIPA|JUBIL/], ['d_pami', 'Ley 19.032 (PAMI)', /INSSJP|19\.?032/], ['d_os', 'Obra social', /O\.?\s?SOC|OBRA\s*SOC/], ['d_sind', 'Cuota sindical', /SINDICAL/], ['d_sind', 'Cuota mutual', /MUTUAL/], ['d_sind', 'Aporte solidario', /SOLIDARIO/], ['d_gan', 'Impuesto a las ganancias', /GANANCIA|INGRESO\s*PERSONAL|27\.?743/]];
+  function interpretarTabla(lineas, r) {
+    const dos = n => Math.round(n * 100) / 100, plata = t => (String(t).match(/-?\d{1,3}(?:\.\d{3})*,\d{2}(?!\d)/g) || []).map(aNum);
+    if (!r.empresa) { const i = lineas.findIndex(l => /C\.?U\.?I\.?T/i.test(l)); r.empresa = (lineas.slice(0, i < 0 ? 4 : i).map(l => (l.trim().match(/^(.{2,}?\s(?:S\.? ?A\.?(?:[SU]\.?)?|S\.? ?R\.? ?L\.?))(?=\s|$)/i) || [])[1]).find(Boolean) || '').slice(0, 60); }
+    if (!r.ingreso) { const i = lineas.findIndex(l => /FECHA\s*(DE\s*)?INGRESO/.test(norm(l))), m = i >= 0 && (lineas[i + 1] || '').match(/\b(\d{2})\/(\d{2})\/((?:19|20)\d{2})\b/); if (m) r.ingreso = m[3] + '-' + m[2] + '-' + m[1]; }
+    let g = null, fin = false; r.totales = { rem: 0, nr: 0, desc: 0 };
+    lineas.forEach(l => {
+      if (fin) return; const n = norm(l).trim();
+      if (/^REMUNERATIVO$/.test(n)) { g = 'rem'; return; } if (/^NO\s+REMUNERATIVO$/.test(n)) { g = 'nr'; return; } if (/^DESCUENTOS$/.test(n)) { g = 'desc'; return; }
+      if (/^SUELDO\s+NETO/.test(n)) { const v = plata(l); if (g && v.length) { r.montos.neto = v[v.length - 1]; fin = true; } return; }
+      const c = g && l.match(TABLA); if (!c) return;   // antes del primer título está lo que paga la empresa: no es del trabajador
+      const resto = l.slice(c[0].length), ns = plata(resto); if (!ns.length) return;
+      const monto = ns[ns.length - 1], nombre = resto.replace(/\s+-?\d{1,3}(?:\.\d{3})*,\d{2}(?!\d)/g, '').replace(/\s+/g, ' ').trim(), nn = norm(nombre), cant = ns.length > 1 && ns[0] > 0 && ns[0] < 500 ? ns[0] : null;
+      r.totales[g] = dos(r.totales[g] + monto);
+      if (g === 'desc') {
+        const d = TAB_D.find(x => x[2].test(nn)), k = d ? d[0] : 'd_otro'; r.descuentos[k] = dos((r.descuentos[k] || 0) + monto);
+        return r.conceptos.push({ k, g, cod: c[1], nombre: d ? d[1] + (/ASIG/.test(nn) ? ' (Vaca Muerta)' : /SAC/.test(nn) ? ' (aguinaldo)' : '') : nombre, linea: l.slice(0, 120), monto, cantidad: null });
+      }
+      const x = TAB_K.find(y => y[1].test(nn)), k = x ? x[0] : 'x';
+      if (x) {
+        r.montos[k] = dos((r.montos[k] || 0) + monto);
+        if (cant && /^e(50|100)n?$/.test(k)) r.horas[k] = dos((r.horas[k] || 0) + cant);
+        if (cant && /^(v8|vcomp|desarraigo)$/.test(k)) r.cantidades[k] = dos((r.cantidades[k] || 0) + cant);
+      }
+      // "Traslado 20,00" son unidades; en turno, zona y presentismo el número es el porcentaje
+      r.conceptos.push({ k: k === 'vcomp' ? 'vcomp' : k, g, cod: c[1], nombre, linea: l.slice(0, 120), monto, cantidad: /^(x|v8|vcomp|desarraigo|bonos|e50n?|e100n?)$/.test(k) ? cant : null });
+    });
+    r.montos.bruto = dos(r.totales.rem + r.totales.nr); r.descuentos.d_tot = r.totales.desc;
+    r.conceptos.push({ k: 'bruto', g: 'tot', cod: '', nombre: 'Total bruto', monto: r.montos.bruto });
+    if (r.montos.neto != null) r.conceptos.push({ k: 'neto', g: 'tot', cod: '', nombre: 'Neto', monto: r.montos.neto });
+    return r;
+  }
   /** Interpreta el recibo: conceptos encontrados, horas (cantidad) y montos (último número de la línea). */
   function interpretar(lineas) {
     const r = { conceptos: [], horas: {}, montos: {}, cantidades: {}, periodo: '' };
     const txt = norm(lineas.join('\n'));
+    const tab = lineas.filter(l => TABLA.test(l)).length >= 2 && lineas.findIndex(l => /^\s*COD\s*\/\s*CONCEPTO/i.test(l)) >= 0;   // recibos con "5000 - Concepto  unidad  base  monto"
     // empresa y fecha de ingreso: para la cuenta y para pedir la categoría (están en el encabezado, en el renglón de abajo del título)
     const bajo = re => { const i = lineas.findIndex(l => re.test(norm(l))); return i < 0 ? [] : [lineas[i].replace(/^.*?:/, ''), lineas[i + 1] || '']; };
     r.empresa = bajo(/RAZON SOCIAL/).map(l => (l.trim().match(/^(.{2,}?\s(?:S\.? ?A\.?(?:[SU]\.?)?|S\.? ?R\.? ?L\.?))(?=\s|$)/i) || [])[1] || '').filter(Boolean).join('').slice(0, 60);
@@ -170,6 +211,7 @@
     const bonito = t => { const x = t.toLowerCase().replace(/\s+/g, ' ').trim(); return x.charAt(0).toUpperCase() + x.slice(1); };
     const limpia = x => x.replace(/^\s*\d{2,6}\s+/, '').replace(/\b(50|100)\s*%/g, '').replace(/\b(22|10|8)\s*H(S)?\b/gi, '').replace(/\b\d{1,2}\s*%/g, '');
     r.descuentos = {};
+    if (tab) return interpretarTabla(lineas, r);
     // lo que paga el empleador (contribuciones "050", costo total empleador, ART, seguridad social) no es tuyo: se ignora.
     // Si el recibo tiene un apartado "Costo total empleador", todo lo que sigue se ignora.
     const EMPL = /CONTRIBUC|\bCONTRIB\b|EMPLEADOR|PATRONAL|COSTO\s*(TOTAL|ART|LABORAL)|TOTAL\s*SEG\.?\s*SOCIAL|SEGURIDAD\s*SOCIAL\s*EMPL/;
@@ -329,7 +371,7 @@
             return `<div class="inf dc-box"><div class="dc-cab"><b>${esc(f.n)}</b><span class="dc-tot">Total <b>${fmtH(f.dc.total)}</b></span></div>
               <div class="dc-sub">${dias.length} ${dias.length === 1 ? 'día' : 'días'}</div>
               <div class="dc-chips">${dias.map(d => `<span class="dc-chip">Día ${Number(d.slice(8))} <b>${fmtH(porDia[d])}</b></span>`).join('')}</div>
-              ${f.dc.total ? '<div class="dc-est si">✓ La app te suma estas horas al 50% (nocturnas si caen de 21 a 6)</div>' : ''}
+              ${f.dc.total ? `<div class="dc-est si">✓ La app te suma estas horas al 50%${f.dc.e100 + f.dc.e100n > 0 ? ', y al 100% las que caen en feriado' : ''} (nocturnas si caen de 21 a 6)</div>` : ''}
               ${sdL.total ? `<div class="dc-sub" style="margin-top:8px"><b>Días sin descanso suficiente:</b> las horas normales también van al 50%</div><div class="dc-chips">${sdL.lista.map(x => `<span class="dc-chip">Día ${Number(x.fecha.slice(8))} <b>${fmtH(x.horas)}</b></span>`).join('')}</div>` : ''}</div>`;
           }).join('');
           // siempre los tres carteles; si alguno no tiene nada, lo dice
@@ -358,6 +400,9 @@
         const lineas = await lineasPDF(f);
         if (!lineas.length) throw new Error('El PDF no tiene texto (puede ser una foto escaneada). Cargá los números a mano.');
         const r = interpretar(lineas); r.archivo = f.name.slice(0, 60);
+        // subieron el del aguinaldo acá: se abre y se guarda donde corresponde
+        if (r.montos.sac && !r.montos.basico && r.periodo) { const ms = r.periodo.slice(0, 5) + (Number(r.periodo.slice(5)) <= 7 ? '06S' : '12S'); SS.completarEmpresa(r); SS.estado.sacPendiente = { mes: ms, r }; SS.toast('Es el recibo del aguinaldo: lo abro ahí'); location.hash = 'recibo?m=' + ms; return; }
+        if (!(r.conceptos || []).some(c => c.monto) && !Object.keys(r.montos).length) throw new Error('No pude leer los importes de este PDF: es un formato que la app todavía no conoce. Cargalo a mano o mandáselo al administrador.');
         SS.completarEmpresa(r); await habilitarCategoria(r);
         if (r.periodo && r.periodo !== mesRec) {
           const mt = SS.masMeses(r.periodo, -SS.desfasePago());
@@ -384,13 +429,13 @@
     // revisar y corregir lo leído antes de guardar
     function revisar(r) {
       const campo = (k, n, valor, tipo) => `<label class="campo" style="margin-bottom:8px"><span>${esc(n)}</span><input class="in num${tipo === 'm' ? ' monto' : ''}" inputmode="decimal" data-${tipo}="${k}" value="${valor == null ? '' : tipo === 'm' ? SS.fmtMonto(valor) : String(valor).replace('.', ',')}"></label>`;
-      const { h, cerrar } = SS.hoja(`<h2>Revisá el recibo de ${esc(nombreMes(mesRec))}</h2><p class="sub" style="margin-top:-6px">Se compara con las horas ${esc(SS.rangoTxt(mes) || 'de ' + nombreMes(mes).toLowerCase())}.</p>
+      const { h, cerrar } = SS.hoja(`<div class="hp-cab"><button type="button" class="btn-ic" data-cerrar aria-label="Volver">${SS.ic.izq}</button><h2>Revisá el recibo de ${esc(nombreMes(mesRec))}</h2></div><p class="sub" style="margin-top:-6px">Se compara con las horas ${esc(SS.rangoTxt(mes) || 'de ' + nombreMes(mes).toLowerCase())}.</p>
         <p class="sub" style="margin-top:-6px">${r.conceptos ? 'Esto es lo que se leyó del PDF. Corregí lo que haga falta.' : 'Escribí lo que dice tu recibo.'}</p>
         <p class="k" style="margin:12px 0 8px">Horas</p><div class="segs" style="flex-wrap:wrap">${['e50', 'e50n', 'e100', 'e100n'].map(k => `<div style="flex:1 1 45%">${campo(k, { e50: 'Extras 50%', e50n: '50% nocturnas', e100: 'Extras 100%', e100n: '100% nocturnas' }[k], r.horas[k], 'h')}</div>`).join('')}</div>
         <p class="k" style="margin:12px 0 8px">Montos ($)</p>
         ${['basico', 'antiguedad', 'pazSocial', 'adicionalCampo', 'e50', 'e50n', 'e100', 'e100n', 'desarraigo', 'presentismo', 'bruto', 'neto'].map(k => campo(k, (CONCEPTOS.find(c => c.k === k) || { n: k }).n, r.montos[k], 'm')).join('')}
         <p class="k" style="margin:12px 0 8px">Días y viandas (cantidad)</p><div class="segs" style="flex-wrap:wrap">${['desarraigo', 'v8', 'v10', 'v22', 'desayuno', 'merienda'].map(k => `<div style="flex:1 1 30%">${campo(k, (k === 'desarraigo' ? 'Días de desarraigo' : CONCEPTOS.find(c => c.k === k).n), r.cantidades[k], 'q')}</div>`).join('')}</div>
-        <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Comparar y guardar</button></div>`);
+        <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Comparar y guardar</button></div>`, null, true);
       h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => {
         const lee = a => { const o = {}; h.querySelectorAll(`[data-${a}]`).forEach(i => { const t = i.value.trim(); if (t !== '') { const n = aNum(t); if (isFinite(n)) o[i.dataset[a]] = n; } }); return o; };
         const d = { periodo: mes, horas: lee('h'), montos: lee('m'), cantidades: lee('q'), conceptos: (r.conceptos || []).map(c => ({ k: c.k, g: c.g || '', cod: c.cod || '', nombre: c.nombre, monto: c.monto, cantidad: c.cantidad })) };
@@ -423,7 +468,7 @@
     const L = calc.liquidacion, Sd = calc.sueldo || {}, snr = L.snr || {}, am = (ant && ant.montos) || {};
     if (!ant || !am) return;
     const V = Sd.viandas || {}, viaApp = Object.keys(L.viandas || {}).reduce((t, k) => t + (L.viandas[k] || 0) * (V[k] || 0), 0);
-    const viaAnt = ['v8', 'v10', 'v22', 'desayuno', 'merienda'].reduce((t, k) => t + (am[k] || 0), 0);
+    const viaAnt = ['v8', 'v10', 'v22', 'vcomp', 'desayuno', 'merienda'].reduce((t, k) => t + (am[k] || 0), 0);
     const remAnt = ant.totales && ant.totales.rem > 0 ? ant.totales.rem : null;
     const appNR = { nrAsigVda: Sd.asigVdaCompFija || 0, nrVacaMuerta: Sd.asigVacaMuerta || 0, nrSnr: (snr.rem || 0) + (Sd.paritariaNoRem || 0), nrSnrVianda: snr.viandas || 0, nrAsigVianda: 0 };
     const est = {};
@@ -541,7 +586,14 @@
       f.sinNota = true;   // el detalle va en el resumen de arriba
       filas.push(f);
     }
+    // hay recibos que traen juntas las viandas de 10 h y de 22 h ("Vianda complementaria"): se comparan juntas
+    const vc = ((d && d.conceptos) || []).filter(c => c.k === 'vcomp');
+    if (vc.length) {
+      const a = (L.viandas.v10 || 0) + (L.viandas.v22 || 0), r = vc.reduce((t, c) => t + (c.cantidad || 0), 0), dm = r0(vc.reduce((t, c) => t + c.monto, 0) - (L.viandas.v10 || 0) * (V.v10 || 0) - (L.viandas.v22 || 0) * (V.v22 || 0));
+      filas.push({ n: 'Viandas de 10 h y 22 h', app: String(a), rec: SS.fmtN(r), ok: r === a, keys: ['vcomp'], favor: Math.sign(r - a), dif: dm, notaH: r < a ? 'faltan ' + SS.fmtN(a - r) : r > a ? SS.fmtN(r - a) + ' de más' : Math.abs(dm) >= 1 ? 'misma cantidad, otro valor: ' + fmtPesos(Math.abs(dm)) + (dm > 0 ? ' de más' : ' de menos') : '', nota: '' });
+    }
     [['v8', 'Vianda 8 h'], ['v10', 'Vianda 10 h'], ['v22', 'Vianda 22 h'], ['desayuno', 'Desayuno'], ['merienda', 'Merienda']].forEach(([k, n]) => {
+      if (vc.length && (k === 'v10' || k === 'v22')) return;
       const a = L.viandas[k] || 0, r = rq[k];
       if (!a && r == null) return;
       const ok = r == null ? null : r === a;
@@ -675,6 +727,7 @@
       SS.olvidarRecibo(mes); SS.D().recibos = await SS.api('guardarRecibo', d, { sacApp, netoApp: netoSAC(mes, sacApp, d).netoApp });
       datos = d; pintar(); SS.toast('Recibo del aguinaldo guardado y comparado');
     }
+    if (SS.estado.sacPendiente && SS.estado.sacPendiente.mes === mes) { const x = SS.estado.sacPendiente; SS.estado.sacPendiente = null; guardarSAC(x.r, x.r.archivo).catch(e => SS.toast(e.message, true)); }
     SS.estado.guardarSACPrueba = guardarSAC;   // para las pruebas
   }
 

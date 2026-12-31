@@ -84,6 +84,8 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await u.click('button[type=submit]'); await u.waitForFunction(() => /imagen/.test(document.querySelector('#eReg').textContent));
     await u.click('.lg-av-tg'); await u.click('[data-av=av3]'); await foto(u, '05-registro'); await u.click('button[type=submit]');
     await u.waitForSelector('#bVolver'); await u.click('#bVolver');
+    // la barra del celular queda negra en el ingreso aunque el tema sea el de día
+    const bar = await u.evaluate(() => { const t = SS.pref.tema, c = () => document.querySelector('meta[name=theme-color]').content; SS.pref.tema = 'dia'; SS.aplicarTema(); const x = c(); SS.pref.tema = t; SS.aplicarTema(); return x; }); if (bar !== '#000000') throw new Error('barra de arriba: ' + bar);
     await u.fill('[name=usuario]', 'juan'); await u.fill('[name=clave]', 'claveJuan123'); await u.click('button[type=submit]');
     await u.waitForFunction(() => /pendiente/.test(document.querySelector('#eIng').textContent));
   });
@@ -194,7 +196,10 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   });
   await paso('recibo manual y deuda', async () => {
     await u.goto(B + '#recibo?m=2026-12'); await u.waitForSelector('[data-manual]'); await foto(u, '18-recibo');
-    await u.click('[data-manual]'); await u.waitForSelector('.hoja [data-ok]');
+    // en el celular se abre a pantalla completa y "atrás" la cierra sin salir del recibo
+    await u.click('[data-manual]'); await u.waitForSelector('.plena .hoja [data-ok]'); await u.waitForTimeout(300); await foto(u, '18b-recibo-revisar');
+    const pl = await u.$eval('.plena .hoja', x => { const r = x.getBoundingClientRect(); return [r.left, r.top, r.width === innerWidth, r.height === innerHeight].join(); }); if (pl !== '0,0,true,true') throw new Error('no es pantalla completa: ' + pl);
+    await u.goBack(); await u.waitForFunction(() => !document.querySelector('.hoja') && /^#recibo/.test(location.hash)); await u.click('[data-manual]'); await u.waitForSelector('.hoja [data-ok]');
     await u.fill('.hoja [data-h=e50]', '5'); await u.fill('.hoja [data-m=bruto]', '5.000.000,00'); await u.fill('.hoja [data-m=neto]', '4.100.000');
     await u.click('.hoja [data-ok]'); await u.waitForSelector('[data-adeudar]'); await foto(u, '19-recibo-comparado');
     await u.click('[data-adeudar]'); await u.waitForFunction(() => location.hash === '#deuda'); await u.waitForSelector('.deu-lista'); await foto(u, '20-deuda');
@@ -203,7 +208,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await paso(h, async () => { await u.goto(B + '#' + h); await u.waitForTimeout(900); await foto(u, n); });
   }
   await paso('tema día', async () => { await u.goto(B + '#ajustes'); await u.click('[data-tema-op=dia]'); await u.goto(B + '#inicio'); await u.waitForSelector('#ini .grilla'); await foto(u, '28-inicio-dia'); await u.goto(B + '#ajustes'); await u.click('[data-tema-op=noche]'); });
-  await paso('perfil guardar', async () => { await u.goto(B + '#perfil'); await u.fill('[name=ingreso]', '2019-03-01'); await u.click('[data-guardar]'); await u.waitForTimeout(600); const c = await u.evaluate(() => SS.sesion.ingreso); if (c !== '2019-03-01') throw new Error('ingreso no guardado: ' + c); });
+  await paso('perfil guardar', async () => { await u.goto(B + '#perfil'); await u.click('[data-fp=ingreso]'); await u.click('.fpick [data-a="2019"]'); await u.click('.fpick [data-m="2019-03"]'); await u.waitForTimeout(150); await foto(u, '20b-elegir-fecha'); await u.click('.fpick [data-d="2019-03-01"]'); await u.click('[data-guardar]'); await u.waitForTimeout(600); const c = await u.evaluate(() => SS.sesion.ingreso); if (c !== '2019-03-01') throw new Error('ingreso no guardado: ' + c); });
 
   // ---------- admin: comparar y web ----------
   const w = await nuevo({ width: 1440, height: 1000 });
@@ -478,7 +483,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   });
   await paso('período de horas del 16 al 15', async () => {
     await u.goto(B + '#perfil'); await u.waitForSelector('[data-corte]');
-    await u.click('[data-corte]:not([data-corte="1"])'); await u.selectOption('[name=corte]', '16'); await foto(u, '52-perfil-periodo');
+    await u.click('[data-corte]:not([data-corte="1"])'); await u.click('[data-elegir-corte]'); await u.click('.fp-corte [data-c=ini][data-d="20"]'); await u.click('.fp-corte [data-c=fin][data-d="15"]'); await u.waitForTimeout(150); await foto(u, '52b-elegir-corte'); if (!/Día 16.*Día 15/.test(await u.$eval('.fp-pasos', x => x.textContent))) throw new Error('inicio y fin'); await u.click('.fp-corte [data-si]'); await foto(u, '52-perfil-periodo');
     await u.click('[data-guardar]'); await u.waitForTimeout(800);
     await u.goto(B + '#recibo'); await u.waitForSelector('.rc-guia'); const t = await u.evaluate(() => document.querySelector('.rc-guia').textContent);
     if (!/del 16\/\d\d al 15\/\d\d/.test(t)) throw new Error('guía: ' + t); await foto(u, '52b-recibo-guia');
@@ -488,6 +493,11 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
   });
   await paso('calendario del celular con colores', async () => {
     await u.goto(B + '#calendario'); await u.waitForSelector('.cal-m .cal'); await u.waitForTimeout(300); await foto(u, '53-calendario-movil');
+    // tocar un día muestra cuánto suma, debajo del calendario y a la vista, sin entrar a editar
+    const f = await u.evaluate(() => { const d = SS.D().dias.filter(d => (d.tramos || []).some(t => t.tipo !== 'casa') && document.querySelector('.cal [data-f="' + d.fecha + '"]')); return d.length ? d[d.length - 1].fecha : ''; });
+    if (!f) throw new Error('no hay días con horas a la vista'); await u.click(`.cal [data-f="${f}"]`); await u.waitForSelector('.cal-dia .dia-total'); await u.waitForTimeout(700); await foto(u, '53a-calendario-dia');
+    const cd = await u.$eval('.cal-dia .dia-total', x => ({ t: x.textContent, y: x.getBoundingClientRect() })); if (!/Este día suma\s*\$/.test(cd.t)) throw new Error('valor del día: ' + cd.t); if (cd.y.top < 0 || cd.y.bottom > 844) throw new Error('no queda a la vista ' + JSON.stringify(cd.y));
+    await u.click('[data-ver-det]'); await u.waitForTimeout(500);
     await u.goto(B + '#francos'); await u.waitForSelector('[data-eliminar]'); await foto(u, '53b-francos');
   });
 
@@ -581,7 +591,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     const c = await u.evaluate(() => SSMotor.clasificarDia({ tramos: [{ a: 8, b: 12, tipo: 'trabajo' }, { a: 12, b: 19, tipo: 'descanso' }, { a: 19, b: 23, tipo: 'trabajo' }], turno: 'dia', clase: 'normal' }));
     if (c.normales !== 4 || c.e50 !== 2 || c.e50n !== 2 || c.total !== 8) throw new Error('descanso: ' + JSON.stringify(c));
     const dc = await u.evaluate(() => SSMotor.descansosCortos([{ fecha: '2026-03-01', tramos: [{ desde: '08:00', hasta: '20:00', tipo: 'trabajo' }, { desde: '20:00', hasta: '22:00', tipo: 'viaje' }] }, { fecha: '2026-03-02', tramos: [{ desde: '05:00', hasta: '08:00', tipo: 'viaje' }, { desde: '08:00', hasta: '20:00', tipo: 'trabajo' }] }], '2026-03-01', '2026-03-31'));
-    if (dc.total !== 7 || dc.lista.length !== 1 || dc.lista[0].fecha !== '2026-03-01') throw new Error('descansos cortos: ' + JSON.stringify(dc));
+    if (dc.total !== 7 || dc.lista.map(x => x.fecha.slice(8) + ':' + x.horas).join() !== '01:2,02:5') throw new Error('descansos cortos: ' + JSON.stringify(dc));
   });
 
 

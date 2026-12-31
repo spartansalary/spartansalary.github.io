@@ -45,6 +45,19 @@ assert.equal(I(['Fecha de ingreso 15/03/2022', 'Lugar y Fecha de Pago 05/03/2026
   assert.equal(d.montos.bruto, 1490000); assert.equal(d.montos.neto, 1350000); assert.equal(d.horas.e50, 4); assert.equal(d.cantidades.v8, 4);
   assert.equal(d.descuentos.d_gan, -10000); assert.equal(d.conceptos.filter(c => c.g === 'lic').length, 2); assert.equal(d.conceptos.find(c => c.cod === '1405').g, 'nr'); }
 
+// otro formato: "5000 - Concepto  unidad  base  monto", lo del empleador arriba y dos hojas (todo inventado)
+const HOJA = ['EJEMPLO PETROLEO S.A.', 'CALLE FALSA 123 CABA', 'C.U.I.T. 30-00000000-0', 'Q MES AÑO APELLIDO Y NOMBRE N°LEGAJO', '- Noviembre 2026 EJEMPLO JUAN 1', 'FECHA INGRESO CATEGORIA LABORAL C.U.I.L', '16/06/2021 CATEGORÍA VII 20-00000000-0 12/11/2026', 'COSTO TOTAL EMPLEADOR $ 9.000.000,00', 'COD / CONCEPTO UNIDAD BASE MONTO', 'ART 1,39% 100.000,00 1.390,00', '6061 -Contrib. Solid. Prog. Soc 80.000,00', 'SUELDO BRUTO $ 1.890.000,00', 'COD / CONCEPTO UNIDAD BASE MONTO'];
+{
+  const e = I(HOJA.concat(['Remunerativo', '5000 - Sdo Básico Mensual 500.000,00', '5440 - Horas Extras 50% 40,00 1.000,00 69.000,00', '5444 - Horas Extras 100% 8,00 3.000,00 24.000,00', '5497 - Adic. por Turno 33,00 165.000,00', '5498 - Adic. Zona Desfavorable 85,00 565.250,00', '5499 - Adic. Torre 1,00 100.000,00', 'No Remunerativo', '510M - SNR Acta Jul26 Fijo 10.000,00', '5129 - Vianda Compl. Jerarq/Priv 30,00 120,00 3.600,00', '5132 - Vianda 11,00 4.400,00', '5210 - Vianda Complement. Fija 30,00 100,00 3.000,00',
+    'Descuentos', '/321 - Aporte SIJP sobre sueldo 11,00 1.000,00 110,00', '/361 - Aporte O.SOC. sobre suel. 3,00 1.000,00 30,00', '6004 - Cuota mutual Priv. 3% 3,00 30,00', 'COMPOSICION SALARIAL: Remunerativo: $ 1', 'SUELDO NETO $ 1.444.080,00', 'Empleador $ 5,00 Empleador $ 6,00']));
+  assert.equal(e.empresa, 'EJEMPLO PETROLEO S.A.'); assert.equal(e.ingreso, '2021-06-16'); assert.equal(e.categoria, 'VII'); assert.equal(e.periodo, '2026-11');
+  assert.equal(e.montos.basico, 1230250); assert.deepEqual([e.horas.e50, e.horas.e100], [40, 8]); assert.deepEqual([e.cantidades.v8, e.cantidades.vcomp], [11, 30]);
+  assert.deepEqual(JSON.parse(JSON.stringify(e.totales)), { rem: 1423250, nr: 21000, desc: 170 }); assert.equal(e.montos.neto, 1444080); assert.equal(e.montos.nrAsigVda, 3000);
+  assert.ok(!e.conceptos.some(c => /contrib|^art/i.test(c.nombre)));
+  const a = I(HOJA.concat(['Remunerativo', '/S02 - S.A.C. 700.000,00', 'Descuentos', '/325 - Aporte SIJP sobre Sac 11,00 77.000,00', 'SUELDO NETO $ 623.000,00']));
+  assert.equal(a.montos.sac, 700000); assert.equal(a.montos.basico, undefined); assert.equal(a.montos.neto, 623000); assert.equal(a.descuentos.d_jub, 77000);
+}
+
 // lo del empleador (contribuciones 050, costo total empleador) no se suma: ni como concepto ni como descuento
 {
   const e = I(['Período: 11/2026', '0202 SUELDO BASICO 1.000.000,00', '0401 JUBILACION 110.000,00', 'NETO A COBRAR 890.000,00',
