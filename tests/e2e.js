@@ -177,7 +177,8 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     const n = await u.evaluate(() => SS.D().config.feriados.length); if (n !== 1) throw new Error('feriado no guardado');
   });
   await paso('inicio usuario', async () => { await u.goto(B + '#inicio'); await u.waitForSelector('#ini .grilla'); await u.waitForTimeout(1100); await foto(u, '13-inicio'); });
-  await paso('menú lateral', async () => { await u.click('[data-cajon]'); await u.waitForTimeout(300); await foto(u, '14-menu'); await u.mouse.click(375, 420); await u.waitForTimeout(300); });
+  await paso('menú lateral', async () => { await u.click('[data-cajon]'); await u.waitForTimeout(300); await foto(u, '14-menu'); const mp = await u.$eval('.cajon-pie', x => [x.querySelector('.salir').getBoundingClientRect().bottom <= x.querySelector('.lado-yo').getBoundingClientRect().top, !!x.querySelector('.lado-yo a[href="#ajustes"]')].join()); const nt = await u.$eval('.dl-n', x => getComputedStyle(x).display + getComputedStyle(x).color + getComputedStyle(document.querySelector('.dl-b')).color).catch(() => ''); if (nt) { const [, r, g] = nt.match(/rgb\((\d+), (\d+)/); if (!/^inline/.test(nt) || Number(g) <= Number(r)) throw new Error('el neto no está en verde y en su renglón: ' + nt); } else throw new Error('sin detalle de la liquidación');
+    if (mp !== 'true,true') throw new Error('pie del menú: ' + mp); await u.mouse.click(375, 420); await u.waitForTimeout(300); });
   await paso('contador', async () => { await u.click('[data-ir=contador]'); await u.waitForSelector('.hoja'); await foto(u, '15-contador'); await u.click('.hoja button[data-cerrar]'); });
   await paso('selector de mes', async () => { await u.click('[data-mespick]'); await u.waitForSelector('.mespick'); await foto(u, '16-mespick'); await u.click('.mespick [data-m="2026-11"]'); await u.waitForTimeout(300); });
   await paso('francos', async () => {

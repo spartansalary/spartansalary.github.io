@@ -229,7 +229,7 @@
     const vh = SSMotor.valorHora(sueldo), C = SSMotor.COEF;
     const filas = [];
     const f = (n, h, coef, m, cls) => filas.push(`<tr${cls ? ` class="${cls}"` : ''}><td>${n}</td><td class="d">${h == null ? '' : SS.fmtN(h)}</td><td class="d">${coef || ''}</td><td class="d">${m == null ? '<span class="sub">en el básico</span>' : SS.fmtPesos(m)}</td></tr>`);
-    if (c.normales) f('Normales' + (c.normN ? `<small class="dl-n">${SS.fmtN(c.normN)} h de noche, dentro del básico</small>` : ''), c.normales, '', null);
+    if (c.normales) f('Normales' + (c.normN ? `<small class="det-noche">${SS.fmtN(c.normN)} h de noche, dentro del básico</small>` : ''), c.normales, '', null);
     let ext = 0;
     [['e50', 'Extras 50%'], ['e50n', '50% nocturnas'], ['e100', 'Extras 100%'], ['e100n', '100% nocturnas']].forEach(([k, n]) => { if (c[k]) { const m = c[k] * vh * C[k]; ext += m; f(n, c[k], '×' + String(C[k]).replace('.', ','), m); } });
     let des = 0;
@@ -240,7 +240,7 @@
     return `<div class="dia-total"><span class="k">Este día suma</span><b class="h num">${SS.fmtPesos(tot)}</b><small class="sub">además del básico · valor hora ${SS.fmtPesos(vh, true)}</small></div>
       <div class="scrollx"><table class="tabla"><thead><tr><th>Concepto</th><th class="d">Horas</th><th class="d">Coef.</th><th class="d">Importe</th></tr></thead><tbody>${filas.join('')}
       <tr class="tot"><td><b>Total del día</b></td><td class="d"><b>${SS.fmtN(c.total + (c.descanso50 || 0))}</b></td><td></td><td class="d"><b>${SS.fmtPesos(tot)}</b></td></tr></tbody></table></div>
-      ${c.descanso50 ? `<p class="sub dl-d">😴 Suma ${fmtH(c.descanso50)} por el descanso de 7 h o menos.${c.sinDesc ? ` Y como no descansaste lo suficiente, ${fmtH(c.sinDesc)} normales pasan al 50%.` : ''}</p>` : c.sinDesc ? `<p class="sub dl-d">😴 Sin descanso suficiente: ${fmtH(c.sinDesc)} normales pasan al 50%.</p>` : ''}
+      ${c.descanso50 ? `<p class="sub det-desc">😴 Suma ${fmtH(c.descanso50)} por el descanso de 7 h o menos.${c.sinDesc ? ` Y como no descansaste lo suficiente, ${fmtH(c.sinDesc)} normales pasan al 50%.` : ''}</p>` : c.sinDesc ? `<p class="sub det-desc">😴 Sin descanso suficiente: ${fmtH(c.sinDesc)} normales pasan al 50%.</p>` : ''}
       ${viSinValor.length ? `<p class="aviso-val">⚠️ Falta el valor de ${esc(viSinValor.join(', '))} para ${esc(nombreMes(sueldo.periodo || ''))}. ${SS.esAdmin() ? '<a href="#admin-config">Cargalo en Sueldos y paritarias</a>.' : 'Pedile al administrador que lo cargue.'}</p>` : ''}`;
   }
   SS.lineaTiempo = lineaTiempo; SS.detalleLiquidacion = detalleLiquidacion;

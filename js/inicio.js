@@ -137,7 +137,7 @@
       <div id="graf-anio"><div class="esqueleto" style="height:210px;margin:0"></div></div>
     </section>
     <section class="c g12" aria-labelledby="tDet">
-      <details class="detalle-liq"><summary><span class="k" id="tDet">Detalle de la liquidación</span><span class="sub dl-r"><span>Bruto <b class="dl-b">${fmtPesos(L.bruto)}</b></span><i></i><span>Descuentos <b class="dl-d">${fmtPesos(L.descuentos.total)}</b></span><i></i><span>Neto <b class="dl-n">${fmtPesos(L.neto)}</b></span></span><span class="dl-v"><span class="dl-mas">Ver detalles</span><span class="dl-menos">Ocultar detalles</span></span></summary>
+      <details class="detalle-liq"><summary><span class="k" id="tDet">Detalle de la liquidación</span><span class="sub dl-r"><span class="r-b">Bruto <b class="dl-b">${fmtPesos(L.bruto)}</b></span><i class="r-p1"></i><span class="r-d">Descuentos <b class="dl-d">${fmtPesos(L.descuentos.total)}</b></span><i></i><span class="r-n">Neto <b class="dl-n">${fmtPesos(L.neto)}</b></span></span><span class="dl-v"><span class="dl-mas">Ver detalles</span><span class="dl-menos">Ocultar detalles</span></span></summary>
       <div class="det2"><div><p class="k">Haberes</p>
         ${fila('Básico', L.montos.basico)}${L.montos.antiguedad ? fila('Antigüedad', L.montos.antiguedad) : ''}${fila('Paz social', L.montos.pazSocial)}${fila('Adicional torre/campo', L.montos.adicionalCampo)}
         ${fila('Extras 50% (' + fmtH(H.e50) + ')', L.montos.e50)}${fila('Extras 50% nocturnas (' + fmtH(H.e50n) + ')', L.montos.e50n)}

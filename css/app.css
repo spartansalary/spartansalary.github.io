@@ -1938,7 +1938,7 @@ html:not([data-acento]) #bnc .bn-cancelar { background: transparent; color: var(
 .hp-cab { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; } .hp-cab h2 { margin: 0; } .hoja-velo:not(.plena) .hp-cab .btn-ic { display: none; }
 .plena .hp-cab { position: sticky; top: 0; z-index: 2; background: var(--s9); margin: 0 -18px 16px; padding: calc(12px + env(safe-area-inset-top)) 18px 12px; border-bottom: 1px solid var(--line3); } .plena .hp-cab h2 { font-size: 18px; line-height: 1.25; }
 .plena .hoja > .acciones { position: sticky; bottom: 0; background: var(--s9); margin: 14px -18px 0; padding: 12px 18px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line3); }
-.dl-n { display: block; font-size: 12px; color: var(--tx3); } .dl-d { font-size: 13px; line-height: 1.45; margin: 10px 0 0; }
+.det-noche { display: block; font-size: 12px; color: var(--tx3); } .det-desc { font-size: 13px; line-height: 1.45; margin: 10px 0 0; }
 .plena .hoja > .acciones .btn { font-size: 14.5px; white-space: nowrap; padding-left: 10px; padding-right: 10px; }
 .dc-pie { display: flex; justify-content: flex-end; padding-top: 8px; border-top: 1px solid var(--line3); }
 .ini-falta { margin: 18px 0 14px; line-height: 1.45; }
@@ -1947,4 +1947,13 @@ html:not([data-acento]) #bnc .bn-cancelar { background: transparent; color: var(
 @media (max-width: 560px) {
   .cmp-t { grid-template-columns: minmax(0, 1fr) 78px 95px 14px; gap: 5px; } .cmp-t:not(.cmp-cab) > span:nth-child(2), .cmp-t:not(.cmp-cab) > span:nth-child(3) { white-space: nowrap; letter-spacing: -.01em; }
   .rc-app .rc-app-in { margin-right: -10px; } .rc-app .cmp-t { padding-right: 4px; }
+}
+/* menú del celular: abajo, cerrar sesión y tu usuario, como en la web */
+.cajon-logo { margin-bottom: 4px; } .cajon-pie { flex-direction: column; align-items: stretch; gap: 8px; } .cajon-pie .salir { flex: none; width: 100%; height: 40px; border: 0; color: var(--bad); font-weight: 700; } .cajon-pie .salir svg { color: var(--bad); }
+.cajon .lado-yo { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 14px; background: var(--s2); border: 1px solid var(--line); } .cajon .lado-yo b { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; } .cajon .lado-yo small { color: var(--tx3); font-size: 12px; }
+@media (max-width: 1023px) {
+  /* detalle de la liquidación: bruto • neto y, debajo, descuentos */
+  .dl-r { justify-content: center; text-align: center; margin-top: 6px; gap: 8px 10px; font-size: 13.5px; } .dl-r span { white-space: nowrap; } .dl-r .r-p1 { display: none; } .dl-r .r-d { order: 5; flex: 0 0 100%; }
+  /* usuarios: ícono a la izquierda y título al centro del recuadro */
+  .grilla .us-ks > .c { padding: 14px 12px; } .us-ks .us-kh { position: relative; width: 100%; min-height: 32px; padding: 0 33px; } .us-ks .us-kh i { position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; } .us-ks .us-kh span { text-align: center; }
 }
