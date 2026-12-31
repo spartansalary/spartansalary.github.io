@@ -1946,5 +1946,5 @@ html:not([data-acento]) #bnc .bn-cancelar { background: transparent; color: var(
 @media (max-width: 1023px) { .cal-m ~ section[aria-live] { scroll-margin-top: calc(96px + env(safe-area-inset-top)); } }
 @media (max-width: 560px) {
   .cmp-t { grid-template-columns: minmax(0, 1fr) 78px 95px 14px; gap: 5px; } .cmp-t:not(.cmp-cab) > span:nth-child(2), .cmp-t:not(.cmp-cab) > span:nth-child(3) { white-space: nowrap; letter-spacing: -.01em; }
-  .rc-app .rc-app-in { margin-right: -10px; } .rc-app .cmp-t { padding-right: 4px; } .rc-app .cmp-t.no { border-radius: 0 8px 8px 0; }
+  .rc-app .rc-app-in { margin-right: -10px; } .rc-app .cmp-t { padding-right: 4px; }
 }
