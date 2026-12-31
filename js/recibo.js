@@ -370,9 +370,9 @@
             const dias = Object.keys(porDia).sort();
             return `<div class="inf dc-box"><div class="dc-cab"><b>${esc(f.n)}</b><span class="dc-tot">Total <b>${fmtH(f.dc.total)}</b></span></div>
               <div class="dc-sub">${dias.length} ${dias.length === 1 ? 'día' : 'días'}</div>
-              <div class="dc-chips">${dias.map(d => `<span class="dc-chip">Día ${Number(d.slice(8))} <b>${fmtH(porDia[d])}</b></span>`).join('')}</div>
+              <div class="dc-chips">${dias.map(d => `<span class="dc-chip">Día ${Number(d.slice(8))} <b>( ${fmtH(porDia[d])} )</b></span>`).join('')}</div>
               ${f.dc.total ? `<div class="dc-est si">✓ La app te suma estas horas al 50%${f.dc.e100 + f.dc.e100n > 0 ? ', y al 100% las que caen en feriado' : ''} (nocturnas si caen de 21 a 6)</div>` : ''}
-              ${sdL.total ? `<div class="dc-sub" style="margin-top:8px"><b>Días sin descanso suficiente:</b> las horas normales también van al 50%</div><div class="dc-chips">${sdL.lista.map(x => `<span class="dc-chip">Día ${Number(x.fecha.slice(8))} <b>${fmtH(x.horas)}</b></span>`).join('')}</div>` : ''}</div>`;
+              ${sdL.total ? `<div class="dc-sub" style="margin-top:8px"><b>Días sin descanso suficiente:</b> las horas normales también van al 50%</div><div class="dc-chips">${sdL.lista.map(x => `<span class="dc-chip">Día ${Number(x.fecha.slice(8))} <b>( ${fmtH(x.horas)} )</b></span>`).join('')}</div>` : ''}${f.dc.total && sdL.total ? `<div class="dc-pie"><span class="dc-tot">Total general <b>${fmtH(f.dc.total + sdL.total)}</b></span></div>` : ''}</div>`;
           }).join('');
           // siempre los tres carteles; si alguno no tiene nada, lo dice
           const cab = (t, tot) => `<div class="fv-cab"><b>${t}</b>${tot ? `<span>Total <b>${fmtPesos(tot)}</b></span>` : ''}</div>`;

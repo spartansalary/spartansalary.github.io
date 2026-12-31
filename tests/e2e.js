@@ -618,7 +618,7 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     });
     await w.goto(B + '#recibo?m=2027-02'); await w.waitForSelector('.dc-box'); await w.waitForTimeout(300);
     const t = await w.$eval('.dc-box', x => x.textContent);
-    if (!/Total\s*14 h/.test(t) || !/La app te suma estas horas al 50%/.test(t)) throw new Error('descansos: ' + t);
+    if (!/Total\s*14 h/.test(t) || !/La app te suma estas horas al 50%/.test(t) || !/Día 11 \( 7 h \)/.test(t) || !/Total general\s*30 h$/.test(t.trim())) throw new Error('descansos: ' + t);
     await (await w.$('.rc-fav')).screenshot({ path: (process.env.SHOTS || '/tmp') + '/63-descansos.png' });
   });
 

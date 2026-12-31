@@ -104,7 +104,7 @@
     return `<div class="grilla ini">
     <section class="c g4 hero col" aria-labelledby="tEst">
       <div class="tit"><span class="k" id="tEst">Sueldo · horas de ${esc(mesL)}</span>${fc ? `<span class="hero-cobro">Cobro ${esc(dm(fc))}</span>` : ''}</div>
-      ${S.sinEscala ? `<p class="sub" style="margin:6px 0">${SS.categoriaBloqueada() ? '🔒 Tu categoría todavía no está habilitada, por eso faltan importes. <a href="#perfil?ver=bonos">Pedila con un recibo</a>.' : '⚠️ Falta el básico de tu categoría. ' + (SS.esAdmin() ? '<a href="#admin-config">Cargalo acá</a>.' : 'El administrador lo tiene que cargar.')}</p>` : ''}
+      ${S.sinEscala ? `<p class="sub ini-falta">${SS.categoriaBloqueada() ? '🔒 Tu categoría todavía no está habilitada, por eso faltan importes. <a href="#perfil?ver=bonos">Pedila con un recibo</a>.' : '⚠️ Falta el básico de tu categoría. ' + (SS.esAdmin() ? '<a href="#admin-config">Cargalo acá</a>.' : 'El administrador lo tiene que cargar.')}</p>` : ''}
       <div class="hero-m"><div><small class="k">Bruto</small><div class="big num">${fmtPesos(L.bruto)}</div></div><div class="neto"><small class="k">Neto estimado</small><div class="big num">${fmtPesos(L.neto)}</div></div></div>
       <p class="sub hero-det"><span><small>Remunerativo</small><b class="num">${fmtPesos(L.remunerativo)}</b></span><i></i><span><small>No rem.</small><b class="num">${fmtPesos(L.noRemunerativo)}</b></span><i></i><span><small>Descuentos</small><b class="num">${fmtPesos(L.descuentos.total)}</b></span></p>
       <div class="solo-web hero-mes">${SS.mesbarHTML(mes)}</div>
