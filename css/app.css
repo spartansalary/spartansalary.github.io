@@ -1962,3 +1962,4 @@ html:not([data-acento]) #bnc .bn-cancelar { background: transparent; color: var(
 .emp-ops img { width: 72px; height: 72px; border-radius: 14px; display: block; box-shadow: 0 0 0 1px var(--line3); } .emp-ops button.on { border-color: var(--acc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--acc) 22%, transparent); } .emp-ops button:disabled { opacity: .35; cursor: default; } .emp-ops.fija button.on { cursor: default; }
 .login .emp-ops button { background: #0B0607; border-color: rgb(255 255 255 / .12); color: #fff; } .login .emp-ops button.on { border-color: var(--marca); box-shadow: 0 0 0 3px rgba(var(--marca-rgb), .2); }
 .emp-l { border-radius: 6px; flex: none; display: block; box-shadow: 0 0 0 1px var(--line3); } .us-emp { padding: 3px 9px 3px 4px; gap: 7px; } .pf-emp .emp-l { border-radius: 8px; }
+.pf-emp > span { color: var(--tx); }

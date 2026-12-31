@@ -131,11 +131,16 @@ const SHOTS = process.env.SHOTS || '/tmp/shots';
     await w.fill('[name=usuario]', 'ana'); await w.fill('[name=clave]', 'claveAna1234'); await w.click('button[type=submit]');
     await w.waitForSelector('#pSi, .hb-ops'); if (await w.$('#pSi')) await w.click('#pSi'); await w.waitForSelector('.hb-ops'); await w.waitForTimeout(400); await foto(w, '07b-como-empezar');
     await w.click('[data-ir=admin]'); await w.waitForSelector('.hb-pdf'); if (!await w.$eval('[data-ok]', x => x.disabled)) throw new Error('se puede enviar sin recibo');
+    // la empresa ya está cargada: no se cambia acá y un recibo de la otra no se acepta
+    if (await w.$eval('.hoja .emp-ops', x => x.querySelector('input').value + x.querySelectorAll('button:disabled').length) !== 'Tenaris1') throw new Error('empresa fija en el pedido');
+    await w.evaluate(() => { window._emp = 'CALFRAC EJEMPLO SA'; }); await subirRecibo(w, '.hoja [data-pdf]', 'IX', 'VI'); await w.waitForFunction(() => /es de Calfrac y tu cuenta es de Tenaris/.test(document.querySelector('.hoja .err').textContent)); if (!await w.$eval('.hoja [data-ok]', x => x.disabled)) throw new Error('aceptó el recibo de otra empresa'); await w.evaluate(() => { window._emp = ''; });
     // el recibo dice IX pero el básico es de la VI
     await subirRecibo(w, '.hoja [data-pdf]', 'IX', 'VI', '17/02/2021 17/02/2021'); await w.waitForSelector('.hb-pdf.listo'); await w.waitForTimeout(300); await foto(w, '07c-pedir-tabla');
     if (!/17\/02\/2021/.test(await w.$eval('.hb-leido', x => x.textContent))) throw new Error('no leyó la fecha de ingreso');
     await w.click('.hoja [data-ok]'); await w.waitForFunction(() => !document.querySelector('.hoja'));
-    await w.goto(B + '#perfil'); await w.waitForFunction(() => /revisando/.test((document.querySelector('.hb-est') || {}).textContent)); await (await w.$('.mb-card')).scrollIntoViewIfNeeded(); await w.waitForTimeout(1700); await foto(w, '07d-perfil-pedir');
+    await a.goto(B + '#perfil'); await a.waitForSelector('[data-empresa]');   // el administrador sí la cambia
+    await w.goto(B + '#perfil'); await w.waitForSelector('b.pf-emp img'); if (await w.$('[data-empresa]')) throw new Error('el usuario puede cambiar la empresa');
+    await w.waitForFunction(() => /revisando/.test((document.querySelector('.hb-est') || {}).textContent)); await (await w.$('.mb-card')).scrollIntoViewIfNeeded(); await w.waitForTimeout(1700); await foto(w, '07d-perfil-pedir');
     await w.goto(B + '#bonos'); await w.waitForSelector('.bn-ini [data-pedir]'); await w.waitForTimeout(1700); await foto(w, '07e-bonos-pedir');
     await w.setViewportSize({ width: 1400, height: 900 }); await w.waitForTimeout(200); const an = await w.$$eval('.bn-ini > .c', x => x.map(c => { const r = c.getBoundingClientRect(); return [r.width / c.parentNode.parentNode.getBoundingClientRect().width, r.top]; }));
     if (an.length !== 2 || an.some(x => x[0] < .45 || x[0] > .51) || an[1][1] <= an[0][1]) throw new Error('tarjetas de bonos: ' + JSON.stringify(an)); await foto(w, '07f-bonos-pedir-compu');

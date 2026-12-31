@@ -7,6 +7,8 @@
     { id: 'calfrac', n: 'Calfrac', re: /\bCALFRAC\b/ },
     { id: 'tenaris', n: 'Tenaris', re: /\bTENARIS\b|\bOILFIELD\s+SERVICES\b/ }
   ];
+  /** Una vez cargada, la empresa del usuario solo la cambia el administrador (desde Usuarios). */
+  SS.empresaFija = () => !SS.esAdmin() && !!SS.empresaDe((SS.sesion || {}).empresa);
   const norma = t => String(t || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   /** La empresa de la lista que corresponde a un nombre (el elegido o el del recibo), o null. */
   SS.empresaDe = t => { const x = norma(t); return SS.EMPRESAS.find(e => e.re.test(x)) || null; };

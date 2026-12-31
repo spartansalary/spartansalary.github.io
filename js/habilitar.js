@@ -38,13 +38,15 @@
       <p class="sub hb-priv">El PDF queda guardado en el Drive privado del administrador. Solo lo ve esa persona.</p>
       <p class="err" role="alert"></p>
       <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok disabled>Enviar pedido</button></div>`);
-    const q = x => h.querySelector(x), err = q('.err'), ok = q('[data-ok]');
+    const q = x => h.querySelector(x), err = q('.err'), ok = q('[data-ok]'), fija = SS.empresaFija();
+    if (fija) SS.ponerEmpresa(q('.emp-ops'), SS.empresaNom(s.empresa), true);
     q('[data-pdf]').onchange = async e => {
       const f = e.target.files[0]; if (!f) return; e.target.value = '';
       const caja = q('.hb-pdf'), t = caja.querySelector('b'), sub = caja.querySelector('small'); err.textContent = ''; ped = null; ok.disabled = true; q('.hb-leido').innerHTML = '';
       caja.classList.remove('listo'); t.textContent = 'Leyendo…'; sub.textContent = f.name;
       try {
         const l = await SS.leerReciboPedido(f); if (!h.isConnected) return;
+        if (fija && l.empresa && !SS.mismaEmpresa(l.empresa, s.empresa)) throw new Error('Ese recibo es de ' + l.empresa + ' y tu cuenta es de ' + SS.empresaNom(s.empresa) + '. Si cambiaste de empresa, avisale al administrador.');
         ped = l; ok.disabled = false; caja.classList.add('listo'); t.textContent = 'Recibo listo · tocá para cambiarlo';
         if (l.empresa) SS.ponerEmpresa(q('.emp-ops'), l.empresa, true);
         q('.hb-leido').innerHTML = SS.pedidoDatos([['Categoría', l.categoria], ['Mes', nMes(l.periodo)], ['Básico', SS.fmtPesos(l.basico)], l.ingreso ? ['Ingreso', fCorta(l.ingreso)] : null]);
@@ -93,6 +95,7 @@
 
   // ---------- empresa ----------
   SS.editarEmpresa = () => {
+    if (SS.empresaFija()) return;
     const { h, cerrar } = SS.hoja(`<h2>Tu empresa</h2><p class="sub" style="margin-top:-6px">Elegí en cuál trabajás.</p>${SS.campoEmpresa('empresa', (SS.sesion || {}).empresa)}
       <div class="acciones"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-ok>Guardar</button></div>`);
     h.querySelector('[data-ok]').onclick = ev => SS.conBoton(ev.currentTarget, async () => {
